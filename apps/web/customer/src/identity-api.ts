@@ -39,6 +39,7 @@ export type Registration = z.infer<typeof registrationSchema>
 export type Verification = z.infer<typeof verificationSchema>
 export type Login = z.infer<typeof loginSchema>
 export type ResendVerification = z.infer<typeof resendVerificationSchema>
+export const customerSessionQueryKey = ['customer-session'] as const
 
 export class ApiError extends Error {
   readonly status: number
@@ -67,7 +68,7 @@ function retryAfterSeconds(response: Response): number | undefined {
     : undefined
 }
 
-async function post(path: string, data: Omit<Registration, 'confirmPassword'> | Verification | Login | ResendVerification, expectedStatus: number): Promise<Response> {
+async function post(path: string, data: Omit<Registration, 'confirmPassword'> | Verification | Login | ResendVerification | undefined, expectedStatus: number): Promise<Response> {
   const csrfResponse = await fetch('/api/v1/auth/antiforgery', {
     credentials: 'same-origin',
     cache: 'no-store',
@@ -79,10 +80,10 @@ async function post(path: string, data: Omit<Registration, 'confirmPassword'> | 
     method: 'POST',
     credentials: 'same-origin',
     headers: {
-      'Content-Type': 'application/json',
+      ...(data === undefined ? {} : { 'Content-Type': 'application/json' }),
       'X-CSRF-TOKEN': csrf.token,
     },
-    body: JSON.stringify(data),
+    body: data === undefined ? undefined : JSON.stringify(data),
   })
   if (response.status === expectedStatus) return response
 
@@ -97,6 +98,21 @@ async function post(path: string, data: Omit<Registration, 'confirmPassword'> | 
 
 export async function loginCustomer(data: Login): Promise<void> {
   await post('login', data, 204)
+}
+
+export async function getCustomerSession(signal?: AbortSignal): Promise<boolean> {
+  const response = await fetch('/api/v1/auth/session', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal,
+  })
+  if (response.status === 204) return true
+  if (response.status === 401) return false
+  throw new ApiError(response.status)
+}
+
+export async function logoutCustomer(): Promise<void> {
+  await post('logout', undefined, 204)
 }
 
 export async function registerCustomer(data: Registration): Promise<void> {

@@ -182,7 +182,7 @@ Loading (skeleton blocks in `--surface-2`, no spinners over whole pages), empty 
 
 **Customer sign-in (approved by the owner on 18 December 2026):** Preview `#/login`, `#/login-error`, `#/login-throttled` and `#/login-loading`. The existing centred panel, labelled fields and block button are reused. Error feedback is generic and inline; the form links to registration. The preview does not authenticate.
 
-**Customer sign-out (approved by the owner on 18 December 2026):** Preview `#/session-preview` and its `-error`, `-loading` and `-signed-out` variants. A signed-in customer has a Sign out action in the header; loading disables it, an error is announced inline, and success leads to a signed-out confirmation with a sign-in link. These are sample-only states, not real session changes. Do not implement this design until approved.
+**Customer sign-out (approved by the owner on 18 December 2026):** Preview `#/session-preview` and its `-error`, `-loading`, `-check-error` and `-signed-out` variants. A signed-in customer has a Sign out action in the header; loading disables it, errors are announced inline, and success leads to a signed-out confirmation with a sign-in link. A failed session check offers a retry without assuming the customer is signed out. These are sample-only states, not real session changes.
 
 ### 6.8 Administration components (approved 18 December 2026)
 

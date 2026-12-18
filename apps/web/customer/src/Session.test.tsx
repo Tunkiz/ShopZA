@@ -1,0 +1,155 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+import { customerSessionQueryKey } from './identity-api'
+
+function renderApp(path = '/login') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return client
+}
+
+function csrfResponse() {
+  return new Response(JSON.stringify({ token: 'test-csrf-token' }), { status: 200 })
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('customer session', () => {
+  it('does not show sign out to an anonymous customer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })))
+    const client = renderApp()
+    await waitFor(() => expect(client.getQueryData(customerSessionQueryKey)).toBe(false))
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows a session check failure and retries it', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 })))
+    const user = userEvent.setup()
+    renderApp()
+    expect((await screen.findByRole('alert')).textContent).toContain('could not check your session')
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('disables sign out while pending and confirms only after the server succeeds', async () => {
+    let finishLogout: (response: Response) => void = () => { throw new Error('Logout was not started') }
+    const pending = new Promise<Response>((resolve) => { finishLogout = resolve })
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(csrfResponse())
+      .mockReturnValueOnce(pending)
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    const client = renderApp()
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect((await screen.findByRole('button', { name: 'Signing out…' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole('status').textContent).toContain('Signing you out')
+    expect(screen.queryByRole('heading', { name: 'Signed out' })).toBeNull()
+    await act(async () => { finishLogout(new Response(null, { status: 204 })) })
+    expect(await screen.findByRole('heading', { name: 'Signed out' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login')
+    expect(client.getQueryData(customerSessionQueryKey)).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    const [url, options] = fetchMock.mock.calls[2]
+    expect(url).toBe('/api/v1/auth/logout')
+    expect(options.method).toBe('POST')
+    expect(options.credentials).toBe('same-origin')
+    expect(options.headers['X-CSRF-TOKEN']).toBe('test-csrf-token')
+  })
+
+  it('keeps the page and session when sign out fails and permits a retry', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(csrfResponse())
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(csrfResponse())
+      .mockResolvedValueOnce(new Response(null, { status: 204 })))
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('could not sign you out')
+    expect(screen.getByRole('heading', { name: 'Sign in to your account' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Signed out' })).toBeTruthy()
+  })
+
+  it('does not claim success if the antiforgery request fails', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('could not sign you out')
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not show the confirmation on a direct visit', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })))
+    renderApp('/signed-out')
+    expect(await screen.findByRole('heading', { name: 'Sign in to your account' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Signed out' })).toBeNull()
+  })
+
+  it('updates the header after login even when an older session check completes late', async () => {
+    let finishSession: (response: Response) => void = () => { throw new Error('Session check was not started') }
+    const pending = new Promise<Response>((resolve) => { finishSession = resolve })
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url === '/api/v1/auth/session') return pending
+      if (url === '/api/v1/auth/antiforgery') return Promise.resolve(csrfResponse())
+      if (url === '/api/v1/auth/login') return Promise.resolve(new Response(null, { status: 204 }))
+      if (url === '/health') return Promise.resolve(new Response(null, { status: 200 }))
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    const user = userEvent.setup()
+    const client = renderApp()
+    await user.type(screen.getByLabelText('Email address'), 'sample@example.test')
+    await user.type(screen.getByLabelText('Password'), 'Sample1!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('button', { name: 'Sign out' })).toBeTruthy()
+    await act(async () => { finishSession(new Response(null, { status: 401 })) })
+    expect(client.getQueryData(customerSessionQueryKey)).toBe(true)
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+  })
+
+  it('ignores a session refresh that finishes after successful sign out', async () => {
+    let finishSession: (response: Response) => void = () => { throw new Error('Refresh was not started') }
+    let finishLogout: (response: Response) => void = () => { throw new Error('Logout was not started') }
+    const refresh = new Promise<Response>((resolve) => { finishSession = resolve })
+    const logout = new Promise<Response>((resolve) => { finishLogout = resolve })
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(csrfResponse())
+      .mockReturnValueOnce(logout)
+      .mockReturnValueOnce(refresh)
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    const client = renderApp()
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    void client.refetchQueries({ queryKey: customerSessionQueryKey })
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4))
+    await act(async () => { finishLogout(new Response(null, { status: 204 })) })
+    expect(await screen.findByRole('heading', { name: 'Signed out' })).toBeTruthy()
+    await act(async () => { finishSession(new Response(null, { status: 204 })) })
+    expect(client.getQueryData(customerSessionQueryKey)).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+  })
+})
