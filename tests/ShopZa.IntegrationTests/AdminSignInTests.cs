@@ -296,7 +296,7 @@ public sealed class AdminSignInTests
         }
     }
 
-    private static WebApplicationFactory<Program> EnabledFactory(ShopZaApiFactory root) =>
+    internal static WebApplicationFactory<Program> EnabledFactory(ShopZaApiFactory root) =>
         root.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -309,7 +309,7 @@ public sealed class AdminSignInTests
                 ["AdminAuthentication:RequestsPerMinute"] = "29"
             })));
 
-    private static HttpClient Client(WebApplicationFactory<Program> factory, string? cookie = null)
+    internal static HttpClient Client(WebApplicationFactory<Program> factory, string? cookie = null)
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
@@ -320,7 +320,7 @@ public sealed class AdminSignInTests
         return client;
     }
 
-    private static async Task CsrfAsync(HttpClient client)
+    internal static async Task CsrfAsync(HttpClient client)
     {
         using var response = await client.GetAsync("/api/v1/admin/auth/antiforgery");
         response.EnsureSuccessStatusCode();
@@ -338,7 +338,7 @@ public sealed class AdminSignInTests
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", body.RootElement.GetProperty("token").GetString());
     }
 
-    private static async Task<(Guid, string, string)> CreateAdminAsync(WebApplicationFactory<Program> factory)
+    internal static async Task<(Guid, string, string)> CreateAdminAsync(WebApplicationFactory<Program> factory, string role = "Administrator")
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
@@ -351,13 +351,13 @@ public sealed class AdminSignInTests
             LastName = "Admin", Status = "Active", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
         };
         Assert.True((await users.CreateAsync(user, Password)).Succeeded);
-        Assert.True((await users.AddToRoleAsync(user, "Administrator")).Succeeded);
+        Assert.True((await users.AddToRoleAsync(user, role)).Succeeded);
         Assert.True((await users.ResetAuthenticatorKeyAsync(user)).Succeeded);
         Assert.True((await users.SetTwoFactorEnabledAsync(user, true)).Succeeded);
         return (user.Id, email, (await users.GetAuthenticatorKeyAsync(user))!);
     }
 
-    private static async Task CleanupAsync(WebApplicationFactory<Program> factory, Guid id, string? cookie)
+    internal static async Task CleanupAsync(WebApplicationFactory<Program> factory, Guid id, string? cookie)
     {
         if (cookie is not null)
         {

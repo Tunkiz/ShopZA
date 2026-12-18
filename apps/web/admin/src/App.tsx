@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { adminSessionQueryKey, getAdminSession, signOutAdmin } from './identity-api'
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { adminSessionQueryKey, adminUsersQueryKey, getAdminSession, signOutAdmin } from './identity-api'
+import { AdminUsers } from './AdminUsers'
 import { SignIn } from './SignIn'
 
 function App() {
   const queryClient = useQueryClient()
+  const location = useLocation()
   const session = useQuery({
     queryKey: adminSessionQueryKey,
     queryFn: ({ signal }) => getAdminSession(signal),
@@ -14,6 +17,8 @@ function App() {
     retry: false,
     onSuccess: async () => {
       await queryClient.cancelQueries({ queryKey: adminSessionQueryKey })
+      await queryClient.cancelQueries({ queryKey: adminUsersQueryKey })
+      queryClient.removeQueries({ queryKey: adminUsersQueryKey })
       queryClient.setQueryData(adminSessionQueryKey, false)
     },
   })
@@ -28,22 +33,27 @@ function App() {
   return (
     <div className="portal-shell">
       <aside>
-        <a className="logo" href="/">Shop<b>ZA</b></a>
+        <NavLink className="logo" to="/admin/dashboard">Shop<b>ZA</b></NavLink>
         <nav aria-label="Admin navigation">
-          <a className="active" href="/">Dashboard</a>
+          <NavLink to="/admin/dashboard">Dashboard</NavLink>
           <span aria-disabled="true" title="Coming soon">Vendors</span>
           <span aria-disabled="true" title="Coming soon">Products</span>
           <span aria-disabled="true" title="Coming soon">Orders</span>
+          <NavLink to="/admin/settings">Settings</NavLink>
         </nav>
       </aside>
       <main>
-        <header><div><p>Admin portal</p><h1>Dashboard</h1></div><button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>{signOut.isPending ? 'Signing out…' : 'Sign out'}</button></header>
+        <header><div><p>Admin portal</p><h1>{location.pathname === '/admin/settings' ? 'Settings' : 'Dashboard'}</h1></div><button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>{signOut.isPending ? 'Signing out…' : 'Sign out'}</button></header>
         {signOut.isError && <p className="login-error" role="alert">We could not sign you out. Please try again.</p>}
-        <section className="content">
+        <Routes>
+          <Route path="/admin/settings" element={<AdminUsers />} />
+          <Route path="/admin/dashboard" element={<section className="content">
           <article><span>Pending vendors</span><strong>--</strong></article>
           <article><span>Pending products</span><strong>--</strong></article>
           <article><span>Open orders</span><strong>--</strong></article>
-        </section>
+          </section>} />
+          <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+        </Routes>
       </main>
     </div>
   )

@@ -68,6 +68,7 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.ToTable("AdminSecurityEvents", "identity");
             entity.HasKey(audit => audit.Id);
             entity.Property(audit => audit.Event).HasMaxLength(100).IsRequired();
+            entity.Property(audit => audit.Reason).HasMaxLength(1000);
             entity.HasIndex(audit => audit.CreatedAt);
         });
         modelBuilder.Entity<AdminSession>(entity =>

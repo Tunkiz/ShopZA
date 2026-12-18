@@ -22,11 +22,11 @@ export class AdminApiError extends Error {
 
 const csrfSchema = z.object({ token: z.string().min(1) })
 
-async function post(path: string, data?: Credentials | Code): Promise<void> {
+async function post(path: string, data?: Credentials | Code | { reason: string }): Promise<void> {
   const csrfResponse = await fetch('/api/v1/admin/auth/antiforgery', { credentials: 'same-origin', cache: 'no-store' })
   if (!csrfResponse.ok) throw new AdminApiError(csrfResponse.status)
   const csrf = csrfSchema.parse(await csrfResponse.json())
-  const response = await fetch(`/api/v1/admin/auth/${path}`, {
+  const response = await fetch(path, {
     method: 'POST',
     credentials: 'same-origin',
     headers: {
@@ -38,9 +38,41 @@ async function post(path: string, data?: Credentials | Code): Promise<void> {
   if (response.status !== 204) throw new AdminApiError(response.status)
 }
 
-export const beginAdminSignIn = (data: Credentials) => post('login', data)
-export const verifyAdminSignIn = (data: Code) => post('verify', data)
-export const signOutAdmin = () => post('logout')
+export const beginAdminSignIn = (data: Credentials) => post('/api/v1/admin/auth/login', data)
+export const verifyAdminSignIn = (data: Code) => post('/api/v1/admin/auth/verify', data)
+export const signOutAdmin = () => post('/api/v1/admin/auth/logout')
+
+const adminUsersSchema = z.object({
+  users: z.array(z.object({
+    id: z.string().uuid(),
+    firstName: z.string(),
+    lastName: z.string(),
+    email: z.string().nullable(),
+    role: z.enum(['Administrator', 'SuperAdministrator']),
+    twoFactorEnabled: z.boolean(),
+    status: z.string(),
+    lastSignIn: z.string().nullable(),
+    isCurrentUser: z.boolean(),
+    canChangeAccess: z.boolean(),
+  })),
+  page: z.number().int().positive(),
+  hasMore: z.boolean(),
+  canManage: z.boolean(),
+})
+export type AdminUser = z.infer<typeof adminUsersSchema>['users'][number]
+export const adminUsersQueryKey = ['admin-users'] as const
+
+export async function getAdminUsers(page: number, signal?: AbortSignal) {
+  const response = await fetch(`/api/v1/admin/users?page=${page}`, {
+    credentials: 'same-origin', cache: 'no-store', signal,
+  })
+  if (!response.ok) throw new AdminApiError(response.status)
+  return adminUsersSchema.parse(await response.json())
+}
+
+export function changeAdminAccess(id: string, disabled: boolean, reason: string) {
+  return post(`/api/v1/admin/users/${encodeURIComponent(id)}/${disabled ? 'disable' : 'enable'}`, { reason })
+}
 
 export async function getAdminSession(signal?: AbortSignal): Promise<boolean> {
   const response = await fetch('/api/v1/admin/auth/session', {

@@ -135,6 +135,8 @@ public sealed class AdminAuthenticationService(
         if (principal.Identity is not ClaimsIdentity identity)
             throw new InvalidOperationException("Administrator identity could not be created.");
         identity.AddClaim(new Claim(AdminAuthorizationPolicies.AuthenticationMethodsClaim, AdminAuthorizationPolicies.MultiFactorMethod));
+        identity.AddClaim(new Claim(AdminSessionValidator.AccessVersionClaim,
+            user.AdminAccessVersion.ToString(CultureInfo.InvariantCulture)));
         var properties = new AuthenticationProperties { IsPersistent = false };
         properties.Items[AdminSessionValidator.AbsoluteExpiryKey] =
             now.AddMinutes(settings.AbsoluteMinutes).ToString("O", CultureInfo.InvariantCulture);
@@ -167,7 +169,7 @@ public sealed class AdminAuthenticationService(
 
     private async Task<bool> EligibleAsync(ShopZaUser user)
     {
-        if (user.Status != "Active" || !user.EmailConfirmed || !user.TwoFactorEnabled)
+        if (user.Status != "Active" || user.AdminAccessDisabled || !user.EmailConfirmed || !user.TwoFactorEnabled)
             return false;
         var roles = await users.GetRolesAsync(user);
         return roles.Contains("Administrator") || roles.Contains("SuperAdministrator");

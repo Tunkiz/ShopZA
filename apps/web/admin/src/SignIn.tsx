@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { AdminApiError, adminSessionQueryKey, beginAdminSignIn, codeSchema, credentialsSchema, verifyAdminSignIn } from './identity-api'
+import { AdminApiError, adminSessionQueryKey, adminUsersQueryKey, beginAdminSignIn, codeSchema, credentialsSchema, verifyAdminSignIn } from './identity-api'
 import type { Code, Credentials } from './identity-api'
 
 function message(error: Error, twoStep: boolean): string {
@@ -36,6 +36,8 @@ export function SignIn() {
     verify.mutate(values, {
       onSuccess: async () => {
         await queryClient.cancelQueries({ queryKey: adminSessionQueryKey })
+        await queryClient.cancelQueries({ queryKey: adminUsersQueryKey })
+        queryClient.removeQueries({ queryKey: adminUsersQueryKey })
         queryClient.setQueryData(adminSessionQueryKey, true)
         code.reset()
         verify.reset()

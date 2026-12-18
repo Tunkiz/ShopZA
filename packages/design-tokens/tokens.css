@@ -57,6 +57,7 @@
   --shadow-dropdown: 0 14px 40px rgba(0,0,0,.25);
   --shadow-drawer: -20px 0 60px rgba(0,0,0,.2);
   --shadow-admin-login: 0 30px 80px rgba(0,0,0,.4);
+  --overlay-scrim: rgba(0,0,0,.45);
   --focus-ring: 0 0 0 3px rgba(234,124,11,.15);
 
   /* Type */

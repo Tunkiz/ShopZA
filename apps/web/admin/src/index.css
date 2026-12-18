@@ -31,6 +31,30 @@ aside nav a.active, aside nav a:hover { background: var(--navy-line); color: var
 .login-back button { border: 0; background: none; color: var(--orange-dark); font: inherit; font-weight: 600; cursor: pointer; }
 .login-recovery { color: var(--muted); }
 .login-status { color: var(--surface); }
+.settings-content { padding: 28px; }
+.settings-tabs { display: flex; gap: 20px; overflow-x: auto; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.settings-tabs span { white-space: nowrap; padding: 10px 0; color: var(--muted); }
+.settings-tabs [aria-current="page"] { color: var(--orange-dark); border-bottom: 2px solid var(--orange); font-weight: 700; }
+.admin-table { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.admin-table-tools, .admin-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; }
+.admin-table-scroll { overflow-x: auto; }
+.admin-table table { width: 100%; border-collapse: collapse; }
+.admin-table th, .admin-table td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.admin-table th { background: var(--surface-3); color: var(--muted); font-size: 12px; }
+.admin-table td small { display: block; color: var(--muted); margin-top: 3px; }
+.admin-muted { color: var(--muted); font-size: 12px; }
+.admin-message { padding: 14px; }
+.admin-button { border: 0; background: var(--orange); color: var(--surface); border-radius: var(--radius-btn); padding: 11px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+.admin-button.ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line-input); }
+.admin-button.dark { background: var(--navy); }
+.admin-button.small { padding: 7px 12px; font-size: 12px; border-radius: var(--radius-btn-sm); }
+.admin-dialog { width: min(520px, calc(100% - 40px)); border: 0; border-radius: var(--radius); padding: 20px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-dropdown); }
+.admin-dialog::backdrop { background: var(--overlay-scrim); }
+.admin-dialog h2 { font-size: 18px; margin: 0 0 16px; }
+.admin-dialog textarea { width: 100%; min-height: 88px; resize: vertical; border: 1px solid var(--line-input); border-radius: var(--radius-input); padding: 11px 12px; font: inherit; }
+.admin-dialog textarea:focus { border-color: var(--orange); outline: 0; box-shadow: var(--focus-ring); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 main { min-width: 0; }
 main header { height: 76px; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 28px; }
 main header p { color: var(--muted); margin: 0; font-size: 12px; }

@@ -9,6 +9,7 @@ namespace ShopZa.Api.Identity;
 public static class AdminSessionValidator
 {
     public const string AbsoluteExpiryKey = "ShopZa.AdminAbsoluteExpiry";
+    public const string AccessVersionClaim = "shopza_admin_version";
 
     public static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
@@ -17,11 +18,14 @@ public static class AdminSessionValidator
         var settings = context.HttpContext.RequestServices.GetRequiredService<AdminAuthenticationSettings>();
         var user = principal is null ? null : await users.GetUserAsync(principal);
         context.Properties.Items.TryGetValue(AbsoluteExpiryKey, out var expiry);
-        var isValid = settings.Enabled && user is not null && user.Status == "Active" && user.EmailConfirmed && user.TwoFactorEnabled &&
+        var isValid = settings.Enabled && user is not null && user.Status == "Active" && !user.AdminAccessDisabled &&
+            user.EmailConfirmed && user.TwoFactorEnabled &&
             DateTimeOffset.TryParseExact(expiry, "O", System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out var absoluteExpiry) &&
             absoluteExpiry > DateTimeOffset.UtcNow &&
             AdminAuthorizationPolicies.HasMfaRole(principal!, "Administrator", "SuperAdministrator") &&
+            principal!.FindFirstValue(AccessVersionClaim) ==
+                user.AdminAccessVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) &&
             principal!.FindFirstValue(users.Options.ClaimsIdentity.SecurityStampClaimType) == await users.GetSecurityStampAsync(user);
 
         if (isValid)

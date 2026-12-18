@@ -1656,7 +1656,7 @@ POST   /api/v1/auth/logout
 POST   /api/v1/auth/forgot-password
 POST   /api/v1/auth/reset-password
 POST   /api/v1/auth/verify-email
-POST   /api/v1/auth/resend-verification
+POST   /api/v1/auth/resend-verification  (CSRF required; generic 202 response and 60-second per-address cooldown (`Retry-After`); 429 when throttled)
 POST   /api/v1/auth/refresh
 GET    /api/v1/auth/me
 ```
@@ -1783,6 +1783,10 @@ Vendors never send a free-form status. Each action endpoint maps to exactly one 
 ## 7.10 Administration
 
 ```text
+GET  /api/v1/admin/users                         (Administrator or SuperAdministrator; paginated)
+POST /api/v1/admin/users/{id}/disable            (SuperAdministrator; CSRF and audit reason required)
+POST /api/v1/admin/users/{id}/enable             (SuperAdministrator; CSRF and audit reason required)
+
 GET  /api/v1/admin/vendors
 POST /api/v1/admin/vendors/{id}/approve
 POST /api/v1/admin/vendors/{id}/reject
