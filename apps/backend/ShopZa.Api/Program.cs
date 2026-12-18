@@ -40,6 +40,14 @@ builder.Services.AddApiVersioning(options =>
 });
 
 builder.Services.AddProblemDetails();
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(AdminAuthorizationPolicies.AdminAccess, policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context => AdminAuthorizationPolicies.HasMfaRole(
+            context.User, "Administrator", "SuperAdministrator")))
+    .AddPolicy(AdminAuthorizationPolicies.SuperAdminAccess, policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context => AdminAuthorizationPolicies.HasMfaRole(context.User, "SuperAdministrator")));
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";

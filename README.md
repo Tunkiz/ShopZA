@@ -109,6 +109,8 @@ Run `dotnet ShopZa.Api.dll bootstrap-admin` from an interactive terminal in the 
 
 Administrator sign-in is not implemented yet; creating the initial account does not grant access through the customer sign-in endpoint.
 
+The server defines `AdminAccess` for Administrator and SuperAdministrator actions and `SuperAdminAccess` for SuperAdministrator-only actions. Both require an authenticated principal with the `amr=mfa` claim. Future administrator sign-in must issue that claim only after successful two-step verification, and admin endpoints must apply the appropriate policy and any resource-specific checks.
+
 ### Tests
 
 ```powershell
