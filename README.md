@@ -6,7 +6,7 @@ A South African multi-vendor online marketplace. Customers discover, compare and
 
 ## Status
 
-Phase 1 foundation is in progress. Local database, API and frontend checks pass; a hosted CI run remains outstanding. Phase 2 includes customer registration, email verification, and customer sign-in, plus a logout API. Other roles, administrator MFA and a customer sign-out UI are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and sign-in screens and [admin portal](prototype/admin/index.html).
+Phase 1 foundation is in progress. Local database, API and frontend checks pass; a hosted CI run remains outstanding. Phase 2 includes customer registration, email verification, sign-in and sign-out. Other roles and administrator MFA are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
 
 ## Phase 1 local setup
 
@@ -165,7 +165,7 @@ Only active, verified customer-only accounts without MFA can sign in through thi
 2. `GET /api/v1/auth/session` returns `204` when authenticated and `401` otherwise. The session cookie is secure, HTTP-only, host-only and not persistent across browser sessions.
 3. Fetch a **new** antiforgery token after login, then `POST /api/v1/auth/logout` with that token. Success is `204` and revokes that session, including copies of its cookie. Other sessions are unaffected. Fetch another token before any subsequent anonymous unsafe request.
 
-Login is rate-limited per IP and account, and repeated failed passwords trigger Identity's temporary lockout. These in-memory rate limits require a shared store before scaling. Verification attempts also have a database-backed limit of 60 per minute shared across instances; it can temporarily throttle legitimate users under load. An already-authenticated request may finish after logout. Session records are stored in PostgreSQL with protected tickets; all instances must share the data-protection key ring and its encryption certificate. A customer sign-out UI is not implemented yet; its prototype awaits approval.
+Login is rate-limited per IP and account, and repeated failed passwords trigger Identity's temporary lockout. These in-memory rate limits require a shared store before scaling. Verification attempts also have a database-backed limit of 60 per minute shared across instances; it can temporarily throttle legitimate users under load. An already-authenticated request may finish after logout. Session records are stored in PostgreSQL with protected tickets; all instances must share the data-protection key ring and its encryption certificate. Signed-in customers can use the header's Sign out action.
 
 The local mail and unencrypted development data-protection keys are **not for production**. Outside development, configure SMTP with TLS (`Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__From`, `Email__Smtp__EnableSsl`, and credentials if needed) and a private-key certificate via `DataProtection__CertificatePath` and `DataProtection__CertificatePassword`. Keep the key ring and its encryption certificate available across restarts and instances. Rate limits currently use process memory; production needs a shared limiter and trusted-proxy configuration before scaling. Do not store real personal data until the [readiness checklist](documentation/process/readiness-checklist.md) is satisfied.
 

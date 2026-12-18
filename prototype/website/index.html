@@ -714,11 +714,11 @@ function pLoginPreviewSubmitted(){
 function pSessionPreview(state='ready'){
   return crumbs([['Home','#/'],['Session preview']]) + `<div class="wrap" style="max-width:640px;padding-bottom:30px">
     <div class="top"><h1>Customer session</h1></div>
-    <div class="box"><p>You are signed in.</p>
+    <div class="box">${state==='check-error'?'<p class="low" role="alert">We could not check your session. Please try again.</p><button class="btn ghost" style="margin-top:12px" type="button" data-act="session-retry-preview">Retry</button>':'<p>You are signed in.</p>'}
       ${state==='error'?'<p class="low" role="alert" style="margin-top:12px">We could not sign you out. Please try again.</p>':''}
       ${state==='loading'?'<p class="mut" role="status" style="margin-top:12px">Signing you out…</p>':''}
-      <p class="mut" style="font-size:12px;margin-top:16px">Prototype only: no account is signed in or out. Use Sign out in the header to preview the next state.</p>
-      <p class="mut" style="font-size:12px;margin-top:12px"><a href="#/session-preview-error">Preview error</a> · <a href="#/session-preview-loading">Preview loading</a></p>
+      <p class="mut" style="font-size:12px;margin-top:16px">Prototype only: no account is signed in or out.${state==='check-error'?'':' Use Sign out in the header to preview the next state.'}</p>
+      <p class="mut" style="font-size:12px;margin-top:12px"><a href="#/session-preview-error">Preview error</a> · <a href="#/session-preview-loading">Preview loading</a> · <a href="#/session-preview-check-error">Preview session check error</a></p>
     </div></div>`;
 }
 function pSignedOutPreview(){
@@ -926,6 +926,7 @@ document.addEventListener('click', e => {
       rerender(); break;
     case 'place': placeOrder(); break;
     case 'signout-preview': location.hash = '#/session-preview-signed-out'; break;
+    case 'session-retry-preview': location.hash = '#/session-preview'; break;
     case 'unset': e.preventDefault(); setQ(JSON.parse(el.dataset.k)); break;
     case 'advance': { const o = st.orders.find(x => x.id===el.dataset.o); o.parcels.find(p => p.sid===sid).stage++; persist(); rerender(); } break;
     case 'apply': { const n = $('#a1').value.trim(); if(!n){ toast('Please enter a shop name'); break; } $('#applybox').innerHTML = `<div class="done" style="padding:10px"><div class="c">✓</div><h3>Thanks, ${esc(n)}!</h3><p class="mut">Application received. Our onboarding team will call you within 2 business days (prototype message).</p></div>`; } break;
@@ -989,6 +990,7 @@ function render(keepScroll){
     case 'login-preview-submitted': h = pLoginPreviewSubmitted(); break;
     case 'session-preview': h = pSessionPreview(); break;
     case 'session-preview-error': h = pSessionPreview('error'); break;
+    case 'session-preview-check-error': h = pSessionPreview('check-error'); break;
     case 'session-preview-loading': h = pSessionPreview('loading'); break;
     case 'session-preview-signed-out': h = pSignedOutPreview(); break;
     case 'register': h = pRegister(); break; case 'registration-pending': h = pRegistrationPending(); break;
@@ -1013,7 +1015,7 @@ function render(keepScroll){
   const path = location.hash.split('?')[0];
   if(keepScroll === true || path === lastPath && v === 'search') scrollTo({top:y,behavior:'instant'}); else scrollTo({top:0,behavior:'instant'});
   lastPath = path;
-  document.title = 'ShopZA – ' + ({home:'every shop, one checkout',search:'Products',product:(P(parts[1])||{}).n||'Product',stores:'Stores',store:(S(parts[1])||{}).name||'Store',cart:'Cart',checkout:'Checkout',order:'Order',orders:'Orders',wishlist:'Wishlist',account:'Account',login:'Sign in','login-error':'Sign in','login-throttled':'Sign in','login-loading':'Sign in','login-preview-submitted':'Sign-in preview','session-preview':'Customer session','session-preview-error':'Customer session','session-preview-loading':'Customer session','session-preview-signed-out':'Signed out',register:'Create account','register-error':'Create account','register-loading':'Create account','registration-pending':'Check your email','verify-email':'Verify email','verify-email-error':'Verify email','verify-email-loading':'Verify email','verify-email-resend-proposal':'Verify email','resend-verification':'Resend verification code','resend-verification-error':'Resend verification code','resend-verification-throttled':'Resend verification code','resend-verification-loading':'Resend verification code','resend-verification-sent':'Check your email','resend-verification-proposal':'Resend verification code','resend-verification-proposal-error':'Resend verification code','resend-verification-proposal-throttled':'Resend verification code','resend-verification-proposal-loading':'Resend verification code','resend-verification-proposal-sent':'Check your email','email-verified':'Email verified',sell:'Sell on ShopZA',vendor:'Vendor dashboard',help:'Help',unavailable:'Page not available yet','vendor-unavailable':'Page not available yet'}[v]||'');
+  document.title = 'ShopZA – ' + ({home:'every shop, one checkout',search:'Products',product:(P(parts[1])||{}).n||'Product',stores:'Stores',store:(S(parts[1])||{}).name||'Store',cart:'Cart',checkout:'Checkout',order:'Order',orders:'Orders',wishlist:'Wishlist',account:'Account',login:'Sign in','login-error':'Sign in','login-throttled':'Sign in','login-loading':'Sign in','login-preview-submitted':'Sign-in preview','session-preview':'Customer session','session-preview-error':'Customer session','session-preview-check-error':'Customer session','session-preview-loading':'Customer session','session-preview-signed-out':'Signed out',register:'Create account','register-error':'Create account','register-loading':'Create account','registration-pending':'Check your email','verify-email':'Verify email','verify-email-error':'Verify email','verify-email-loading':'Verify email','verify-email-resend-proposal':'Verify email','resend-verification':'Resend verification code','resend-verification-error':'Resend verification code','resend-verification-throttled':'Resend verification code','resend-verification-loading':'Resend verification code','resend-verification-sent':'Check your email','resend-verification-proposal':'Resend verification code','resend-verification-proposal-error':'Resend verification code','resend-verification-proposal-throttled':'Resend verification code','resend-verification-proposal-loading':'Resend verification code','resend-verification-proposal-sent':'Check your email','email-verified':'Email verified',sell:'Sell on ShopZA',vendor:'Vendor dashboard',help:'Help',unavailable:'Page not available yet','vendor-unavailable':'Page not available yet'}[v]||'');
 }
 function rerender(){ render(true); }
 addEventListener('hashchange', () => { closeDrawer(); render(); });

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, Route, Routes } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { EmailVerifiedPage, RegisterPage, RegistrationPendingPage, ResendVerificationPage, ResendVerificationSentPage, VerifyEmailPage } from './Registration'
+import { Page } from './AuthForm'
+import { customerSessionQueryKey, getCustomerSession, logoutCustomer } from './identity-api'
 import { LoginPage } from './Login'
 
 function HomePage() {
@@ -32,7 +35,45 @@ function HomePage() {
   )
 }
 
+function SignedOutPage() {
+  const state: unknown = useLocation().state
+  if (!state || typeof state !== 'object' || !('signedOut' in state) || state.signedOut !== true) {
+    return <Navigate to="/login" replace />
+  }
+  return (
+    <Page title="Account" pageTitle="Signed out">
+      <div className="panel">
+        <div className="confirmation">
+          <h1 tabIndex={-1} autoFocus>Signed out</h1>
+          <p className="muted confirmation-copy">You have signed out of your account.</p>
+          <Link className="button confirmation-action" to="/login">Sign in</Link>
+        </div>
+      </div>
+    </Page>
+  )
+}
+
 function App() {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const session = useQuery({
+    queryKey: customerSessionQueryKey,
+    queryFn: ({ signal }) => getCustomerSession(signal),
+    retry: false,
+  })
+  const signOut = useMutation({
+    mutationFn: logoutCustomer,
+    retry: false,
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
+    },
+    onSuccess: async () => {
+      await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
+      queryClient.setQueryData(customerSessionQueryKey, false)
+      navigate('/signed-out', { replace: true, state: { signedOut: true } })
+    },
+  })
+
   return (
     <div className="app-shell">
       <div className="top-strip"><span>Johannesburg launch</span><span>Help | Track order</span></div>
@@ -45,6 +86,9 @@ function App() {
         </form>
         <nav className="header-actions" aria-label="Account">
           <Link to="/login" title="Sign in">Account</Link>
+          {session.data === true && <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+            {signOut.isPending ? 'Signing out…' : 'Sign out'}
+          </button>}
           <span aria-disabled="true" title="Coming soon">Cart</span>
         </nav>
       </header>
@@ -52,6 +96,16 @@ function App() {
         {['Electronics', 'Groceries', 'Home', 'Fashion', 'Health', 'Sports'].map((item) =>
           <span aria-disabled="true" title="Coming soon" key={item}>{item}</span>)}
       </nav>
+      {(session.isError || signOut.isError || signOut.isPending) && <div className="auth-page session-feedback">
+        <div className="panel">
+          {session.isError && <>
+            <p className="form-error" role="alert">We could not check your session. Please try again.</p>
+            <button type="button" className="button ghost" onClick={() => { void session.refetch() }} disabled={session.isFetching}>Retry</button>
+          </>}
+          {signOut.isError && <p className="form-error" role="alert">We could not sign you out. Please try again.</p>}
+          {signOut.isPending && <p className="muted" role="status">Signing you out…</p>}
+        </div>
+      </div>}
       <main>
         <Routes>
           <Route path="/" element={<HomePage />} />
@@ -62,6 +116,7 @@ function App() {
           <Route path="/resend-verification" element={<ResendVerificationPage />} />
           <Route path="/resend-verification-sent" element={<ResendVerificationSentPage />} />
           <Route path="/email-verified" element={<EmailVerifiedPage />} />
+          <Route path="/signed-out" element={<SignedOutPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
       </main>

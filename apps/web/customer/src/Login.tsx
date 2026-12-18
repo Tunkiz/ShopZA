@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { Field, Page } from './AuthForm'
-import { ApiError, loginCustomer, loginSchema } from './identity-api'
+import { ApiError, customerSessionQueryKey, loginCustomer, loginSchema } from './identity-api'
 import type { Login } from './identity-api'
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { register, handleSubmit, reset, formState: { errors } } = useForm<Login>({
     resolver: zodResolver(loginSchema),
   })
@@ -15,7 +16,9 @@ export function LoginPage() {
 
   function submit(values: Login) {
     mutation.mutate(values, {
-      onSuccess: () => {
+      onSuccess: async () => {
+        await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
+        queryClient.setQueryData(customerSessionQueryKey, true)
         reset()
         mutation.reset()
         navigate('/', { replace: true })

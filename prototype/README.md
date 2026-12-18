@@ -31,7 +31,7 @@ Open `website/index.html` in any browser. No install, build step or internet con
 | `#/register-error`, `#/register-loading`, `#/verify-email-error`, `#/verify-email-loading` | Registration and verification error and loading states (approved 18 December 2026) |
 | `#/resend-verification` and its `-error`, `-throttled`, `-loading`, `-sent` variants | Resend-verification flow with a countdown (approved 19 December 2026; prototype sends no email) |
 | `#/login`, `#/login-error`, `#/login-throttled`, `#/login-loading` | Customer sign-in and its states (approved 18 December 2026) |
-| `#/session-preview`, `#/session-preview-error`, `#/session-preview-loading`, `#/session-preview-signed-out` | Customer sign-out and its states (approved 18 December 2026) |
+| `#/session-preview`, `#/session-preview-error`, `#/session-preview-check-error`, `#/session-preview-loading`, `#/session-preview-signed-out` | Customer sign-out and its states (approved 18 December 2026) |
 
 ## Try this
 
