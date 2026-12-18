@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Antiforgery;
@@ -18,6 +19,7 @@ namespace ShopZa.Api.Controllers;
 public sealed class AuthenticationController(
     IRegistrationService registration,
     ICustomerSessionService sessions,
+    IVendorRoleRequestService vendorRoleRequests,
     IAntiforgery antiforgery,
     AccountRateLimiter accountRateLimiter,
     VerificationGuessLimiter verificationGuessLimiter,
@@ -121,6 +123,23 @@ public sealed class AuthenticationController(
     {
         Response.Headers.CacheControl = "no-store";
         return NoContent();
+    }
+
+    [HttpPost("vendor-role-request")]
+    [Authorize(Roles = "Customer")]
+    [ValidateAntiForgeryToken]
+    [EndpointSummary("Request a vendor account")]
+    [EndpointDescription("Requires a verified customer session and X-CSRF-TOKEN. Records a pending request without granting vendor access.")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> RequestVendorRole(CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!Guid.TryParse(User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier), out var userId))
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Authentication required");
+        return await vendorRoleRequests.RequestAsync(userId, cancellationToken)
+            ? Accepted(new { message = "Your vendor account request has been recorded." })
+            : Problem(statusCode: StatusCodes.Status403Forbidden, title: "Account is not eligible");
     }
 
     [HttpPost("logout")]
