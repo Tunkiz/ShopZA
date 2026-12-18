@@ -47,6 +47,9 @@ public sealed class AdminBootstrapTests
                 }));
             Assert.False(callbackInvoked);
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                CreateAsync(factory, request with { Password = new string('A', 129) + "a1!" }, secret,
+                    _ => throw new InvalidOperationException("Authenticator callback should not run.")));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 CreateAsync(factory, request with { Password = "Short1!" }, secret,
                     _ => throw new InvalidOperationException("Authenticator callback should not run.")));
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
