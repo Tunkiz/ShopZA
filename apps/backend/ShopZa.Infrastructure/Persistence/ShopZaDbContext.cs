@@ -14,6 +14,9 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
     public DbSet<AdminBootstrap> AdminBootstraps => Set<AdminBootstrap>();
     public DbSet<AdminSecurityEvent> AdminSecurityEvents => Set<AdminSecurityEvent>();
+    public DbSet<AdminSession> AdminSessions => Set<AdminSession>();
+    public DbSet<AdminAuthenticationState> AdminAuthenticationStates => Set<AdminAuthenticationState>();
+    public DbSet<AdminMfaChallenge> AdminMfaChallenges => Set<AdminMfaChallenge>();
     public DbSet<EmailVerification> EmailVerifications => Set<EmailVerification>();
     public DbSet<VerificationRateLimit> VerificationRateLimits => Set<VerificationRateLimit>();
     public DbSet<VerificationResendCooldown> VerificationResendCooldowns => Set<VerificationResendCooldown>();
@@ -66,6 +69,29 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.HasKey(audit => audit.Id);
             entity.Property(audit => audit.Event).HasMaxLength(100).IsRequired();
             entity.HasIndex(audit => audit.CreatedAt);
+        });
+        modelBuilder.Entity<AdminSession>(entity =>
+        {
+            entity.ToTable("AdminSessions", "identity");
+            entity.HasKey(session => session.KeyHash);
+            entity.Property(session => session.KeyHash).HasMaxLength(64);
+            entity.Property(session => session.ProtectedTicket).IsRequired();
+            entity.HasIndex(session => session.ExpiresAt);
+        });
+        modelBuilder.Entity<AdminAuthenticationState>(entity =>
+        {
+            entity.ToTable("AdminAuthenticationStates", "identity");
+            entity.HasKey(state => state.UserId);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(state => state.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AdminMfaChallenge>(entity =>
+        {
+            entity.ToTable("AdminMfaChallenges", "identity");
+            entity.HasKey(challenge => challenge.KeyHash);
+            entity.Property(challenge => challenge.KeyHash).HasMaxLength(64);
+            entity.Property(challenge => challenge.SecurityStamp).HasMaxLength(256).IsRequired();
+            entity.HasIndex(challenge => challenge.ExpiresAt);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(challenge => challenge.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles", "identity");
         modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims", "identity");

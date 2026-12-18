@@ -25,6 +25,8 @@ if (bootstrapCommand && (args.Length != 1 || Console.IsInputRedirected || Consol
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddSingleton(services =>
+    AdminAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddOpenApi();
@@ -66,6 +68,20 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
+    options.AddPolicy("admin-authentication", context =>
+    {
+        var settings = context.RequestServices.GetRequiredService<AdminAuthenticationSettings>();
+        if (!settings.Enabled)
+            return RateLimitPartition.GetNoLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+        return RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = settings.RequestsPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+    });
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -85,7 +101,17 @@ builder.Services.AddDbContext<ShopZaDbContext>((services, options) =>
 {
     options.UseNpgsql(GetConnectionString(services));
 });
-builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
+builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultScheme = IdentityConstants.ApplicationScheme;
+        options.DefaultAuthenticateScheme = "ShopZa.Portal";
+        options.DefaultChallengeScheme = "ShopZa.Portal";
+        options.DefaultForbidScheme = "ShopZa.Portal";
+    })
+    .AddPolicyScheme("ShopZa.Portal", null, options =>
+        options.ForwardDefaultSelector = context => context.Request.Path.StartsWithSegments("/api/v1/admin")
+            ? AdminAuthenticationService.SessionScheme
+            : IdentityConstants.ApplicationScheme)
     .AddCookie(IdentityConstants.ApplicationScheme, options =>
     {
         ConfigureCustomerCookie(options);
@@ -103,6 +129,23 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
         ConfigureCustomerCookie(options);
         options.CookieManager = new SessionCookieManager(issuance: true);
     })
+    .AddCookie(AdminAuthenticationService.SessionScheme, options =>
+    {
+        ConfigureAdminCookie(options);
+        options.CookieManager = new SessionCookieManager(issuance: false);
+        options.Events.OnValidatePrincipal = AdminSessionValidator.ValidateAsync;
+        options.Events.OnRedirectToLogin = context => Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized, title: "Authentication required")
+            .ExecuteAsync(context.HttpContext);
+        options.Events.OnRedirectToAccessDenied = context => Results.Problem(
+            statusCode: StatusCodes.Status403Forbidden, title: "Access denied")
+            .ExecuteAsync(context.HttpContext);
+    })
+    .AddCookie(AdminAuthenticationService.IssuanceScheme, options =>
+    {
+        ConfigureAdminCookie(options);
+        options.CookieManager = new SessionCookieManager(issuance: true);
+    })
     .AddCookie(IdentityConstants.TwoFactorRememberMeScheme, options =>
     {
         options.Cookie.Name = "__Host-ShopZa.TwoFactorRememberMe";
@@ -112,6 +155,7 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
         options.Cookie.SameSite = SameSiteMode.Strict;
     });
 builder.Services.AddSingleton<CustomerTicketStore>();
+builder.Services.AddSingleton<AdminTicketStore>();
 builder.Services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
     .Configure<CustomerTicketStore>((options, store) => options.SessionStore = store);
 builder.Services.AddOptions<CookieAuthenticationOptions>(CustomerSessionService.IssuanceScheme)
@@ -122,6 +166,21 @@ builder.Services.AddOptions<CookieAuthenticationOptions>(CustomerSessionService.
         options.TicketDataFormat = new TicketDataFormat(protection.CreateProtector(
             "Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware",
             IdentityConstants.ApplicationScheme, "v2"));
+    });
+builder.Services.AddOptions<CookieAuthenticationOptions>(AdminAuthenticationService.SessionScheme)
+    .Configure<AdminTicketStore, AdminAuthenticationSettings>((options, store, settings) =>
+    {
+        options.SessionStore = store;
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(settings.Enabled ? settings.IdleMinutes : 1);
+    });
+builder.Services.AddOptions<CookieAuthenticationOptions>(AdminAuthenticationService.IssuanceScheme)
+    .Configure<AdminTicketStore, IDataProtectionProvider, AdminAuthenticationSettings>((options, store, protection, settings) =>
+    {
+        options.SessionStore = store;
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(settings.Enabled ? settings.IdleMinutes : 1);
+        options.TicketDataFormat = new TicketDataFormat(protection.CreateProtector(
+            "Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware",
+            AdminAuthenticationService.SessionScheme, "v2"));
     });
 builder.Services.AddHostedService<ExpiredSessionCleanupWorker>();
 builder.Services.AddIdentityCore<ShopZaUser>(options =>
@@ -162,6 +221,7 @@ if (!builder.Environment.IsDevelopment())
 }
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
 builder.Services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
+builder.Services.AddScoped<AdminAuthenticationService>();
 builder.Services.AddSingleton<NumericVerificationCodes>();
 builder.Services.AddScoped<VerificationGuessLimiter>();
 builder.Services.AddScoped<VerificationResendLimiter>();
@@ -190,8 +250,19 @@ static void ConfigureCustomerCookie(CookieAuthenticationOptions options)
     options.Cookie.SameSite = SameSiteMode.Strict;
 }
 
+static void ConfigureAdminCookie(CookieAuthenticationOptions options)
+{
+    options.Cookie.Name = "__Host-ShopZa.AdminSession";
+    options.Cookie.Path = "/";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.SlidingExpiration = true;
+}
+
 var app = builder.Build();
 _ = app.Services.GetRequiredService<NumericVerificationCodes>();
+_ = app.Services.GetRequiredService<AdminAuthenticationSettings>();
 
 if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
 {

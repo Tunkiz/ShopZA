@@ -56,7 +56,7 @@ The customer-session migration must be applied before using sign-in. Existing cu
 npm --prefix apps/web/customer install
 npm --prefix apps/web/vendor install
 npm --prefix apps/web/admin install
-# Export only the public development certificate for the customer proxy.
+# Export only the public development certificate for the customer and admin proxies.
 dotnet dev-certs https --export-path "$env:TEMP\shopza-api-dev-cert.pem" --format PEM
 $env:SHOPZA_DEV_CERT_PATH = "$env:TEMP\shopza-api-dev-cert.pem"
 npm --prefix apps/web/customer run dev
@@ -64,7 +64,7 @@ npm --prefix apps/web/vendor run dev
 npm --prefix apps/web/admin run dev
 ```
 
-Run each dev server in a separate terminal; set `SHOPZA_DEV_CERT_PATH` in the customer terminal. The customer shell on port 5173 proxies `/api` and `/health` to the HTTPS API and verifies its certificate using the exported public certificate. Re-export it if the .NET development certificate changes. The vendor and admin shells on ports 5174 and 5175 proxy to `http://localhost:5000`. Features not yet implemented are disabled rather than linked to placeholder pages.
+Run each dev server in a separate terminal; set `SHOPZA_DEV_CERT_PATH` in the customer and admin terminals. The customer and admin shells on ports 5173 and 5175 proxy `/api` and `/health` to the HTTPS API and verify its certificate using the exported public certificate. Re-export it if the .NET development certificate changes. The vendor shell on port 5174 proxies to `http://localhost:5000`. Features not yet implemented are disabled rather than linked to placeholder pages.
 
 ### Docker Compose
 
@@ -107,9 +107,11 @@ The initial SuperAdministrator is created through an interactive deployment comm
 
 Run `dotnet ShopZa.Api.dll bootstrap-admin` from an interactive terminal in the deployed application directory. The administrator enters the secret and chooses their own email and password, adds the displayed private key to an authenticator app, and enters its six-digit code. Setup rolls back if the code is invalid. The database records successful setup and refuses subsequent bootstrap attempts, including concurrent attempts. Remove the deployment secret hash after setup and keep the data-protection certificate and keys safe: losing them also makes authenticator keys inaccessible. The bootstrap command does not start the web server.
 
-Administrator sign-in is not implemented yet; creating the initial account does not grant access through the customer sign-in endpoint.
+Administrator sign-in is disabled until deployment sets `AdminAuthentication__Enabled=true` and supplies the agreed positive integer values `AdminAuthentication__IdleMinutes`, `AdminAuthentication__AbsoluteMinutes`, `AdminAuthentication__ChallengeMinutes`, `AdminAuthentication__FailedAttempts`, `AdminAuthentication__LockoutMinutes`, and `AdminAuthentication__RequestsPerMinute`. There are no default business-policy values. Startup rejects unsafe settings: idle must be shorter than absolute, absolute shorter than the customer cookie's 14-day idle limit, the challenge no longer than 15 minutes, and the per-minute admin limit below the customer limit of 30. The minimum password length must not exceed the login API's 128-character maximum.
 
-The server defines `AdminAccess` for Administrator and SuperAdministrator actions and `SuperAdminAccess` for SuperAdministrator-only actions. Both require an authenticated principal with the `amr=mfa` claim. Future administrator sign-in must issue that claim only after successful two-step verification, and admin endpoints must apply the appropriate policy and any resource-specific checks.
+The admin portal signs in with password followed by an authenticator code. `GET /api/v1/admin/auth/antiforgery` supplies the token required for `POST /api/v1/admin/auth/login`, `POST /api/v1/admin/auth/verify`, and `POST /api/v1/admin/auth/logout`; `GET /api/v1/admin/auth/session` checks the resulting administrator session. Admin and customer sessions use separate cookies. MFA challenges are single-use, recent codes cannot be replayed, and account lockout survives application restarts. Session validation checks account status, current roles, MFA, security stamp, and absolute expiry. Administrator password recovery is not available yet.
+
+The server defines `AdminAccess` for Administrator and SuperAdministrator actions and `SuperAdminAccess` for SuperAdministrator-only actions. Both require an authenticated identity with the role and `amr=mfa` claim together. Administrator sign-in issues that claim only after successful two-step verification; admin endpoints must apply the appropriate policy and any resource-specific checks.
 
 ### Tests
 

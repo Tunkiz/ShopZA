@@ -1,6 +1,6 @@
 namespace ShopZa.Infrastructure.Persistence;
 
-public sealed class CustomerSession
+public sealed class CustomerSession : ISessionRecord
 {
     public required string KeyHash { get; set; }
     public required byte[] ProtectedTicket { get; set; }

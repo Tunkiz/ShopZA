@@ -122,7 +122,7 @@ public sealed class AdminBootstrapTests
             .CreateAsync(request, secret, code, CancellationToken.None);
     }
 
-    private static string CurrentCode(string key)
+    internal static string CurrentCode(string key, int stepOffset = 0)
     {
         const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
         var bytes = new List<byte>();
@@ -138,7 +138,7 @@ public sealed class AdminBootstrapTests
                 bytes.Add((byte)(value >> bits));
             }
         }
-        var counter = BitConverter.GetBytes(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
+        var counter = BitConverter.GetBytes(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30 + stepOffset);
         if (BitConverter.IsLittleEndian) Array.Reverse(counter);
         var hash = HMACSHA1.HashData(bytes.ToArray(), counter);
         var offset = hash[^1] & 15;
