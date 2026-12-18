@@ -26,9 +26,9 @@ public sealed class AdminBootstrapService(
             !new EmailAddressAttribute().IsValid(email))
             throw new InvalidOperationException("A valid name and email address are required.");
         if (!int.TryParse(configuration["AdminBootstrap:MinimumPasswordLength"], out var minimumLength) ||
-            minimumLength < users.Options.Password.RequiredLength)
+            minimumLength < users.Options.Password.RequiredLength || minimumLength > 128)
             throw new InvalidOperationException("An administrator minimum password length must be configured.");
-        if (request.Password.Length < minimumLength)
+        if (request.Password.Length < minimumLength || request.Password.Length > 128)
             throw new InvalidOperationException("The password does not meet the administrator password policy.");
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
