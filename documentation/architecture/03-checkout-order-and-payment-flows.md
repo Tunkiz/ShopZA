@@ -1,0 +1,172 @@
+# 3. Checkout, order and payment flows
+
+Status: baseline, with open points marked **[open: Ox]**, which refer to the [decision log](../decisions/decision-log.md). Sources: specification sections 3.6 to 3.13 and 9. Decisions: [ADR-0005](../decisions/0005-parent-and-vendor-order-model.md), [ADR-0006](../decisions/0006-stock-reservation-and-concurrency.md), [ADR-0007](../decisions/0007-outbox-idempotency-and-webhooks.md).
+
+## 1. Checkout in two steps: quote, then confirm
+
+`POST /checkout/quote` validates and prices; `POST /checkout/confirm` (with an `Idempotency-Key`) commits. Between the two, the quote is held in `CheckoutSessions` and delivery quotes in `DeliveryQuotes`, both with expiry.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Cust as Customer
+  participant API as API (Shopping)
+  participant Cat as Catalogue
+  participant Inv as Inventory
+  participant Del as Deliveries
+  participant DB as PostgreSQL
+  Cust->>API: POST /checkout/quote (address)
+  API->>Cat: validate products and current prices
+  API->>Inv: check available stock per store
+  API->>Del: get delivery quote per store
+  Del-->>API: quotes with expiry
+  API->>DB: save CheckoutSession and DeliveryQuotes
+  API-->>Cust: totals, VAT, delivery per store, quote expiry
+  Cust->>API: POST /checkout/confirm (Idempotency-Key)
+  API->>DB: BEGIN
+  API->>DB: same key seen? return stored result
+  API->>DB: revalidate prices and quote expiry
+  API->>DB: reserve stock (conditional update, ordered rows)
+  API->>DB: create parent order and vendor orders (Pending Payment)
+  API->>DB: write outbox OrderCreated
+  API->>DB: COMMIT
+  API-->>Cust: order reference, payment details
+```
+
+If any step fails (price changed, stock gone, quote expired), nothing is committed and the customer gets a specific problem response so the cart can be corrected. Step 9 onward in specification section 3.7 happens in the single transaction shown.
+
+## 2. Payment
+
+The payment provider is not yet chosen **[open: O1]**; the flow below is provider-neutral. The browser redirect never marks an order paid; only a verified provider notification, or reconciliation, does.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Cust as Customer
+  participant API as API (Payments)
+  participant Prov as Payment provider
+  participant Ord as Orders
+  participant Inv as Inventory
+  participant Fin as Finance
+  Cust->>API: POST /payments/initiate (Idempotency-Key)
+  API->>Prov: create payment (hosted page, 3-D Secure)
+  Prov-->>API: redirect details
+  API-->>Cust: redirect to provider page
+  Cust->>Prov: pays on provider's page
+  Prov-->>API: webhook
+  API->>API: record in WebhookEvents, de-duplicate, verify signature, amount, currency
+  API->>Ord: event PaymentConfirmed (outbox)
+  Ord->>Ord: vendor orders to Awaiting Vendor Acceptance
+  Ord->>Inv: event: convert reservations to deductions
+  Ord->>Fin: event: record allocations and ledger entries
+  Prov-->>Cust: redirect back to ShopZA
+  Cust->>API: GET /payments/{id} (shows confirmed or pending)
+```
+
+Failure paths:
+
+| Situation | Handling |
+|---|---|
+| Customer closes the browser after paying | Webhook still arrives and confirms; reconciliation job catches a missed webhook |
+| Webhook arrives twice | `WebhookEvents` uniqueness stops the second from being processed |
+| Webhook fails verification | Rejected and logged, no state change |
+| Payment fails or is abandoned | `PaymentFailed`: orders to Payment Failed, reservations released |
+| Reservation expires before payment confirms | Payment is still recorded; Orders decides: re-check stock, otherwise refund. Define in Phase 7 **[open: O7]** |
+| Payment confirms but the paid amount differs from the order | Flag for administrator, do not advance orders |
+
+Whether payment is captured before or after vendor acceptance, and how a card authorisation is held in the meantime, is undecided **[open: O6]**. The state machine below assumes payment first, then acceptance.
+
+## 3. Vendor order state machine
+
+Status ownership: the **vendor** drives acceptance and preparation and hands over store-collection orders; **delivery events** drive collection by courier through to delivery; the **system** drives payment outcomes, acceptance timeout and refund completion. Vendors never send a free-form status; each action endpoint is one transition.
+
+```mermaid
+stateDiagram-v2
+  [*] --> PendingPayment
+  PendingPayment --> AwaitingVendorAcceptance: payment confirmed (system)
+  PendingPayment --> PaymentFailed: payment failed or expired (system)
+  PendingPayment --> Cancelled: customer cancels
+  AwaitingVendorAcceptance --> Accepted: vendor accepts
+  AwaitingVendorAcceptance --> Rejected: vendor rejects (reason)
+  AwaitingVendorAcceptance --> Cancelled: customer cancels or acceptance window passes
+  Accepted --> Preparing: vendor starts preparing
+  Accepted --> Cancelled: vendor cancels (reason)
+  Preparing --> ReadyForCollection: vendor marks ready
+  Preparing --> Cancelled: vendor cancels (reason)
+  ReadyForCollection --> Collected: courier collects, or vendor confirms store collection
+  Collected --> OutForDelivery: delivery event
+  OutForDelivery --> Delivered: delivery event
+  OutForDelivery --> DeliveryFailed: delivery event
+  DeliveryFailed --> OutForDelivery: administrator re-attempt
+  DeliveryFailed --> RefundPending: administrator
+  Rejected --> RefundPending
+  Cancelled --> RefundPending: if paid
+  Cancelled --> [*]: if never paid
+  RefundPending --> Refunded: provider confirms refund
+  Delivered --> [*]
+  Refunded --> [*]
+  PaymentFailed --> [*]
+```
+
+The transition table with actors is in specification section 3.12 and stays the contract; this diagram is the same table drawn out. It is provisional until O6 and O11 (vendor acceptance, returns) are decided.
+
+## 4. Parent order status (derived)
+
+Never set directly. Computed from payment state and vendor order statuses:
+
+| Parent status | When |
+|---|---|
+| Pending Payment | Payment not yet confirmed |
+| Processing | Paid and at least one vendor order is still in progress |
+| Partially Completed | Some vendor orders finished (delivered or collected), others still in progress |
+| Completed | Every vendor order is delivered, collected by the customer, or ended by cancellation or refund |
+| Cancelled | All vendor orders cancelled before payment or fulfilment |
+| Partially Refunded / Refunded | Some or all paid vendor orders refunded |
+
+If stored for query speed, it is a projection updated in the same transaction as the vendor order change.
+
+## 5. Rejection and refund of one vendor order
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor V as Vendor
+  participant Ord as Orders
+  participant Pay as Payments
+  participant Inv as Inventory
+  participant N as Notifications
+  V->>Ord: POST /vendors/me/orders/{id}/reject (reason)
+  Ord->>Ord: validate transition, write OrderStatusHistory
+  Ord->>Pay: event VendorOrderRejected (outbox)
+  Ord->>Inv: event: return stock
+  Ord->>N: event: tell customer
+  Pay->>Pay: refund = that vendor order's items + its delivery fee
+  Pay->>Pay: call provider refund (Idempotency-Key)
+  Pay->>Ord: event RefundCompleted
+  Ord->>Ord: vendor order to Refunded, parent status re-derived
+```
+
+Other vendor orders in the same parent order are unaffected.
+
+## 6. Delivery per vendor order
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Ord as Orders
+  participant Del as Deliveries
+  participant Prov as Delivery provider
+  Ord->>Del: event VendorOrderReadyForCollection
+  Del->>Prov: CreateBooking (IDeliveryProvider)
+  Prov-->>Del: tracking reference
+  Prov-->>Del: webhook: driver assigned, collected, in transit, delivered or failed
+  Del->>Del: record DeliveryEvents (de-duplicated)
+  Del->>Ord: event DeliveryStatusChanged
+  Ord->>Ord: advance vendor order status
+```
+
+Delivery fees come from the quote the customer saw. If the booking cost differs, who bears the difference is undecided **[open: O5]**. Store collection skips the Deliveries module: the vendor confirms hand-over **[open: O13]**.
+
+## 7. Cancellation and returns
+
+Customers can cancel only vendor orders not yet accepted (specification section 7.7). After acceptance, the returns and refund policy applies and must honour the 7-day cooling-off right for online purchases **[open: O11]**; see the [compliance register](../process/compliance-register.md).

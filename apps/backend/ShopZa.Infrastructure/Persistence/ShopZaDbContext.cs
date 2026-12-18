@@ -1,0 +1,86 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using ShopZa.Infrastructure.Identity;
+
+namespace ShopZa.Infrastructure.Persistence;
+
+public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
+    : IdentityDbContext<ShopZaUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
+{
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
+    public DbSet<EmailVerification> EmailVerifications => Set<EmailVerification>();
+    public DbSet<VerificationRateLimit> VerificationRateLimits => Set<VerificationRateLimit>();
+    public DbSet<VerificationResendCooldown> VerificationResendCooldowns => Set<VerificationResendCooldown>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.HasDefaultSchema("platform");
+        modelBuilder.Entity<ShopZaUser>(entity =>
+        {
+            entity.ToTable("Users", "identity");
+            entity.Property(user => user.FirstName).HasMaxLength(100).IsRequired();
+            entity.Property(user => user.LastName).HasMaxLength(100).IsRequired();
+            entity.Property(user => user.Status).HasMaxLength(40).IsRequired();
+            entity.HasIndex(user => user.NormalizedEmail).IsUnique();
+        });
+        modelBuilder.Entity<IdentityRole<Guid>>(entity =>
+        {
+            entity.ToTable("Roles", "identity");
+            entity.HasData(new IdentityRole<Guid>
+            {
+                Id = Guid.Parse("019b3f00-0000-7000-8000-000000000001"),
+                Name = "Customer",
+                NormalizedName = "CUSTOMER",
+                ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000002"
+            });
+        });
+        modelBuilder.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles", "identity");
+        modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims", "identity");
+        modelBuilder.Entity<IdentityUserLogin<Guid>>().ToTable("UserLogins", "identity");
+        modelBuilder.Entity<IdentityUserToken<Guid>>().ToTable("UserTokens", "identity");
+        modelBuilder.Entity<IdentityRoleClaim<Guid>>().ToTable("RoleClaims", "identity");
+        modelBuilder.Entity<CustomerSession>(entity =>
+        {
+            entity.ToTable("CustomerSessions", "identity");
+            entity.HasKey(session => session.KeyHash);
+            entity.Property(session => session.KeyHash).HasMaxLength(64);
+            entity.Property(session => session.ProtectedTicket).IsRequired();
+            entity.HasIndex(session => session.ExpiresAt);
+        });
+        modelBuilder.Entity<EmailVerification>(entity =>
+        {
+            entity.ToTable("EmailVerifications", "identity");
+            entity.HasKey(code => code.UserId);
+            entity.Property(code => code.CodeHash).HasMaxLength(64).IsRequired();
+            entity.Property(code => code.ProtectedCode).IsRequired();
+            entity.HasIndex(code => code.CodeHash).IsUnique();
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(code => code.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<VerificationRateLimit>(entity =>
+        {
+            entity.ToTable("VerificationRateLimits", "identity");
+            entity.HasKey(limit => limit.Id);
+            entity.Property(limit => limit.Id).ValueGeneratedNever();
+        });
+        modelBuilder.Entity<VerificationResendCooldown>(entity =>
+        {
+            entity.ToTable("VerificationResendCooldowns", "identity");
+            entity.HasKey(cooldown => cooldown.EmailKey);
+            entity.Property(cooldown => cooldown.EmailKey).HasMaxLength(64);
+            entity.HasIndex(cooldown => cooldown.NextAllowedAt);
+        });
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.ToTable("OutboxMessages", "platform");
+            entity.Property(message => message.Type).HasMaxLength(100).IsRequired();
+            entity.Property(message => message.Payload).HasColumnType("jsonb").IsRequired();
+            entity.HasIndex(message => message.CreatedAt)
+                .HasFilter("\"ProcessedAt\" IS NULL");
+        });
+    }
+}

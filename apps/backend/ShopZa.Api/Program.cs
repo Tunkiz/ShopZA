@@ -1,0 +1,203 @@
+using Asp.Versioning;
+using System.Security.Cryptography.X509Certificates;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using ShopZa.Api;
+using ShopZa.Api.Controllers;
+using ShopZa.Api.Identity;
+using ShopZa.Application.Identity;
+using ShopZa.Infrastructure.Identity;
+using ShopZa.Infrastructure.Persistence;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllersWithViews();
+builder.Services.AddOpenApi();
+builder.Services.AddApiVersioning(options =>
+{
+    options.DefaultApiVersion = new ApiVersion(1, 0);
+    options.AssumeDefaultVersionWhenUnspecified = true;
+    options.ReportApiVersions = true;
+}).AddMvc().AddApiExplorer(options =>
+{
+    options.GroupNameFormat = "'v'VVV";
+    options.SubstituteApiVersionInUrl = true;
+});
+
+builder.Services.AddProblemDetails();
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+    options.Cookie.Name = "__Host-ShopZa.Antiforgery";
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("authentication", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.Headers.RetryAfter = "60";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new ProblemDetails { Status = 429, Title = "Too many requests" },
+            options: null,
+            contentType: "application/problem+json",
+            cancellationToken: cancellationToken);
+    };
+});
+builder.Services.AddSingleton<AccountRateLimiter>();
+
+var healthChecks = builder.Services.AddHealthChecks()
+    .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"]);
+builder.Services.AddDbContext<ShopZaDbContext>((services, options) =>
+{
+    options.UseNpgsql(GetConnectionString(services));
+});
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
+    .AddCookie(IdentityConstants.ApplicationScheme, options =>
+    {
+        ConfigureCustomerCookie(options);
+        options.CookieManager = new SessionCookieManager(issuance: false);
+        options.Events.OnValidatePrincipal = SecurityStampValidator.ValidatePrincipalAsync;
+        options.Events.OnRedirectToLogin = context => Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized, title: "Authentication required")
+            .ExecuteAsync(context.HttpContext);
+        options.Events.OnRedirectToAccessDenied = context => Results.Problem(
+            statusCode: StatusCodes.Status403Forbidden, title: "Access denied")
+            .ExecuteAsync(context.HttpContext);
+    })
+    .AddCookie(CustomerSessionService.IssuanceScheme, options =>
+    {
+        ConfigureCustomerCookie(options);
+        options.CookieManager = new SessionCookieManager(issuance: true);
+    })
+    .AddCookie(IdentityConstants.TwoFactorRememberMeScheme, options =>
+    {
+        options.Cookie.Name = "__Host-ShopZa.TwoFactorRememberMe";
+        options.Cookie.Path = "/";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+    });
+builder.Services.AddSingleton<CustomerTicketStore>();
+builder.Services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
+    .Configure<CustomerTicketStore>((options, store) => options.SessionStore = store);
+builder.Services.AddOptions<CookieAuthenticationOptions>(CustomerSessionService.IssuanceScheme)
+    .Configure<CustomerTicketStore, IDataProtectionProvider>((options, store, protection) =>
+    {
+        options.SessionStore = store;
+        // Match the framework's application-cookie protector so issued cookies remain interoperable.
+        options.TicketDataFormat = new TicketDataFormat(protection.CreateProtector(
+            "Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware",
+            IdentityConstants.ApplicationScheme, "v2"));
+    });
+builder.Services.AddHostedService<ExpiredSessionCleanupWorker>();
+builder.Services.AddIdentityCore<ShopZaUser>(options =>
+{
+    options.User.RequireUniqueEmail = true;
+    options.Password.RequiredLength = 8;
+    options.SignIn.RequireConfirmedEmail = true;
+})
+    .AddRoles<IdentityRole<Guid>>()
+    .AddEntityFrameworkStores<ShopZaDbContext>()
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
+var dataProtection = builder.Services.AddDataProtection()
+    .SetApplicationName("ShopZA")
+    .PersistKeysToDbContext<ShopZaDbContext>();
+if (!builder.Environment.IsDevelopment())
+{
+    _ = SmtpVerificationEmailSender.GetSettings(builder.Configuration, builder.Environment);
+    var certificatePath = builder.Configuration["DataProtection:CertificatePath"];
+    if (string.IsNullOrWhiteSpace(certificatePath))
+        throw new InvalidOperationException("DataProtection:CertificatePath is required outside development.");
+    var certificate = X509CertificateLoader.LoadPkcs12FromFile(
+        certificatePath, builder.Configuration["DataProtection:CertificatePassword"]);
+    if (!certificate.HasPrivateKey)
+        throw new InvalidOperationException("The data protection certificate must include its private key.");
+    dataProtection.ProtectKeysWithCertificate(certificate);
+}
+builder.Services.AddScoped<IRegistrationService, RegistrationService>();
+builder.Services.AddSingleton<NumericVerificationCodes>();
+builder.Services.AddScoped<VerificationGuessLimiter>();
+builder.Services.AddScoped<VerificationResendLimiter>();
+builder.Services.AddScoped<ICustomerSessionService, CustomerSessionService>();
+builder.Services.AddScoped<IVerificationEmailSender, SmtpVerificationEmailSender>();
+builder.Services.AddHostedService<VerificationOutboxWorker>();
+healthChecks.AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"]);
+
+static string GetConnectionString(IServiceProvider services)
+{
+    var connectionString = services.GetRequiredService<IConfiguration>().GetConnectionString("ShopZa");
+    return !string.IsNullOrWhiteSpace(connectionString)
+        ? connectionString
+        : throw new InvalidOperationException("Connection string 'ShopZa' is not configured.");
+}
+
+static void ConfigureCustomerCookie(CookieAuthenticationOptions options)
+{
+    options.Cookie.Name = "__Host-ShopZa.Session";
+    options.Cookie.Path = "/";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+}
+
+var app = builder.Build();
+_ = app.Services.GetRequiredService<NumericVerificationCodes>();
+
+if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseRateLimiter();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready")
+}).AllowAnonymous();
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("live")
+}).AllowAnonymous();
+app.MapGet("/api/v1/version", () => new
+{
+    name = "ShopZA",
+    version = typeof(Program).Assembly.GetName().Version?.ToString() ?? "1.0.0",
+    apiVersion = "1"
+}).AllowAnonymous();
+
+app.Run();
+
+public partial class Program { }

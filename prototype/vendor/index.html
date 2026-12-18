@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShopZA Vendor portal (prototype)</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--navy:#101828;--navy2:#1b2640;--orange:#ea7c0b;--orange-d:#c96907;--orange-l:#fff4e5;--bg:#f7f7f8;--ink:#111827;--mut:#6b7280;--line:#e8eaee;--green:#15803d;--red:#dc2626;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;min-height:100vh;display:flex;flex-direction:column}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+
+/* ---- shared with the customer prototype (see design system) ---- */
+.logo{font-size:24px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}
+.logo b{color:var(--orange)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--orange);color:#fff;font-weight:700;border-radius:11px;padding:11px 18px;transition:.15s;white-space:nowrap}
+.btn:hover{background:var(--orange-d)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid #d1d5db}
+.btn.ghost:hover{background:#f3f4f6}
+.btn.dark{background:var(--navy)}
+.btn.sm{padding:7px 12px;font-size:12.5px;border-radius:9px}
+.btn.block{display:flex;width:100%}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;white-space:nowrap}
+.pill.open{background:#dcfce7;color:var(--green)}
+.pill.closed{background:#fee2e2;color:var(--red)}
+.pill.o{background:var(--orange-l);color:var(--orange-d)}
+.badge{background:var(--orange);color:#fff;border-radius:10px;font-size:10px;font-weight:700;min-width:17px;height:17px;display:inline-grid;place-items:center;padding:0 5px}
+.mut{color:var(--mut)}
+.free,.ok{color:var(--green);font-weight:700}
+.low{color:var(--red);font-weight:600}
+.box{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:16px}
+.box h3{margin-bottom:14px;font-size:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-bottom:20px}
+.kpis3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:1000px){.kpis3{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px;display:block}
+.kpi small{color:var(--mut)}
+.kpi b{display:block;font-size:26px;margin-top:4px}
+.kpi i{font-style:normal;font-size:12px;color:var(--mut);display:block;margin-top:2px}
+a.kpi:hover{border-color:var(--orange);box-shadow:0 8px 20px rgba(0,0,0,.06)}
+table.tb{width:100%;border-collapse:collapse;background:#fff}
+table.tb th{text-align:left;font-size:12px;color:var(--mut);padding:12px 14px;background:#fafafa;border-bottom:1px solid var(--line);white-space:nowrap}
+table.tb td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.tb tr:last-child td{border:0}
+table.tb td.num,table.tb th.num{text-align:right}
+table.tb tbody tr.click{cursor:pointer}
+table.tb tbody tr.click:hover td{background:#f9fafb}
+.tbl{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:16px}
+.tbl .scroll{overflow-x:auto}
+.fld{display:block;margin-bottom:12px}
+.fld span{display:block;font-size:12px;color:var(--mut);margin-bottom:5px;font-weight:600}
+.fld input,.fld select,.fld textarea{width:100%;border:1px solid #d1d5db;border-radius:10px;padding:11px 12px;background:#fff;outline:0}
+.fld textarea{min-height:88px;resize:vertical}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(234,124,11,.15)}
+.fld.err input,.fld.err textarea,.fld.err select{border-color:var(--red)}
+.fld em{color:var(--red);font-size:11.5px;font-style:normal;display:none}
+.fld.err em{display:block}
+.fld small{display:block;color:var(--mut);font-size:11.5px;margin-top:4px}
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.empty{text-align:center;padding:60px 20px;color:var(--mut);background:#fff;border:1px dashed #d1d5db;border-radius:var(--r)}
+.empty .big{font-size:46px}
+.empty h3{color:var(--ink);margin:8px 0 6px}
+.crumbs{font-size:12.5px;color:var(--mut);padding:0 0 10px}
+.crumbs a:hover{color:var(--orange)}
+.active-f a,.chip{background:var(--navy);color:#fff;border-radius:20px;padding:4px 12px;font-size:12px;display:inline-block}
+.bar{height:6px;background:#eef0f3;border-radius:6px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--green)}
+.steps{display:flex;padding:14px 0 4px}
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#111827;color:#fff;padding:11px 18px;border-radius:26px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:200}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;display:none}
+#ov.show{display:block}
+
+/* ---- ADMIN ADDITIONS (proposed new components, pending approval) ---- */
+header.main{background:var(--navy);color:#fff;position:sticky;top:0;z-index:60}
+header.main .wrap{display:flex;align-items:center;gap:18px;padding:0 20px;height:60px}
+.envtag{background:var(--orange);color:#fff;border-radius:8px;font-size:11px;font-weight:800;padding:3px 8px;letter-spacing:.3px;margin-left:8px;vertical-align:middle}
+.gsearch{flex:1;max-width:520px;position:relative}
+.gsearch input{width:100%;height:38px;border:0;border-radius:10px;padding:0 14px 0 38px;background:rgba(255,255,255,.12);color:#fff;outline:0}
+.gsearch input::placeholder{color:#94a3b8}
+.gsearch input:focus{background:#fff;color:var(--ink)}
+.gsearch svg{position:absolute;left:11px;top:9px;color:#94a3b8;width:19px;height:19px}
+.hact{display:flex;align-items:center;gap:6px;margin-left:auto}
+.hbtn{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;position:relative;font-weight:600;font-size:13px}
+.hbtn:hover{background:rgba(255,255,255,.1)}
+.hbtn .badge{position:absolute;top:2px;left:24px}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--orange);color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}
+.menu{position:absolute;right:0;top:48px;background:#fff;color:var(--ink);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.25);min-width:260px;padding:8px;display:none;z-index:70}
+.menu.show{display:block}
+.menu .who{padding:10px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.menu .who small{color:var(--mut);display:block}
+.menu a,.menu button{display:flex;width:100%;text-align:left;gap:8px;padding:9px 12px;border-radius:8px;font-size:13px;font-weight:600}
+.menu a:hover,.menu button:hover{background:#f3f4f6}
+.menu .lbl{padding:6px 12px 2px;font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.shell{display:grid;grid-template-columns:248px 1fr;flex:1;align-items:start}
+.navs{background:#fff;border-right:1px solid var(--line);position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto;padding:14px 10px 24px}
+.navs h6{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px;padding:14px 12px 6px;font-weight:700}
+.navs a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-weight:600;font-size:13.5px;color:#374151;position:relative}
+.navs a svg{width:18px;height:18px;color:var(--mut)}
+.navs a:hover{background:#f3f4f6}
+.navs a.on{background:#fff8ee;color:var(--orange-d)}
+.navs a.on svg{color:var(--orange)}
+.navs a.on:before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--orange)}
+.navs a .badge{margin-left:auto}
+main#app{padding:24px 28px 40px;min-width:0;max-width:1400px;width:100%}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.ph h1{font-size:24px;letter-spacing:-.4px}
+.ph p{color:var(--mut);margin-top:2px}
+.ph .acts{display:flex;gap:8px;flex-wrap:wrap}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.tools .s{position:relative;flex:1;min-width:200px;max-width:340px}
+.tools .s svg{position:absolute;left:10px;top:9px;width:18px;height:18px;color:var(--mut)}
+.tools input,.tools select{border:1px solid #d1d5db;border-radius:10px;padding:8px 10px;background:#fff;outline:0;height:38px}
+.tools .s input{width:100%;padding-left:34px}
+.tools input:focus,.tools select:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(234,124,11,.15)}
+.tools .sp{margin-left:auto;color:var(--mut);font-size:12.5px}
+.pager{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut)}
+.pager div{display:flex;gap:6px}
+.pager button{border:1px solid #d1d5db;background:#fff;border-radius:9px;min-width:32px;height:32px;font-weight:700;color:var(--ink)}
+.pager button:hover{background:#f3f4f6}
+.pager button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.pager button[disabled]{opacity:.45;pointer-events:none}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
+.tabs a,.tabs button{padding:10px 14px;font-weight:600;font-size:13.5px;color:#374151;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs a:hover,.tabs button:hover{color:var(--orange)}
+.tabs .on{color:var(--orange);border-color:var(--orange)}
+.alert{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:13px;background:#fff8ee;border:1px solid #fde1b8}
+.alert.red{background:#fee2e2;border-color:#fecaca}
+.alert.green{background:#ecfdf3;border-color:#bbf7d0}
+.alert b{display:block}
+.dl{display:grid;grid-template-columns:150px 1fr;gap:8px 14px;font-size:13.5px}
+.dl dt{color:var(--mut)}
+.cols>*{min-width:0}
+.cols{display:grid;grid-template-columns:2fr 1fr;gap:16px;align-items:start}
+.cols.eq{grid-template-columns:1fr 1fr}
+.cell-main{display:flex;gap:10px;align-items:center}
+.cell-main .t{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:20px;flex:none}
+.cell-main small{display:block;color:var(--mut);font-size:12px}
+.timeline{list-style:none;position:relative;padding-left:22px}
+.timeline:before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:#e5e7eb}
+.timeline li{position:relative;padding:0 0 14px}
+.timeline li:before{content:"";position:absolute;left:-21px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--orange);border:2px solid #fff;box-shadow:0 0 0 1px #e5e7eb}
+.timeline li small{display:block;color:var(--mut);font-size:12px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:160px;padding-top:10px}
+.chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:6px;font-size:10.5px;color:var(--mut)}
+.chart i{display:block;width:100%;background:var(--orange);border-radius:6px 6px 0 0;min-height:3px;opacity:.9}
+.chart div:hover i{opacity:1;background:var(--orange-d)}
+.hbars .row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:6px 0;font-size:13px}
+.hbars .trk{grid-column:1/-1;order:3;height:8px;background:#eef0f3;border-radius:6px;overflow:hidden}
+.hbars .trk i{display:block;height:100%;background:var(--navy);border-radius:6px}
+.switch{position:relative;width:42px;height:24px;border-radius:14px;background:#d1d5db;transition:.15s;flex:none;display:inline-block;vertical-align:middle}
+.switch:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s}
+.switch.on{background:var(--orange)}
+.switch.on:after{left:21px}
+table.tb td.num{white-space:nowrap}
+.tree{list-style:none}
+.tree li{border-top:1px solid var(--line)}
+.tree li:first-child{border:0}
+.tree .row{display:flex;align-items:center;gap:12px;padding:11px 14px;flex-wrap:wrap}
+.modal .dl{margin-bottom:16px}
+.tree .row .sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+.tree ul{list-style:none;margin-left:34px;border-left:2px solid var(--line)}
+.lock{font-size:11.5px;color:var(--mut);display:inline-flex;align-items:center;gap:4px}
+.modalwrap{position:fixed;inset:0;z-index:110;display:none;align-items:center;justify-content:center;padding:16px}
+.modalwrap.show{display:flex}
+.modal{background:#fff;border-radius:18px;width:min(520px,100%);max-height:92vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.modal .mh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);font-weight:800;font-size:17px}
+.modal .mb{padding:18px 20px}
+.modal .mf{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--line)}
+.login{min-height:100vh;display:grid;place-items:center;background:radial-gradient(1000px 400px at 85% 0,#2b3a63 0,transparent 60%),linear-gradient(135deg,var(--navy),var(--navy2));padding:20px}
+.login .card{background:#fff;border-radius:20px;padding:30px;width:min(420px,100%);box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.login .logo{font-size:28px;margin-bottom:4px}
+.login h1{font-size:20px;margin:14px 0 4px}
+.login .code{letter-spacing:8px;font-size:22px;text-align:center;font-weight:700}
+.skel{background:linear-gradient(90deg,#eef0f3,#f7f7f8,#eef0f3);background-size:200% 100%;animation:sk 1.1s infinite;border-radius:10px}
+@keyframes sk{to{background-position:-200% 0}}
+.menubtn{display:none}
+.mobile-tag{display:none}
+@media(max-width:1000px){
+  .shell{grid-template-columns:1fr}
+  .navs{position:fixed;left:0;top:60px;bottom:0;height:auto;width:270px;z-index:95;transform:translateX(-105%);transition:transform .25s;box-shadow:20px 0 60px rgba(0,0,0,.2)}
+  .navs.show{transform:none}
+  .menubtn{display:flex}
+  .cols,.cols.eq{grid-template-columns:1fr}
+  main#app{padding:18px 14px 40px}
+  .gsearch{display:none}
+}
+@media(max-width:700px){
+  .fr{grid-template-columns:1fr}
+  .dl{grid-template-columns:1fr;gap:2px}
+  .dl dt{margin-top:8px}
+  .hbtn span.l{display:none}
+  .ph h1{font-size:21px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---- VENDOR ADDITIONS (proposed new components, pending approval) ---- */
+.stepper{display:flex;gap:0;margin:0 0 20px;counter-reset:s}
+.stepper div{flex:1;text-align:center;font-size:12px;color:#9ca3af;position:relative;padding-top:26px;font-weight:600}
+.stepper div:before{content:"";position:absolute;top:10px;left:0;right:0;height:3px;background:#e5e7eb}
+.stepper div:first-child:before{left:50%}.stepper div:last-child:before{right:50%}
+.stepper div:after{counter-increment:s;content:counter(s);position:absolute;top:0;left:50%;margin-left:-12px;width:24px;height:24px;border-radius:50%;background:#e5e7eb;color:#6b7280;display:grid;place-items:center;font-size:12px;font-weight:800}
+.stepper div.d{color:var(--green)}.stepper div.d:before{background:var(--green)}.stepper div.d:after{content:"✓";background:var(--green);color:#fff}
+.stepper div.c{color:var(--ink)}.stepper div.c:after{background:var(--orange);color:#fff}
+.drop{border:2px dashed #d1d5db;border-radius:14px;padding:16px;display:flex;gap:14px;align-items:center;background:#fff}
+.drop.ok{border-style:solid;border-color:#bbf7d0;background:#f4fbf6}
+.drop.err{border-color:var(--red);background:#fff5f5}
+.drop .ic{width:44px;height:44px;border-radius:12px;background:var(--orange-l);display:grid;place-items:center;font-size:22px;flex:none}
+.drop .tx{flex:1;min-width:0}
+.drop small{color:var(--mut);display:block}
+.drop input[type=file]{display:none}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.imgs .im{position:relative;aspect-ratio:1;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;font-size:44px;background:#f9fafb}
+.imgs .im .main{position:absolute;left:6px;top:6px}
+.imgs .im .rm2{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:#fff;border:1px solid #d1d5db;display:grid;place-items:center;font-size:12px;font-weight:800}
+.imgs .im .mk{position:absolute;left:6px;bottom:6px;font-size:11px;font-weight:700;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:2px 7px}
+.imgs .add{border:2px dashed #d1d5db;color:var(--mut);font-size:13px;font-weight:700;text-align:center;line-height:1.3}
+.cd{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;padding:3px 10px;border-radius:10px;background:var(--orange-l);color:var(--orange-d);white-space:nowrap}
+.cd.late{background:#fee2e2;color:var(--red)}
+.cd svg{width:14px;height:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #d1d5db;border-radius:20px;padding:5px 6px 5px 12px;font-size:13px;font-weight:600}
+.chip button{width:20px;height:20px;border-radius:50%;background:#f3f4f6;font-size:12px;font-weight:800;line-height:1}
+.chip button:hover{background:#fee2e2;color:var(--red)}
+.hrs{display:grid;grid-template-columns:90px 1fr 1fr 80px;gap:8px;align-items:center;margin-bottom:8px}
+.hrs input{border:1px solid #d1d5db;border-radius:9px;padding:7px 8px;width:100%}
+.fld textarea,.modal textarea{width:100%;border:1px solid #d1d5db;border-radius:10px;padding:11px 12px;background:#fff;outline:0;min-height:90px;font:inherit;resize:vertical}
+.fld textarea:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(234,124,11,.15)}
+.fld.err textarea{border-color:var(--red)}
+.fld small{display:block;color:var(--mut);font-size:11.5px;margin-top:4px}
+.fld .chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--ink);font-weight:500}
+.fld .chk input{width:auto;margin-top:3px;accent-color:var(--orange)}
+.agree{border:1px solid var(--line);border-radius:12px;padding:14px;height:150px;overflow:auto;background:#fafafa;font-size:13px;color:#4b5563;margin-bottom:12px}
+.stat{display:flex;gap:14px;align-items:flex-start}
+.stat .c{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:28px;flex:none;background:var(--orange-l)}
+.stat .c.g{background:#dcfce7}.stat .c.r{background:#fee2e2}
+.stk{width:90px;border:1px solid #d1d5db;border-radius:8px;padding:6px 8px}
+.stk.low{border-color:var(--red)}
+.fld input[type=number]{max-width:200px}
+@media(max-width:700px){.hrs{grid-template-columns:70px 1fr 1fr}.hrs label{grid-column:1/-1}.stepper div{font-size:10.5px}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="ov"></div>
+<div class="modalwrap" id="mw"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* ===== helpers ===== */
+const $ = s => document.querySelector(s);
+const R = n => 'R' + (Math.round(n*100)/100).toLocaleString('en-ZA',{minimumFractionDigits:(Math.round(n*100)%100===0)?0:2,maximumFractionDigits:2}).replace(/\u00a0/g,' ');
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const store = {
+  get(k,d){ try{ const v = sessionStorage.getItem('shopzavendor_'+k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k,v){ try{ sessionStorage.setItem('shopzavendor_'+k, JSON.stringify(v)); }catch(e){} }
+};
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const TODAY = new Date(2026,11,18,18,0);
+const dstr = d => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+const tstr = d => `${dstr(d)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const daysAgo = (n,h=10,m=0) => { const d = new Date(TODAY); d.setDate(d.getDate()-n); d.setHours(h,m,0,0); return d; };
+const IC = {
+  search:'<svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  home:'<svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg>',
+  users:'<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 20a6 6 0 0 0-2.5-4.9"/></svg>',
+  store:'<svg class="i" viewBox="0 0 24 24"><path d="M3 9 5 4h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg>',
+  box:'<svg class="i" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/></svg>',
+  tag:'<svg class="i" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg>',
+  link:'<svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  cart:'<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 7H6"/></svg>',
+  card:'<svg class="i" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/></svg>',
+  undo:'<svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+  truck:'<svg class="i" viewBox="0 0 24 24"><path d="M2 6h12v10H2z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
+  alert:'<svg class="i" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.1"/></svg>',
+  percent:'<svg class="i" viewBox="0 0 24 24"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg>',
+  wallet:'<svg class="i" viewBox="0 0 24 24"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M3 7V6a2 2 0 0 1 2-2h12"/><circle cx="16.5" cy="13.5" r="1.2"/></svg>',
+  chart:'<svg class="i" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12 16V8M16 16v-3"/></svg>',
+  cog:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  bell:'<svg class="i" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+  menu:'<svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
+  x:'<svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  lock:'<svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  out:'<svg class="i" viewBox="0 0 24 24"><path d="M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5M5 12h11"/></svg>',
+  plus:'<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  clock:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  scale:'<svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M5 21h14M5 7h14"/><path d="M5 7 2 14a3.5 3.5 0 0 0 6 0L5 7zM19 7l-3 7a3.5 3.5 0 0 0 6 0l-3-7z"/></svg>'
+};
+/* ===== vendor sample data (all invented) ===== */
+const NOW0 = Date.now();
+const now = () => new Date(TODAY.getTime() + (Date.now()-NOW0));
+const hoursAgo = (h,m=0) => new Date(TODAY.getTime() - (h*60+m)*60000);
+const LABEL = {AwaitingVendorAcceptance:'Awaiting your acceptance',Accepted:'Accepted',Preparing:'Preparing',ReadyForCollection:'Ready for collection',Collected:'Collected',OutForDelivery:'Out for delivery',Delivered:'Delivered',Rejected:'Rejected by you',Cancelled:'Cancelled',Refunded:'Refunded'};
+const GOOD=['Delivered','Collected'], BAD=['Rejected','Cancelled'];
+const stPill = s => `<span class="pill ${GOOD.includes(s)?'open':(BAD.includes(s)?'closed':'o')}">${LABEL[s]||s}</span>`;
+const plain = (s,good=['Approved','Verified','Active'],bad=['Rejected','Suspended']) => `<span class="pill ${good.includes(s)?'open':(bad.includes(s)?'closed':'o')}">${s}</span>`;
+const VENDOR = {biz:'Van der Merwe Tech (Pty) Ltd',trade:'Store E',reg:'2017/301144/07',vat:'4300000000',type:'Private company',contact:'Pieter van der Merwe',email:'pieter@store-e.example',phone:'011 555 0105',city:'Sandton',prov:'Gauteng'};
+const DOCS = [
+  {type:'Company registration (CIPC)',status:'Verified',sub:daysAgo(60)},
+  {type:'VAT registration certificate',status:'Verified',sub:daysAgo(60)},
+  {type:'Proof of bank account',status:'Verified',sub:daysAgo(60)},
+  {type:'ID of authorised person',status:'Verified',sub:daysAgo(60)}];
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const defHrs = () => DAYS.map((d,i)=>({d,open:i<6,from:i<5?'09:00':'09:00',to:i<5?'20:00':(i===5?'17:00':'13:00')}));
+const CITIES = ['Johannesburg','Sandton','Pretoria','Durban','Cape Town','Gqeberha','Centurion','Midrand','Soweto'];
+const CATN = ['Fashion','Electronics','Home','Beauty','Accessories','Toys','Gadgets'];
+const STORES = [
+  {id:'E',name:'Store E',place:'Sandton Tech Hub',city:'Sandton',e:'💻',status:'Approved',cats:['Electronics','Gadgets'],collect:true,areas:['Sandton','Johannesburg','Pretoria','Midrand'],hrs:defHrs(),phone:'011 555 0105'},
+  {id:'E2',name:'Store E Express',place:'Rosebank Mall kiosk',city:'Johannesburg',e:'📍',status:'Pending',cats:['Gadgets'],collect:false,areas:['Johannesburg'],hrs:defHrs(),phone:'011 555 0106'}];
+const PRODUCTS = [
+  {id:'P1',n:'Wireless headphones',e:'🎧',c:'Electronics',gtin:'6001234500012',price:579,stock:{E:2,E2:0},imgs:4,status:'Approved',desc:'Over-ear Bluetooth 5.0 headphones with 30-hour battery life, foldable design and built-in microphone.'},
+  {id:'P2',n:'Smart watch',e:'⌚',c:'Gadgets',gtin:'6001234500029',price:899,stock:{E:10,E2:0},imgs:5,status:'Approved',desc:'Fitness tracker with heart-rate monitor, sleep tracking and 7-day battery. Water resistant.'},
+  {id:'P3',n:'Power bank 20 000mAh',e:'🔋',c:'Gadgets',gtin:'6001234500036',price:349,stock:{E:22,E2:0},imgs:3,status:'Approved',desc:'Fast-charge power bank with dual USB-A and USB-C. Keeps you powered through load-shedding.'},
+  {id:'P4',n:'Phone case & screen guard',e:'📱',c:'Gadgets',gtin:'6001234500043',price:99,stock:{E:45,E2:0},imgs:2,status:'Approved',desc:'Shock-proof clear case with tempered-glass screen protector. Most popular models in stock.'},
+  {id:'P5',n:'Webcam 1080p',e:'📷',c:'Electronics',gtin:'6001234500050',price:429,stock:{E:3,E2:0},imgs:3,status:'Approved',desc:'Full HD webcam with built-in microphone and privacy shutter. Plug and play.'},
+  {id:'P6',n:'HDMI cable 2 m',e:'🔌',c:'Gadgets',gtin:'',price:79,stock:{E:0,E2:0},imgs:1,status:'Approved',desc:'High-speed HDMI 2.0 cable, gold plated connectors, 2 metres.'},
+  {id:'P7',n:'Wireless mouse',e:'🖱️',c:'Electronics',gtin:'6001234500074',price:189,stock:{E:30,E2:0},imgs:3,status:'Pending approval',desc:'Quiet 2.4 GHz wireless mouse with adjustable DPI and a 12-month battery life.'},
+  {id:'P8',n:'Laptop stand',e:'💻',c:'Electronics',gtin:'',price:259,stock:{E:12,E2:0},imgs:2,status:'Rejected',reason:'The photos show another brand\u2019s logo. Please upload your own product photos and submit again.',desc:'Aluminium foldable laptop stand with six height settings.'},
+  {id:'P9',n:'USB-C cable 2 m',e:'🔗',c:'Gadgets',gtin:'',price:69,stock:{E:0,E2:0},imgs:0,status:'Draft',desc:''},
+  {id:'P10',n:'Mini projector',e:'📽️',c:'Electronics',gtin:'6001234500098',price:1499,stock:{E:5,E2:0},imgs:4,status:'Pending approval',desc:'Portable LED projector with HDMI and USB input, up to 120 inch picture.'}];
+const BG = ['#e5e7eb','#e0e7ff','#dcfce7','#fef3c7','#fee2e2','#e0f2fe'];
+const mkO=(id,st,h,m,cust,city,method,items,extra={})=>({id,status:st,created:hoursAgo(h,m),cust,city,method,items,...extra});
+const ORDERS = [
+  mkO('SZ-10066-E','AwaitingVendorAcceptance',3,40,'Zanele K.','Sandton','Courier',[{n:'Smart watch',e:'⌚',q:1,p:899}]),
+  mkO('SZ-10065-E','AwaitingVendorAcceptance',22,30,'Pravesh N.','Midrand','Courier',[{n:'Power bank 20 000mAh',e:'🔋',q:2,p:349},{n:'Phone case & screen guard',e:'📱',q:1,p:99}]),
+  mkO('SZ-10064-E','Accepted',20,10,'Lindiwe M.','Johannesburg','Courier',[{n:'Wireless headphones',e:'🎧',q:1,p:579}]),
+  mkO('SZ-10063-E','Preparing',30,5,'Johan B.','Sandton','Store collection',[{n:'Webcam 1080p',e:'📷',q:1,p:429}]),
+  mkO('SZ-10062-E','ReadyForCollection',52,0,'Nokuthula D.','Sandton','Store collection',[{n:'Power bank 20 000mAh',e:'🔋',q:1,p:349}]),
+  mkO('SZ-10058-E','OutForDelivery',70,15,'Reggie S.','Pretoria','Courier',[{n:'Smart watch',e:'⌚',q:1,p:899},{n:'Phone case & screen guard',e:'📱',q:2,p:99}]),
+  mkO('SZ-10055-E','Delivered',120,0,'Ayesha P.','Johannesburg','Courier',[{n:'Wireless headphones',e:'🎧',q:1,p:579}]),
+  mkO('SZ-10052-E','Rejected',150,0,'Thabo R.','Midrand','Courier',[{n:'HDMI cable 2 m',e:'🔌',q:3,p:79}],{reason:'Out of stock'}),
+  mkO('SZ-10049-E','Cancelled',190,0,'Megan V.','Sandton','Courier',[{n:'Phone case & screen guard',e:'📱',q:1,p:99}],{reason:'Cancelled by the customer before acceptance'})];
+ORDERS.forEach(o=>{ o.deadline=new Date(o.created.getTime()+24*3600000); o.fee=o.method==='Courier'?(oTotal0(o)>=500?0:59):0; o.history=[{t:o.created,s:'AwaitingVendorAcceptance',by:'System',r:'Order paid'}];
+  if(o.status!=='AwaitingVendorAcceptance') o.history.push({t:new Date(o.created.getTime()+3*3600000),s:o.status,by:o.status==='Cancelled'?'Customer':'You',r:o.reason||''}); });
+function oTotal0(o){ return o.items.reduce((a,l)=>a+l.q*l.p,0); }
+const oSub = o => oTotal0(o), oTot = o => oTotal0(o)+o.fee;
+
+/* ===== state ===== */
+let state = store.get('state',{in:false,stage:'login',app:'approved',onb:{step:1,d:{},docs:{},agree:false}});
+const save = () => store.set('state',state);
+const gated = () => state.app!=='approved';
+
+/* ===== ui framework ===== */
+const root=$('#root'); const ui={};
+function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('show'),2600); }
+function modal({title,body,confirm='Confirm',danger=false,onConfirm,reason=null,noFooter=false}){
+  const mw=$('#mw');
+  mw.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mh"><span>${esc(title)}</span><button data-act="modal.close" aria-label="Close">${IC.x}</button></div><div class="mb">${body||''}${reason?`<label class="fld" id="mr"><span>${esc(reason.label||'Reason')} (required, at least 10 characters)</span><textarea id="mreason" placeholder="${esc(reason.ph||'Write a short explanation')}"></textarea><em>Please enter at least 10 characters.</em></label>`:''}</div>${noFooter?'':`<div class="mf"><button class="btn ghost" data-act="modal.close">Cancel</button><button class="btn ${danger?'dark':''}" id="mok">${esc(confirm)}</button></div>`}</div>`;
+  $('#ov').classList.add('show'); mw.classList.add('show');
+  const ok=$('#mok'); if(ok) ok.onclick=()=>{ let v=''; if(reason){ v=$('#mreason').value.trim(); if(v.length<10){ $('#mr').classList.add('err'); $('#mreason').focus(); return; } } const r=onConfirm&&onConfirm(v); if(r!==false) closeModal(); };
+  const f=mw.querySelector('textarea,input,select,.btn'); if(f) setTimeout(()=>f.focus(),30);
+}
+function closeModal(){ $('#mw').classList.remove('show'); $('#mw').innerHTML=''; $('#ov').classList.remove('show'); $('.navs')&&$('.navs').classList.remove('show'); }
+function closeMenus(){ document.querySelectorAll('.menu.show').forEach(m=>m.classList.remove('show')); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeModal(); closeMenus(); } if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('tr.click')){ e.preventDefault(); location.hash=e.target.dataset.href; } });
+$('#ov').addEventListener('click',closeModal);
+const parseHash=()=>{ const h=(location.hash||'#/dashboard').slice(1); const [p,q]=h.split('?'); return {path:p||'/dashboard',q:Object.fromEntries(new URLSearchParams(q||''))}; };
+const head=(t,p,acts='')=>`<div class="ph"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div><div class="acts">${acts}</div></div>`;
+const alertBox=(t,m,c='')=>`<div class="alert ${c}"><div>${IC.alert}</div><div><b>${t}</b>${m}</div></div>`;
+const crumbs=(a)=>`<div class="mut" style="font-size:12.5px;margin-bottom:8px">${a.map(x=>x[1]?`<a href="${x[1]}" style="color:var(--orange-d);font-weight:600">${x[0]}</a>`:x[0]).join(' › ')}</div>`;
+const mins = ms => { const t=Math.max(0,Math.floor(ms/60000)); return `${Math.floor(t/60)}h ${pad(t%60)}m`; };
+const cd = o => { const ms=o.deadline-now(); const late=ms<=3600000*3; return `<span class="cd ${ms<=0?'late':late?'late':''}" data-dl="${o.deadline.getTime()-NOW0+TODAY.getTime()-TODAY.getTime()}" data-id="${o.id}">${IC.clock}<span>${ms<=0?'Past the acceptance window':'Accept within '+mins(ms)}</span></span>`; };
+setInterval(()=>{ document.querySelectorAll('.cd[data-id]').forEach(el=>{ const o=ORDERS.find(x=>x.id===el.dataset.id); if(!o||o.status!=='AwaitingVendorAcceptance') return; const ms=o.deadline-now(); el.classList.toggle('late',ms<=3*3600000); el.lastChild.textContent=ms<=0?'Past the acceptance window':'Accept within '+mins(ms); }); },15000);
+
+/* list helper */
+const LISTS={}; const lst=k=>ui[k]||(ui[k]={q:'',f:{},page:1});
+function listHTML(cfg){ LISTS[cfg.key]=cfg; const s=lst(cfg.key);
+  return `<div class="tbl" id="lst-${cfg.key}" style="background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:16px"><div class="tools">${cfg.search?`<div class="s">${IC.search}<input type="search" data-lq="${cfg.key}" value="${esc(s.q)}" placeholder="${esc(cfg.search.ph)}" aria-label="Search"></div>`:''}${(cfg.filters||[]).map(f=>`<select data-lf="${cfg.key}" data-name="${f.name}" aria-label="${esc(f.label)}"><option value="">${esc(f.label)}: all</option>${f.options.map(o=>`<option ${s.f[f.name]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`).join('')}<span class="sp" id="cnt-${cfg.key}"></span></div><div id="body-${cfg.key}"></div></div>`; }
+function listBody(key){ const cfg=LISTS[key], s=lst(key); let rows=cfg.rows();
+  if(s.q){ const q=s.q.toLowerCase(); rows=rows.filter(r=>cfg.search.fn(r).toLowerCase().includes(q)); }
+  (cfg.filters||[]).forEach(f=>{ const v=s.f[f.name]; if(v) rows=rows.filter(r=>f.fn(r)===v); });
+  const size=cfg.size||8, pages=Math.max(1,Math.ceil(rows.length/size)); if(s.page>pages) s.page=pages; const sl=rows.slice((s.page-1)*size,s.page*size);
+  $('#cnt-'+key).textContent=`${rows.length} ${rows.length===1?'result':'results'}`;
+  let h=!rows.length?`<div class="empty" style="border:0;padding:34px"><div class="big">${cfg.empty.e}</div><h3>${cfg.empty.t}</h3><p>${cfg.empty.p}</p>${(s.q||Object.values(s.f).some(Boolean))?`<button class="btn ghost sm" style="margin-top:12px" data-act="list.clear" data-id="${key}">Clear filters</button>`:''}</div>`:
+   `<div style="overflow-x:auto"><table class="tb" style="border:0;border-radius:0"><thead><tr>${cfg.cols.map(c=>`<th class="${c.cls||''}">${c.h}</th>`).join('')}</tr></thead><tbody>${sl.map(r=>`<tr ${cfg.href?`class="click" tabindex="0" data-href="${cfg.href(r)}"`:''}>${cfg.cols.map(c=>`<td class="${c.cls||''}">${c.r(r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  if(rows.length>size) h+=`<div class="pager"><span>Showing ${(s.page-1)*size+1} to ${Math.min(rows.length,s.page*size)} of ${rows.length}</span><div><button data-pg="${key}" data-p="${s.page-1}" ${s.page<=1?'disabled':''} aria-label="Previous page">‹</button>${Array.from({length:pages},(_,i)=>`<button data-pg="${key}" data-p="${i+1}" class="${i+1===s.page?'on':''}">${i+1}</button>`).join('')}<button data-pg="${key}" data-p="${s.page+1}" ${s.page>=pages?'disabled':''} aria-label="Next page">›</button></div></div>`;
+  $('#body-'+key).innerHTML=h; }
+document.addEventListener('input',e=>{ const k=e.target.dataset&&e.target.dataset.lq; if(k){ lst(k).q=e.target.value; lst(k).page=1; listBody(k); } });
+document.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.lf; if(k){ lst(k).f[e.target.dataset.name]=e.target.value; lst(k).page=1; listBody(k); } });
+
+/* ===== shell ===== */
+const NAV=[['Overview',[['dashboard','Dashboard','home']]],['Selling',[['orders','Orders','cart','orders'],['products','Products','box'],['inventory','Stock and prices','tag','low'],['stores','Stores','store']]],['Business',[['account','Business and documents','cog']]]];
+const cnt=()=>({orders:ORDERS.filter(o=>o.status==='AwaitingVendorAcceptance').length,low:PRODUCTS.filter(p=>p.status==='Approved'&&p.stock.E<=5).length});
+function shell(inner,path){ const c=cnt(); const nav=gated()?`<h6>Your application</h6><a href="#/${state.app==='new'?'onboarding':'status'}" class="on">${IC.store}<span>${state.app==='new'?'Apply to sell':'Application status'}</span></a>`:NAV.map(([g,it])=>`<h6>${g}</h6>${it.map(([id,l,ic,ck])=>`<a href="#/${id}" class="${path==='/'+id||path.startsWith('/'+id+'/')?'on':''}">${IC[ic]}<span>${l}</span>${ck&&c[ck]?`<span class="badge">${c[ck]}</span>`:''}</a>`).join('')}`).join('');
+ return `<header class="main"><div class="wrap"><button class="hbtn menubtn" data-act="nav.toggle" aria-label="Menu">${IC.menu}</button><a class="logo" href="#/dashboard">Shop<b>ZA</b><span class="envtag">VENDOR</span></a><div class="gsearch"></div>
+ <div class="hact">${gated()?'':`<a class="hbtn" href="#/orders" aria-label="Orders needing action">${IC.bell}${c.orders?`<span class="badge">${c.orders}</span>`:''}</a>`}
+ <div style="position:relative"><button class="hbtn" data-act="menu.user" aria-label="Account menu"><span class="avatar">PV</span><span class="l">${esc(VENDOR.contact)}</span></button>
+ <div class="menu" id="muser"><div class="who"><b>${esc(VENDOR.contact)}</b><small>${esc(VENDOR.email)}</small><small>${esc(VENDOR.biz)}</small></div>
+ <div class="lbl">Preview application as</div>${[['new','New applicant'],['pending','Waiting for review'],['rejected','Application rejected'],['approved','Approved vendor']].map(([k,l])=>`<button data-act="app.set" data-id="${k}">${state.app===k?'✓ ':''}${l}</button>`).join('')}
+ <div class="lbl">Prototype</div><button data-act="reset">Reset sample data</button><button data-act="logout">${IC.out} Sign out</button></div></div></div></div></header>
+ <div class="shell"><nav class="navs" aria-label="Vendor sections">${nav}</nav><main id="app" tabindex="-1">${inner}</main></div>`; }
+
+/* ===== pages ===== */
+const PAGES={};
+PAGES['/dashboard']=()=>{ const wait=ORDERS.filter(o=>o.status==='AwaitingVendorAcceptance').sort((a,b)=>a.deadline-b.deadline); const prep=ORDERS.filter(o=>['Accepted','Preparing'].includes(o.status)).length; const low=PRODUCTS.filter(p=>p.status==='Approved'&&p.stock.E<=5);
+  const sales=ORDERS.filter(o=>['Delivered','Collected','OutForDelivery','ReadyForCollection','Preparing','Accepted'].includes(o.status)).reduce((a,o)=>a+oSub(o),0);
+  const k=(l,v,s,h)=>`<a class="kpi" href="${h}"><small>${l}</small><b>${v}</b><i>${s}</i></a>`;
+  return head('Dashboard',`${esc(VENDOR.trade)} · ${dstr(now())}`,`<a class="btn" href="#/products/new">${IC.plus} Add product</a>`)+
+  (wait.length?alertBox(`${wait.length} order${wait.length>1?'s':''} waiting for you`,'Accept or reject each order before its time runs out. Orders you do not answer in time are cancelled and the customer is refunded.', wait.some(o=>o.deadline-now()<3*3600000)?'red':''):'')+
+  `<div class="kpis kpis4"><a class="kpi" href="#/orders?s=AwaitingVendorAcceptance"><small>Waiting for you</small><b>${wait.length}</b><i>To accept or reject</i></a>${k('To prepare',prep,'Accepted or preparing','#/orders')}${k('Sales in progress and done',R(sales),'Items only, before commission','#/orders')}${k('Low or no stock',low.length+PRODUCTS.filter(p=>p.status==='Approved'&&p.stock.E===0&&p.stock.E>5).length,'Five or fewer left','#/inventory')}</div>`+
+  `<div class="cols"><div><div class="tbl" style="background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:16px"><div class="tools"><b>Orders that need action</b><span class="sp"><a href="#/orders" style="color:var(--orange-d);font-weight:700">All orders →</a></span></div>
+  ${ORDERS.filter(o=>['AwaitingVendorAcceptance','Accepted','Preparing'].includes(o.status)).length?`<div style="overflow-x:auto"><table class="tb" style="border:0;border-radius:0"><thead><tr><th>Order</th><th>Items</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>${ORDERS.filter(o=>['AwaitingVendorAcceptance','Accepted','Preparing'].includes(o.status)).map(o=>`<tr class="click" tabindex="0" data-href="#/orders/${o.id}"><td><b>${o.id}</b><div class="mut" style="font-size:12px">${esc(o.cust)}, ${o.city}</div></td><td>${o.items.map(l=>`${l.q} × ${esc(l.n)}`).join('<br>')}</td><td class="num"><b>${R(oSub(o))}</b></td><td>${o.status==='AwaitingVendorAcceptance'?cd(o):stPill(o.status)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty" style="border:0"><div class="big">✅</div><h3>All caught up</h3><p>No orders need action.</p></div>`}</div></div>
+  <div><div class="box"><h3>Low stock</h3>${low.length?low.map(p=>`<a href="#/products/${p.id}" class="cell-main" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="t" style="background:var(--orange-l)">${p.e}</span><span><b>${esc(p.n)}</b><small class="${p.stock.E===0?'low':''}">${p.stock.E===0?'Out of stock':p.stock.E+' left'}</small></span></a>`).join(''):'<p class="mut">All products have stock.</p>'}<a class="btn ghost sm" style="margin-top:12px" href="#/inventory">Update stock</a></div>
+  <div class="box"><h3>Your stores</h3>${STORES.map(s=>`<div class="cell-main" style="padding:6px 0"><span class="t" style="background:var(--orange-l)">${s.e}</span><span><b>${s.name}</b><small>${s.place}, ${s.city}</small></span><span style="margin-left:auto">${plain(s.status)}</span></div>`).join('')}</div></div></div>`;
+};
+PAGES['/orders']=(q)=>{ if(q.s) lst('orders').f.status=LABEL[q.s]||q.s;
+  return head('Orders','Orders for your stores. Each order is yours to accept, prepare and hand over.')+alertBox('Acceptance time is an example','How long you have to accept an order, and when payment is captured, is still to be decided (open decision O6). This prototype uses 24 hours.')+
+  listHTML({key:'orders',rows:()=>ORDERS.slice().sort((a,b)=>(a.status==='AwaitingVendorAcceptance'?0:1)-(b.status==='AwaitingVendorAcceptance'?0:1)||b.created-a.created),search:{ph:'Search order or customer',fn:o=>o.id+' '+o.cust+' '+o.city},filters:[{name:'status',label:'Status',options:Object.values(LABEL).filter(x=>x!=='Refunded'),fn:o=>LABEL[o.status]}],href:o=>'#/orders/'+o.id,
+   cols:[{h:'Order',r:o=>`<b>${o.id}</b><div class="mut" style="font-size:12px">${tstr(o.created)}</div>`},{h:'Customer',r:o=>`${esc(o.cust)}<div class="mut" style="font-size:12px">${o.city}</div>`},{h:'Items',r:o=>o.items.map(l=>`${l.q} × ${esc(l.n)}`).join('<br>')},{h:'Hand-over',r:o=>o.method},{h:'Amount',cls:'num',r:o=>`<b>${R(oSub(o))}</b>`},{h:'Status',r:o=>o.status==='AwaitingVendorAcceptance'?cd(o):stPill(o.status)}],size:8,empty:{e:'🧾',t:'No orders found',p:'Try a different search or status.'}});
+};
+const NEXT={Accepted:['Preparing','Start preparing'],Preparing:['ReadyForCollection','Mark as ready for collection']};
+PAGES['/orders/:id']=(q,id)=>{ const o=ORDERS.find(x=>x.id===id); if(!o) return notFound(); const s=o.status;
+  const acts=s==='AwaitingVendorAcceptance'?`<button class="btn ghost" data-act="ord.reject" data-id="${o.id}">Reject order</button><button class="btn" data-act="ord.accept" data-id="${o.id}">Accept order</button>`:
+   NEXT[s]?`<button class="btn ghost" data-act="ord.cancel" data-id="${o.id}">Cancel order</button><button class="btn" data-act="ord.next" data-id="${o.id}">${NEXT[s][1]}</button>`:
+   (s==='ReadyForCollection'&&o.method==='Store collection')?`<button class="btn" data-act="ord.collected" data-id="${o.id}">Customer has collected</button>`:'';
+  const steps=['Awaiting','Accepted','Preparing','Ready','Handed over']; const idx={AwaitingVendorAcceptance:0,Accepted:1,Preparing:2,ReadyForCollection:3,OutForDelivery:4,Collected:4,Delivered:4}[s];
+  return crumbs([['Orders','#/orders'],[o.id]])+head(`${o.id} ${stPill(s)}`,`Placed ${tstr(o.created)} · ${o.method}`,acts)+
+  (s==='AwaitingVendorAcceptance'?alertBox('This order is waiting for you',`${cd(o)} If you do nothing, the order is cancelled and the customer is refunded.`,o.deadline-now()<3*3600000?'red':''):'')+
+  (idx!==undefined&&!BAD.includes(s)?`<div class="stepper" aria-label="Progress">${steps.map((t,i)=>`<div class="${i<idx?'d':i===idx?'c':''}">${t}</div>`).join('')}</div>`:'')+
+  `<div class="cols"><div><div class="tbl" style="background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:16px"><div class="tools"><b>Items to pack</b></div><div style="overflow-x:auto"><table class="tb" style="border:0;border-radius:0"><thead><tr><th>Product</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead><tbody>${o.items.map(l=>`<tr><td><span style="font-size:22px">${l.e}</span> <b>${esc(l.n)}</b></td><td class="num">${l.q}</td><td class="num">${R(l.p)}</td><td class="num"><b>${R(l.q*l.p)}</b></td></tr>`).join('')}</tbody></table></div></div>
+  <div class="box"><h3>History</h3><ul class="timeline">${o.history.slice().reverse().map(h=>`<li><b>${LABEL[h.s]||h.s}</b><div class="mut" style="font-size:12.5px">${esc(h.by)}${h.r?': '+esc(h.r):''}</div><small>${tstr(h.t)}</small></li>`).join('')}</ul><p class="mut" style="font-size:12px;margin:0">History cannot be edited.</p></div></div>
+  <div><div class="box"><h3>Hand-over</h3><dl class="dl" style="grid-template-columns:100px 1fr"><dt>Method</dt><dd>${o.method}</dd><dt>Customer</dt><dd>${esc(o.cust)}</dd><dt>${o.method==='Courier'?'Deliver to':'Collect from'}</dt><dd>${o.method==='Courier'?o.city+' (full address shown to the courier booking)':'Your store: '+STORES[0].place}</dd></dl></div>
+  <div class="box"><h3>Amounts</h3><dl class="dl" style="grid-template-columns:110px 1fr"><dt>Items</dt><dd>${R(oSub(o))}</dd><dt>Delivery</dt><dd>${o.fee?R(o.fee):'Free'} <span class="mut">(paid to the courier, not to you)</span></dd><dt>Commission</dt><dd>${R(oSub(o)*0.05)} <span class="mut">(5%, example)</span></dd><dt><b>You receive</b></dt><dd><b>${R(oSub(o)*0.95)}</b></dd></dl><p class="mut" style="font-size:12px;margin:8px 0 0">Commission and payout timing are examples until the owner decides them (O1, O2).</p></div>
+  ${o.reason?`<div class="box"><h3>Reason recorded</h3><p style="margin:0">${esc(o.reason)}</p></div>`:''}</div></div>`;
+};
+function notFound(){ return `<div class="empty" style="margin-top:40px"><div class="big">🧭</div><h3>Page not found</h3><p>That page does not exist, or it was removed.</p><a class="btn" style="margin-top:14px" href="#/dashboard">Back to dashboard</a></div>`; }
+
+/* stores */
+PAGES['/stores']=()=>head('Stores','Each store has its own address, opening hours and delivery areas.',`<a class="btn" href="#/stores/new">${IC.plus} Add a store</a>`)+
+  alertBox('New stores are reviewed','A new store can sell only after ShopZA has approved it. You will get an email either way.')+
+  `<div class="cols eq">${STORES.map(s=>`<div class="box"><div class="cell-main" style="margin-bottom:12px"><span class="t" style="background:var(--orange-l);width:48px;height:48px;font-size:26px">${s.e}</span><span><b style="font-size:16px">${esc(s.name)}</b><small>${esc(s.place)}, ${s.city}</small></span><span style="margin-left:auto">${plain(s.status)}</span></div><dl class="dl" style="grid-template-columns:120px 1fr"><dt>Categories</dt><dd>${s.cats.join(', ')}</dd><dt>Delivers to</dt><dd>${s.areas.join(', ')}</dd><dt>Store collection</dt><dd>${s.collect?'Offered':'Not offered'}</dd></dl><a class="btn ghost sm" style="margin-top:12px" href="#/stores/${s.id}">Edit store</a></div>`).join('')}</div>`;
+let draftStore=null;
+PAGES['/stores/:id']=(q,id)=>{ const isNew=id==='new'; if(isNew&&!draftStore) draftStore={id:'NEW',name:'',place:'',city:'Sandton',e:'🏬',status:'Draft',cats:[],collect:false,areas:[],hrs:defHrs(),phone:''};
+  const s=isNew?draftStore:STORES.find(x=>x.id===id); if(!s) return notFound();
+  const free=CITIES.filter(c=>!s.areas.includes(c));
+  return crumbs([['Stores','#/stores'],[isNew?'New store':s.name]])+head(isNew?'Add a store':'Edit '+esc(s.name),'',`<button class="btn" data-act="store.save" data-id="${isNew?'new':s.id}">${isNew?'Submit for approval':'Save changes'}</button>`)+
+  (!isNew&&s.status==='Approved'?alertBox('Changes to address and name are reviewed again','Opening hours, delivery areas and collection settings take effect straight away. (Proposal, to be confirmed with moderation rules, O8.)'):'')+
+  `<div class="cols"><div><div class="box"><h3>Store details</h3><div class="fr"><label class="fld" id="f-name"><span>Store name</span><input id="s-name" value="${esc(s.name)}" maxlength="80"><em>Enter a store name (at least 3 characters).</em></label><label class="fld" id="f-place"><span>Mall, market or street</span><input id="s-place" value="${esc(s.place)}" maxlength="120"><em>Enter where the store is.</em></label></div><div class="fr"><label class="fld"><span>City</span><select id="s-city">${CITIES.map(c=>`<option ${c===s.city?'selected':''}>${c}</option>`).join('')}</select></label><label class="fld" id="f-phone"><span>Store phone</span><input id="s-phone" value="${esc(s.phone)}" placeholder="011 000 0000"><em>Enter a phone number.</em></label></div>
+  <div class="fld" id="f-cats"><span>Categories you sell</span><div class="chips" id="s-cats">${CATN.map(c=>`<label class="chip" style="padding:5px 12px;cursor:pointer"><input type="checkbox" value="${c}" ${s.cats.includes(c)?'checked':''} style="accent-color:var(--orange)"> ${c}</label>`).join('')}</div><em>Choose at least one category.</em></div></div>
+  <div class="box"><h3>Opening hours</h3>${s.hrs.map((h,i)=>`<div class="hrs"><b>${h.d}</b><input type="time" id="h-f${i}" value="${h.from}" aria-label="${h.d} opens"><input type="time" id="h-t${i}" value="${h.to}" aria-label="${h.d} closes"><label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" id="h-o${i}" ${h.open?'checked':''} style="accent-color:var(--orange)"> Open</label></div>`).join('')}</div></div>
+  <div><div class="box"><h3>Delivery areas</h3><p class="mut" style="margin-top:0">Customers in these places can have your products delivered.</p><div class="chips" id="areas">${s.areas.length?s.areas.map(a=>`<span class="chip">${a}<button data-act="area.rm" data-id="${a}" aria-label="Remove ${a}">×</button></span>`).join(''):'<span class="mut">No areas yet. Add at least one.</span>'}</div>
+  <div style="display:flex;gap:8px;margin-top:12px"><select id="area-add" style="flex:1;border:1px solid #d1d5db;border-radius:10px;padding:9px"><option value="">Add an area…</option>${free.map(c=>`<option>${c}</option>`).join('')}</select><button class="btn ghost sm" data-act="area.add">Add</button></div><p class="mut" style="font-size:12px;margin-top:10px">Delivery prices are set by ShopZA and the courier. They are not set here (open decision O5).</p></div>
+  <div class="box"><h3>Store collection</h3><label class="chk" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="s-collect" ${s.collect?'checked':''} style="margin-top:3px;accent-color:var(--orange)"><span><b>Customers can collect from this store</b><br><span class="mut">Free for the customer. You hand over the order at the shop.</span></span></label><p class="mut" style="font-size:12px;margin:10px 0 0">Whether collection is offered at launch is still to be decided (O13).</p></div></div></div>`;
+};
+/* products */
+PAGES['/products']=(q)=>{ const pend=PRODUCTS.filter(p=>p.status==='Pending approval').length, rej=PRODUCTS.filter(p=>p.status==='Rejected').length;
+  return head('Products','Your catalogue. New products are reviewed by ShopZA before customers can see them.',`<a class="btn" href="#/products/new">${IC.plus} Add product</a>`)+(rej?alertBox(`${rej} product was rejected`,'Open it to read why, fix it and submit it again.','red'):'')+(pend?alertBox(`${pend} products are waiting for review`,'You will get an email when each one is approved or rejected.'):'')+
+  listHTML({key:'products',rows:()=>PRODUCTS,search:{ph:'Search products or barcodes',fn:p=>p.n+' '+p.gtin},filters:[{name:'status',label:'Status',options:['Draft','Pending approval','Approved','Rejected'],fn:p=>p.status},{name:'cat',label:'Category',options:CATN,fn:p=>p.c}],href:p=>'#/products/'+p.id,
+   cols:[{h:'Product',r:p=>`<div class="cell-main"><span class="t" style="background:${BG[p.id.length+p.n.length%6]}">${p.e}</span><span><b>${esc(p.n)}</b><small>${p.c}${p.gtin?' · '+p.gtin:' · no barcode'}</small></span></div>`},{h:'Price',cls:'num',r:p=>`<b>${R(p.price)}</b>`},{h:'Stock',cls:'num',r:p=>p.status==='Approved'?`<span class="${p.stock.E===0?'low':p.stock.E<=5?'low':''}">${p.stock.E===0?'Out of stock':p.stock.E}</span>`:'<span class="mut">n/a</span>'},{h:'Photos',cls:'num',r:p=>p.imgs},{h:'Status',r:p=>`<span class="pill ${p.status==='Approved'?'open':p.status==='Rejected'?'closed':'o'}">${p.status}</span>`+(p.reason?`<div class="low" style="font-size:11.5px;white-space:normal;max-width:240px">${esc(p.reason)}</div>`:'')}],size:8,empty:{e:'📦',t:'No products found',p:'Try a different search or add a product.'}});
+};
+let draft=null;
+PAGES['/products/:id']=(q,id)=>{ const isNew=id==='new'; if(isNew&&!draft) draft={id:'NEW',n:'',e:'📦',c:'',gtin:'',price:'',stock:{E:0,E2:0},imgs:0,status:'Draft',desc:''};
+  const p=isNew?draft:PRODUCTS.find(x=>x.id===id); if(!p) return notFound(); const live=p.status==='Approved';
+  return crumbs([['Products','#/products'],[isNew?'New product':p.n]])+head(isNew?'Add a product':esc(p.n)+' <span class="pill '+(p.status==='Approved'?'open':p.status==='Rejected'?'closed':'o')+'" style="vertical-align:middle">'+p.status+'</span>','',`<button class="btn ghost" data-act="prod.draft" data-id="${isNew?'new':p.id}">Save draft</button><button class="btn" data-act="prod.submit" data-id="${isNew?'new':p.id}">${live?'Save and publish changes':'Submit for approval'}</button>`)+
+  (p.status==='Rejected'?alertBox('ShopZA rejected this product',esc(p.reason)+'<br>Fix the problem and submit it again.','red'):'')+
+  (live?alertBox('Price and stock change straight away','Changing the name, description, category or photos sends the product back for review. (Proposal, to be confirmed with moderation rules, O8.)'):'')+
+  `<div class="cols"><div><div class="box"><h3>Product details</h3><label class="fld" id="f-n"><span>Product name</span><input id="p-n" value="${esc(p.n)}" maxlength="120" placeholder="e.g. Wireless headphones"><em>Enter a product name (at least 3 characters).</em></label><div class="fr"><label class="fld" id="f-c"><span>Category</span><select id="p-c"><option value="">Choose a category</option>${CATN.map(c=>`<option ${c===p.c?'selected':''}>${c}</option>`).join('')}</select><em>Choose a category.</em></label><label class="fld" id="f-g"><span>Barcode (GTIN), optional</span><input id="p-g" value="${esc(p.gtin)}" inputmode="numeric" placeholder="13 digits"><small>With a barcode, customers can compare your price with other shops.</small><em>A barcode has 8, 12, 13 or 14 digits.</em></label></div><label class="fld" id="f-d"><span>Description</span><textarea id="p-d" maxlength="2000" placeholder="What is it, what is included, size, colour, warranty">${esc(p.desc)}</textarea><em>Write at least 20 characters.</em></label></div>
+  <div class="box"><h3>Photos</h3><div class="fld" id="f-i"><div class="imgs">${Array.from({length:p.imgs},(_,i)=>`<div class="im" style="background:${BG[i%6]}">${p.e}${i===0?'<span class="pill open main">Main</span>':`<button class="mk" data-act="img.main" data-id="${i}">Make main</button>`}<button class="rm2" data-act="img.rm" data-id="${i}" aria-label="Remove photo ${i+1}">×</button></div>`).join('')}${p.imgs<6?`<button class="im add" data-act="img.add">+ Add photo<br><span style="font-weight:500;font-size:11px">JPG or PNG, up to 5 MB</span></button>`:''}</div><small>Up to 6 photos. The main photo is shown first. Use your own photos.</small><em>Add at least one photo.</em></div></div></div>
+  <div><div class="box"><h3>Price</h3><label class="fld" id="f-p"><span>Your price (R, VAT included)</span><input id="p-p" type="number" min="1" step="0.01" value="${p.price}"><em>Enter a price above R0.</em></label></div>
+  <div class="box"><h3>Stock</h3>${STORES.map(s=>`<label class="fld"><span>${esc(s.name)} ${s.status!=='Approved'?'<span class="pill o">'+s.status+'</span>':''}</span><input id="p-s${s.id}" type="number" min="0" value="${p.stock[s.id]||0}" ${s.status!=='Approved'?'disabled':''}></label>`).join('')}<p class="mut" style="font-size:12px;margin:0">Stock can only be set for approved stores.</p></div></div></div>`;
+};
+PAGES['/inventory']=()=>{ const rows=PRODUCTS.filter(p=>p.status==='Approved'); return head('Stock and prices','Change stock or price for all products in one place. Changes go live when you save.',`<button class="btn" data-act="inv.save" id="invsave">Save changes</button>`)+
+ `<div class="tbl" style="background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden"><div style="overflow-x:auto"><table class="tb" style="border:0;border-radius:0"><thead><tr><th>Product</th><th>Price (R)</th><th>Stock at ${esc(STORES[0].name)}</th><th>Status</th></tr></thead><tbody>${rows.map(p=>`<tr><td><div class="cell-main"><span class="t" style="background:var(--orange-l)">${p.e}</span><span><b>${esc(p.n)}</b><small>${p.gtin||'no barcode'}</small></span></div></td><td><input class="stk" type="number" min="1" step="0.01" data-inv="price" data-id="${p.id}" value="${p.price}" aria-label="Price of ${esc(p.n)}"></td><td><input class="stk ${p.stock.E<=5?'low':''}" type="number" min="0" data-inv="stock" data-id="${p.id}" value="${p.stock.E}" aria-label="Stock of ${esc(p.n)}"></td><td>${p.stock.E===0?'<span class="pill closed">Out of stock</span>':p.stock.E<=5?'<span class="pill o">Low stock</span>':'<span class="pill open">In stock</span>'}</td></tr>`).join('')}</tbody></table></div></div><p class="mut">Stock is held for a customer while they pay, so the number on sale can briefly be lower than what you entered.</p>`; };
+PAGES['/account']=()=>head('Business and documents','The details ShopZA verified when you joined.')+`<div class="cols eq"><div class="box"><h3>Business</h3><dl class="dl"><dt>Registered name</dt><dd>${esc(VENDOR.biz)}</dd><dt>Type</dt><dd>${VENDOR.type}</dd><dt>Registration no.</dt><dd>${VENDOR.reg}</dd><dt>VAT number</dt><dd>${VENDOR.vat}</dd><dt>Contact</dt><dd>${esc(VENDOR.contact)}<br>${VENDOR.email}<br>${VENDOR.phone}</dd></dl><p class="mut" style="font-size:12.5px;margin:12px 0 0">To change registered details, contact ShopZA support. They need new documents.</p></div>
+ <div class="box"><h3>Documents</h3>${DOCS.map(d=>`<div class="cell-main" style="padding:8px 0;border-bottom:1px solid var(--line)"><span><b>${d.type}</b><small>Submitted ${dstr(d.sub)}</small></span><span style="margin-left:auto">${plain(d.status)}</span></div>`).join('')}</div></div>${alertBox('How you get paid is not decided yet','Payout schedule and bank details depend on the payment model (open decision O1). This page will show your payouts once that is decided.')}`;
+
+/* onboarding + status */
+const DOCT=['Company registration (CIPC)','VAT registration certificate','Proof of bank account','ID of authorised person'];
+const SIZE_OK=f=>/\.(pdf|jpe?g|png)$/i.test(f.name)&&f.size<=5*1024*1024;
+function onbHTML(){ const o=state.onb,d=o.d,s=o.step; const steps=['Business','Documents','First store','Agreement'];
+  const body = s===1?`<div class="box"><h3>Business details</h3><div class="fr"><label class="fld" id="o-biz"><span>Registered business name</span><input id="o-biz-i" value="${esc(d.biz||'')}" maxlength="150"><em>Enter the registered name.</em></label><label class="fld" id="o-trade"><span>Trading name (shown to customers)</span><input id="o-trade-i" value="${esc(d.trade||'')}" maxlength="100"><em>Enter a trading name.</em></label></div><div class="fr"><label class="fld"><span>Business type</span><select id="o-type">${['Private company','Close corporation','Sole proprietor','Partnership'].map(t=>`<option ${d.type===t?'selected':''}>${t}</option>`).join('')}</select></label><label class="fld" id="o-reg"><span>Registration number</span><input id="o-reg-i" value="${esc(d.reg||'')}" placeholder="e.g. 2020/123456/07"><em>Enter the registration number.</em></label></div><div class="fr"><label class="fld" id="o-vat"><span>VAT number (leave empty if not registered)</span><input id="o-vat-i" value="${esc(d.vat||'')}" inputmode="numeric" maxlength="10"><em>A VAT number has 10 digits.</em></label><label class="fld"><span>Province</span><select id="o-prov">${['Gauteng','Western Cape','KwaZulu-Natal','Eastern Cape','Limpopo','Mpumalanga','North West','Free State','Northern Cape'].map(t=>`<option ${d.prov===t?'selected':''}>${t}</option>`).join('')}</select></label></div><div class="fr"><label class="fld" id="o-contact"><span>Contact person</span><input id="o-contact-i" value="${esc(d.contact||'')}"><em>Enter a name.</em></label><label class="fld" id="o-phone"><span>Cellphone</span><input id="o-phone-i" type="tel" value="${esc(d.phone||'')}" placeholder="082 000 0000"><em>Enter a phone number.</em></label></div></div>`:
+  s===2?`<div class="box"><h3>Documents</h3><p class="mut" style="margin-top:0">Upload clear copies. PDF, JPG or PNG, up to 5 MB each. ShopZA reviews them privately; nobody else can see them.</p>${DOCT.map((t,i)=>{const f=o.docs[i];return `<div class="fld"><div class="drop ${f?(f.bad?'err':'ok'):''}" id="dz${i}"><div class="ic">${f&&!f.bad?'✅':'📄'}</div><div class="tx"><b>${t}</b><small>${f?(f.bad?'This file cannot be used. Choose a PDF, JPG or PNG under 5 MB.':esc(f.name)+' ('+Math.max(1,Math.round(f.size/1024))+' KB)'):(i===1&&!d.vat?'Optional if you are not VAT registered':'Required')}</small></div><label class="btn ghost sm" style="cursor:pointer">${f&&!f.bad?'Replace':'Choose file'}<input type="file" accept=".pdf,.jpg,.jpeg,.png" data-doc="${i}"></label></div></div>`;}).join('')}<p id="doc-err" class="low" style="display:none" role="alert">Upload the required documents to continue.</p></div>`:
+  s===3?`<div class="box"><h3>Your first store</h3><p class="mut" style="margin-top:0">You can add more stores after approval.</p><div class="fr"><label class="fld" id="o-sn"><span>Store name</span><input id="o-sn-i" value="${esc(d.sn||'')}"><em>Enter a store name.</em></label><label class="fld" id="o-sp"><span>Mall, market or street</span><input id="o-sp-i" value="${esc(d.sp||'')}"><em>Enter where the store is.</em></label></div><div class="fr"><label class="fld"><span>City</span><select id="o-sc">${CITIES.map(c=>`<option ${d.sc===c?'selected':''}>${c}</option>`).join('')}</select></label><label class="fld" id="o-scat"><span>Main category</span><select id="o-scat-i"><option value="">Choose a category</option>${CATN.map(c=>`<option ${d.scat===c?'selected':''}>${c}</option>`).join('')}</select><em>Choose a category.</em></label></div></div>`:
+  `<div class="box"><h3>Vendor agreement</h3><div class="agree" tabindex="0" aria-label="Vendor agreement text"><b>Placeholder text.</b> The vendor agreement is written with a lawyer and is not final (open decisions O3, C3, C4). It will cover: who sells to the customer, commission, payouts, returns and refunds, prohibited items, privacy and data protection, and how either side can end the agreement.<br><br>${'The final wording replaces this text before launch. '.repeat(6)}</div><label class="fld" id="o-ag"><span class="chk"><input type="checkbox" id="o-ag-i" ${o.agree?'checked':''}> I have read and accept the vendor agreement and confirm the details I gave are correct.</span><em>You must accept the agreement to apply.</em></label></div>`;
+  return head('Apply to sell on ShopZA','Four short steps. You can leave and come back; nothing is submitted until the last step.')+`<div style="max-width:760px"><div class="stepper" aria-label="Progress">${steps.map((t,i)=>`<div class="${i+1<s?'d':i+1===s?'c':''}">${t}</div>`).join('')}</div>${body}<div style="display:flex;justify-content:space-between;gap:10px">${s>1?`<button class="btn ghost" data-act="onb.back">Back</button>`:'<span></span>'}<button class="btn" data-act="onb.next">${s===4?'Submit application':'Continue'}</button></div></div>`; }
+PAGES['/onboarding']=()=>onbHTML();
+PAGES['/status']=()=>{ const a=state.app;
+  if(a==='pending') return head('Application status','')+`<div class="box" style="max-width:680px"><div class="stat"><div class="c">⏳</div><div><h3 style="margin:0 0 6px;font-size:18px">We are reviewing your application</h3><p class="mut" style="margin:0">You applied on ${dstr(daysAgo(1))}. ShopZA checks your business details and documents, then emails you. You do not need to do anything.</p></div></div><ul class="timeline" style="margin-top:20px"><li><b>Application received</b><small>${tstr(daysAgo(1,9,30))}</small></li><li><b>Documents being checked</b><small>In progress</small></li><li><b>Decision</b><small>You will get an email</small></li></ul></div>`;
+  if(a==='rejected') return head('Application status','')+`<div class="box" style="max-width:680px"><div class="stat"><div class="c r">✋</div><div><h3 style="margin:0 0 6px;font-size:18px">We could not approve your application yet</h3><p class="mut" style="margin:0">Reviewed on ${dstr(daysAgo(0,9,0))}.</p></div></div>${alertBox('Reason from ShopZA','The proof of bank account is older than three months and the account holder name does not match the company name. Please upload a recent bank confirmation letter.','red')}<a class="btn" href="#/onboarding" data-act="onb.reopen">Fix and apply again</a></div>`;
+  return `<div class="box" style="max-width:680px"><div class="stat"><div class="c g">🎉</div><div><h3 style="margin:0 0 6px;font-size:18px">You are approved</h3><p class="mut" style="margin:0">You can now manage stores and products.</p></div></div><a class="btn" style="margin-top:14px" href="#/dashboard">Go to dashboard</a></div>`; };
+function loginView(){ if(state.stage==='mfa') return `<div class="login"><div class="card"><div class="logo">Shop<b>ZA</b><span class="envtag">VENDOR</span></div><h1>Two-step sign-in</h1><p class="mut" style="margin:0 0 14px">Enter the 6-digit code from your authenticator app.</p><label class="fld" id="mfa-f"><span>Authentication code</span><input id="mfa" class="code" inputmode="numeric" maxlength="6" placeholder="000000" aria-label="Authentication code"><em>Enter all 6 digits.</em></label><button class="btn block" data-act="login.mfa">Verify and sign in</button><p class="mut" style="font-size:12px;margin:12px 0 0">Prototype: any 6 digits work. Whether vendors need two-step sign-in is to be decided.</p></div></div>`;
+  return `<div class="login"><div class="card"><div class="logo">Shop<b>ZA</b><span class="envtag">VENDOR</span></div><h1>Vendor sign-in</h1><p class="mut" style="margin:0 0 14px">Manage your shops, products and orders.</p><label class="fld" id="le"><span>Email</span><input id="lem" type="email" placeholder="you@yourshop.example"><em>Enter a valid email address.</em></label><label class="fld" id="lp"><span>Password</span><input id="lpw" type="password" placeholder="Password"><em>Enter your password.</em></label><button class="btn block" data-act="login.go">Continue</button><p style="text-align:center;margin:12px 0 0"><a href="#" data-act="toast" data-id="Prototype: a reset link would be emailed" style="color:var(--orange-d);font-weight:600;font-size:13px">Forgot password?</a></p><p class="mut" style="font-size:12px;margin:14px 0 0">Prototype: any email and password continue. No real accounts exist here. New to ShopZA? Choose “New applicant” in the account menu after signing in.</p></div></div>`; }
+
+/* ===== router ===== */
+function render(){ closeModal(); closeMenus(); const {path,q}=parseHash();
+  if(!state.in){ if(path!=='/login'){ try{ location.hash='#/login'; }catch(e){} } root.innerHTML=loginView(); document.title='Sign in · ShopZA Vendor'; return; }
+  if(path==='/login'||path==='/'){ location.hash=gated()?(state.app==='new'?'#/onboarding':'#/status'):'#/dashboard'; return; }
+  if(gated()&&!['/onboarding','/status'].includes(path)){ location.hash=state.app==='new'?'#/onboarding':'#/status'; return; }
+  let key=null,arg=null; if(PAGES[path]) key=path; else { const m=path.match(/^\/(orders|stores|products)\/([^/]+)$/); if(m){ key='/'+m[1]+'/:id'; arg=decodeURIComponent(m[2]); } }
+  if(path.startsWith('/stores/')&&arg!=='new') draftStore=draftStore; if(!(path==='/stores/new')) draftStore=null; if(path!=='/products/new') draft=null;
+  const inner=key?PAGES[key](q,arg):notFound(); root.innerHTML=shell(inner,path);
+  Object.keys(LISTS).forEach(k=>{ if($('#body-'+k)) listBody(k); });
+  const t=path.split('/')[1]||'dashboard'; document.title=t.charAt(0).toUpperCase()+t.slice(1)+' · ShopZA Vendor'; window.scrollTo(0,0); const ap=$('#app'); if(ap) ap.focus({preventScroll:true}); }
+window.addEventListener('hashchange',render);
+
+/* ===== actions ===== */
+const addHist=(o,s,r='')=>{ o.status=s; o.history.push({t:now(),s,by:'You',r}); };
+const A={
+ 'modal.close':()=>closeModal(),'toast':(id)=>toast(id),
+ 'nav.toggle':()=>{ $('.navs').classList.toggle('show'); $('#ov').classList.toggle('show'); },
+ 'menu.user':()=>{ const m=$('#muser'); const o=m.classList.contains('show'); closeMenus(); if(!o) m.classList.add('show'); },
+ 'app.set':(id)=>{ state.app=id; if(id==='new'){ state.onb={step:1,d:{},docs:{},agree:false}; } save(); location.hash=id==='approved'?'#/dashboard':id==='new'?'#/onboarding':'#/status'; render(); },
+ 'reset':()=>{ try{ sessionStorage.clear(); }catch(e){} location.reload(); },
+ 'logout':()=>{ state.in=false; state.stage='login'; save(); location.hash='#/login'; render(); },
+ 'login.go':()=>{ const e=$('#lem'),p=$('#lpw'); const ve=/^\S+@\S+\.\S+$/.test(e.value); $('#le').classList.toggle('err',!ve); $('#lp').classList.toggle('err',!p.value); if(!ve||!p.value) return; state.stage='mfa'; save(); render(); },
+ 'login.mfa':()=>{ const ok=/^\d{6}$/.test($('#mfa').value); $('#mfa-f').classList.toggle('err',!ok); if(!ok) return; state.in=true; state.stage='login'; save(); location.hash='#/dashboard'; render(); },
+ 'list.clear':(id)=>{ const s=lst(id); s.q=''; s.f={}; s.page=1; render(); },
+ 'ord.accept':(id)=>{ const o=ORDERS.find(x=>x.id===id); modal({title:'Accept '+o.id+'?',body:'<p style="margin-top:0">You promise to prepare this order. The customer is told it is accepted.</p>',confirm:'Accept order',onConfirm:()=>{ addHist(o,'Accepted'); toast('Order accepted'); render(); }}); },
+ 'ord.reject':(id)=>{ const o=ORDERS.find(x=>x.id===id); modal({title:'Reject '+o.id+'?',body:'<p style="margin-top:0">The customer is refunded in full and told why. Rejecting often can affect your standing.</p><label class="fld"><span>Main reason</span><select id="rrs"><option>Out of stock</option><option>Price is wrong</option><option>Cannot deliver to this area</option><option>Other</option></select></label>',reason:{label:'Explain to the customer'},confirm:'Reject order',danger:true,onConfirm:(r)=>{ const why=$('#rrs').value; o.reason=why+': '+r; addHist(o,'Rejected',why+': '+r); toast('Order rejected. The customer is being refunded'); render(); }}); },
+ 'ord.next':(id)=>{ const o=ORDERS.find(x=>x.id===id); const n=NEXT[o.status][0]; addHist(o,n); toast(LABEL[n]); render(); },
+ 'ord.collected':(id)=>{ const o=ORDERS.find(x=>x.id===id); modal({title:'Customer collected the order?',body:'<p style="margin-top:0">Only confirm after you handed the items over.</p>',confirm:'Confirm collected',onConfirm:()=>{ addHist(o,'Collected'); toast('Marked as collected'); render(); }}); },
+ 'ord.cancel':(id)=>{ const o=ORDERS.find(x=>x.id===id); modal({title:'Cancel '+o.id+'?',body:'<p style="margin-top:0">You already accepted this order. Cancelling refunds the customer and is recorded against your store.</p>',reason:{label:'Reason for cancelling'},confirm:'Cancel order',danger:true,onConfirm:(r)=>{ o.reason=r; addHist(o,'Cancelled',r); toast('Order cancelled. The customer is being refunded'); render(); }}); },
+ 'area.add':()=>{ const v=$('#area-add').value; if(!v) return; collectStore(); draftOf().areas.push(v); render(); },
+ 'area.rm':(id)=>{ collectStore(); const s=draftOf(); s.areas=s.areas.filter(a=>a!==id); render(); },
+ 'store.save':(id)=>{ const s=collectStore(); let ok=true; const chk=(f,c)=>{ $(f).classList.toggle('err',!c); if(!c) ok=false; };
+   chk('#f-name',s.name.length>=3); chk('#f-place',!!s.place); chk('#f-phone',!!s.phone); chk('#f-cats',s.cats.length>0);
+   if(!s.areas.length){ ok=false; toast('Add at least one delivery area'); } if(!ok){ if(s.areas.length) toast('Please fix the highlighted fields'); return; }
+   if(id==='new'){ s.id='S'+(STORES.length+1); s.status='Pending'; s.e='🏬'; STORES.push(s); draftStore=null; toast('Store submitted for approval'); } else toast('Store saved'); location.hash='#/stores'; render(); },
+ 'img.add':()=>{ collectProd(); draftP().imgs++; render(); }, 'img.rm':()=>{ collectProd(); const p=draftP(); p.imgs=Math.max(0,p.imgs-1); render(); }, 'img.main':()=>{ toast('Main photo changed'); },
+ 'prod.draft':(id)=>{ const p=collectProd(); if(!p.n){ $('#f-n').classList.add('err'); return; } if(id==='new'){ p.id='P'+(PRODUCTS.length+1); p.status='Draft'; PRODUCTS.push(p); draft=null; } toast('Draft saved'); location.hash='#/products'; render(); },
+ 'prod.submit':(id)=>{ const p=collectProd(); let ok=true; const chk=(f,c)=>{ $(f).classList.toggle('err',!c); if(!c) ok=false; };
+   chk('#f-n',p.n.length>=3); chk('#f-c',!!p.c); chk('#f-g',!p.gtin||[8,12,13,14].includes(p.gtin.length)&&/^\d+$/.test(p.gtin)); chk('#f-d',p.desc.length>=20); chk('#f-i',p.imgs>0); chk('#f-p',p.price>0);
+   if(!ok){ toast('Please fix the highlighted fields'); return; }
+   if(id==='new'){ p.id='P'+(PRODUCTS.length+1); p.status='Pending approval'; PRODUCTS.push(p); draft=null; toast('Submitted. ShopZA will review it'); }
+   else { const real=PRODUCTS.find(x=>x.id===id); const was=real.status; const sensitive=(real.n!==p.n||real.desc!==p.desc||real.c!==p.c||real.imgs!==p.imgs); Object.assign(real,p,{id}); real.status=(was==='Approved'&&!sensitive)?'Approved':'Pending approval'; real.reason=''; toast(real.status==='Approved'?'Changes are live':'Submitted. ShopZA will review it again'); }
+   location.hash='#/products'; render(); },
+ 'inv.save':()=>{ let bad=false; document.querySelectorAll('[data-inv]').forEach(i=>{ const p=PRODUCTS.find(x=>x.id===i.dataset.id); const v=Number(i.value); if(i.dataset.inv==='price'){ if(!(v>0)) bad=true; else p.price=v; } else { if(!(v>=0)||!Number.isInteger(v)) bad=true; else p.stock.E=v; } }); if(bad){ toast('Prices must be above R0 and stock a whole number'); return; } toast('Prices and stock saved. They are live now'); render(); },
+ 'onb.back':()=>{ collectOnb(); state.onb.step--; save(); render(); },
+ 'onb.reopen':()=>{ state.app='new'; state.onb={step:2,d:{biz:'Maboneng Makers (Pty) Ltd',trade:'Store I',type:'Private company',reg:'2026/512009/07',prov:'Gauteng',contact:'Sipho Dlamini',phone:'011 555 0109',sn:'Store I',sp:'Maboneng Precinct',sc:'Johannesburg',scat:'Home'},docs:{0:{name:'cipc.pdf',size:210000},1:{name:'vat.pdf',size:150000},3:{name:'id.pdf',size:99000}},agree:false}; save(); },
+ 'onb.next':()=>{ collectOnb(); const o=state.onb,d=o.d; let ok=true; const chk=(f,c)=>{ $(f).classList.toggle('err',!c); if(!c) ok=false; };
+   if(o.step===1){ chk('#o-biz',!!d.biz); chk('#o-trade',!!d.trade); chk('#o-reg',!!d.reg); chk('#o-vat',!d.vat||/^\d{10}$/.test(d.vat)); chk('#o-contact',!!d.contact); chk('#o-phone',!!d.phone); }
+   if(o.step===2){ const need=[0,2,3].concat(d.vat?[1]:[]); const miss=need.some(i=>!o.docs[i]||o.docs[i].bad); $('#doc-err').style.display=miss?'block':'none'; ok=!miss; }
+   if(o.step===3){ chk('#o-sn',!!d.sn); chk('#o-sp',!!d.sp); chk('#o-scat',!!d.scat); }
+   if(o.step===4){ chk('#o-ag',o.agree); }
+   if(!ok) return; if(o.step<4){ o.step++; save(); render(); } else { state.app='pending'; save(); toast('Application submitted'); location.hash='#/status'; render(); } }
+};
+function draftOf(){ return location.hash.includes('/stores/new')?draftStore:STORES.find(x=>location.hash.endsWith('/'+x.id)); }
+function draftP(){ return location.hash.includes('/products/new')?draft:PRODUCTS.find(x=>location.hash.endsWith('/'+x.id)); }
+function collectStore(){ const s=draftOf(); s.name=$('#s-name').value.trim(); s.place=$('#s-place').value.trim(); s.city=$('#s-city').value; s.phone=$('#s-phone').value.trim(); s.cats=[...document.querySelectorAll('#s-cats input:checked')].map(i=>i.value); s.collect=$('#s-collect').checked; s.hrs.forEach((h,i)=>{ h.from=$('#h-f'+i).value; h.to=$('#h-t'+i).value; h.open=$('#h-o'+i).checked; }); return s; }
+function collectProd(){ const base=draftP(); const p=Object.assign({},base,{stock:Object.assign({},base.stock)}); p.n=$('#p-n').value.trim(); p.c=$('#p-c').value; p.gtin=$('#p-g').value.trim(); p.desc=$('#p-d').value.trim(); p.price=Number($('#p-p').value)||0; STORES.forEach(s=>{ const el=$('#p-s'+s.id); if(el&&!el.disabled) p.stock[s.id]=Math.max(0,parseInt(el.value)||0); }); if(location.hash.includes('/new')) Object.assign(draft,p); return p; }
+function collectOnb(){ const o=state.onb,d=o.d,g=id=>{ const e=$(id); return e?e.value.trim():undefined; };
+  if(o.step===1){ Object.assign(d,{biz:g('#o-biz-i'),trade:g('#o-trade-i'),type:$('#o-type').value,reg:g('#o-reg-i'),vat:g('#o-vat-i'),prov:$('#o-prov').value,contact:g('#o-contact-i'),phone:g('#o-phone-i')}); }
+  if(o.step===3){ Object.assign(d,{sn:g('#o-sn-i'),sp:g('#o-sp-i'),sc:$('#o-sc').value,scat:$('#o-scat-i').value}); }
+  if(o.step===4){ o.agree=$('#o-ag-i').checked; } save(); }
+document.addEventListener('change',e=>{ if(e.target.dataset&&e.target.dataset.doc!==undefined){ const f=e.target.files[0]; if(!f) return; state.onb.docs[e.target.dataset.doc]=Object.assign({name:f.name,size:f.size},SIZE_OK(f)?{}:{bad:true}); save(); collectOnb(); render(); } });
+document.addEventListener('click',e=>{
+  const pg=e.target.closest('[data-pg]'); if(pg){ if(pg.disabled) return; lst(pg.dataset.pg).page=Number(pg.dataset.p); listBody(pg.dataset.pg); return; }
+  const a=e.target.closest('[data-act]'); if(a){ if(a.tagName==='A'&&a.dataset.act!=='onb.reopen') e.preventDefault(); const fn=A[a.dataset.act]; if(fn&&!a.disabled) fn(a.dataset.id); return; }
+  const tr=e.target.closest('tr[data-href]'); if(tr&&!e.target.closest('a,button,input,select')){ location.hash=tr.dataset.href; return; }
+  if(!e.target.closest('.menu')&&!e.target.closest('.hbtn')) closeMenus(); if(e.target.id==='mw') closeModal(); });
+render();
+</script>
+</body>
+</html>

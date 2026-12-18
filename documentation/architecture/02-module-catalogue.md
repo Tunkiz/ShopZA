@@ -1,0 +1,83 @@
+# 2. Module catalogue
+
+Status: baseline. Each module owns its tables in its own PostgreSQL schema ([ADR-0001](../decisions/0001-modular-monolith.md), [ADR-0004](../decisions/0004-postgresql-search-and-schemas.md)). Table details: [data dictionary](../database/data-dictionary.md). Endpoints: [API catalogue](../api/api-catalogue.md).
+
+## Modules
+
+| Module | Responsibility | Owns (schema) | Phase |
+|---|---|---|---|
+| Identity | Accounts, passwords, email verification, roles, sessions, lockout | `identity`: Users, Roles, UserRoles | 2 |
+| Customers | Customer profile and delivery addresses | `customers`: CustomerAddresses | 2 |
+| Vendors | Vendor business onboarding, verification, documents, vendor staff | `vendors`: Vendors, VendorUsers, VendorDocuments | 3 |
+| Stores | Stores, operating hours, service areas | `stores`: Stores, StoreServiceAreas | 3 |
+| Catalogue | Categories, products (one store's listing), product groups, images, variants, approval | `catalogue`: Categories, Products, ProductGroups, ProductImages, ProductVariants | 4 |
+| Inventory | Stock per store, reservations, movements | `inventory`: InventoryItems, StockReservations, StockMovements | 4 and 6 |
+| Discovery | Home, search, browse, filters, ranking, compare offers | Read models over Catalogue and Inventory (no tables at first) | 5 |
+| Shopping | Cart, checkout sessions, quotes | `shopping`: Carts, CartItems, CheckoutSessions | 6 |
+| Orders | Parent orders, vendor orders, lines, status lifecycle and history | `orders`: Orders, VendorOrders, OrderItems, OrderStatusHistory | 6 and 8 |
+| Payments | Payments, provider transactions, allocations, refunds, webhooks | `payments`: Payments, PaymentTransactions, PaymentAllocations, Refunds, WebhookEvents | 7 |
+| Deliveries | Provider abstraction, quotes, bookings, tracking, events | `deliveries`: DeliveryProviders, DeliveryQuotes, Deliveries, DeliveryEvents | 9 |
+| Notifications | Email and in-app notifications, device tokens | `notifications` (planned) | 6 to 8 |
+| Finance | Commission rules, ledger, vendor payouts, earnings | `finance` (planned): LedgerEntries, VendorPayouts, CommissionRules | 7 and 10 |
+| Reviews | Product and store reviews and ratings (specification section 3.15) | `reviews` (planned) | Not in the roadmap yet; schedule it |
+| Administration | Admin workflows across modules, audit log, disputes, analytics | `administration` (planned): AuditLogs, disputes | 3 and 10 |
+| Platform (shared kernel) | Outbox, idempotency, clock, id generation, file storage abstraction | `platform`: OutboxMessages | 1 |
+
+Reviews (section 3.15) and promotions have no phase in the specification's roadmap. Decide when they are scheduled; the module boundaries leave room for them.
+
+## Allowed dependencies
+
+A module may call another only through that module's public interface. This table shows which calls are expected; anything not listed needs a design discussion before it is added, and the architecture tests fail the build on anything else.
+
+| Caller | May call |
+|---|---|
+| Customers | Identity |
+| Vendors | Identity, Administration (audit) |
+| Stores | Vendors |
+| Catalogue | Stores, Vendors (is the vendor approved?) |
+| Inventory | Catalogue, Stores |
+| Discovery | Catalogue, Inventory, Stores (read only) |
+| Shopping | Catalogue, Inventory, Stores, Deliveries (quotes), Customers |
+| Orders | Shopping (confirmed checkout), Inventory, Payments (status), Deliveries |
+| Payments | Orders |
+| Deliveries | Orders |
+| Finance | Orders, Payments |
+| Notifications | Reacts to events from all modules; calls none |
+| Administration | Any module's admin interface |
+
+Where two modules would call each other (Orders and Payments), one direction uses an integration event instead of a call. The rule is: **Payments reports facts, Orders decides consequences.** Payments publishes `PaymentConfirmed` or `PaymentFailed`; Orders reacts.
+
+Architecture tests check this table using namespaces of the form `ShopZa.<Layer>.<Module>` and their subnamespaces. Cross-module dependencies on allowed modules must use public interfaces; shared contracts live in `ShopZa.Contracts`. New modules and dependencies need corresponding catalogue and test updates.
+
+## Integration events (first set)
+
+Published through the outbox ([ADR-0007](../decisions/0007-outbox-idempotency-and-webhooks.md)). Handlers must be idempotent.
+
+| Event | Published by | Consumed by | Effect |
+|---|---|---|---|
+| `VendorApproved` / `VendorSuspended` | Vendors | Catalogue, Discovery | Show or hide the vendor's products |
+| `ProductPublished` / `ProductUpdated` / `ProductArchived` | Catalogue | Discovery | Refresh search and compare data |
+| `StockChanged` | Inventory | Discovery | Refresh availability |
+| `CheckoutConfirmed` | Shopping | Orders | Create parent and vendor orders |
+| `OrderCreated` | Orders | Payments, Notifications | Start payment, notify |
+| `PaymentConfirmed` / `PaymentFailed` | Payments | Orders, Inventory, Finance | Advance vendor orders, convert or release reservations, record allocations |
+| `VendorOrderAccepted` / `Rejected` / `Cancelled` | Orders | Payments, Notifications, Inventory | Start refund, notify, release stock |
+| `VendorOrderReadyForCollection` | Orders | Deliveries | Book the courier |
+| `DeliveryStatusChanged` | Deliveries | Orders, Notifications | Advance vendor order, notify |
+| `RefundCompleted` | Payments | Orders, Finance, Notifications | Mark refunded, ledger entry |
+
+Event names and payloads are provisional until each phase designs them; they live in `ShopZa.Contracts`.
+
+## Background jobs
+
+| Job | Module | Purpose |
+|---|---|---|
+| Outbox dispatcher | Platform | Deliver pending outbox messages |
+| Reservation expiry | Inventory | Release expired stock reservations |
+| Vendor acceptance timeout | Orders | Cancel vendor orders not accepted in time and start refunds |
+| Payment reconciliation | Payments | Compare pending payments with the provider |
+| Checkout session expiry | Shopping | Expire stale checkout sessions and quotes |
+| Delivery status sync | Deliveries | Poll providers where webhooks are missing |
+| Payout run | Finance | Prepare vendor payouts according to the settlement model |
+
+Every job is idempotent and safe to run twice.

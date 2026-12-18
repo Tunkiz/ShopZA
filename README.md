@@ -1,0 +1,223 @@
+# ShopZA
+
+A South African multi-vendor online marketplace. Customers discover, compare and buy products from many physical shops through **one cart and one checkout**. Each shop fulfils and delivers its own part of the order.
+
+**Customer → Cart → Parent order → Vendor orders → Payments → Deliveries**
+
+## Status
+
+Phase 1 foundation is in progress. Local database, API and frontend checks pass; a hosted CI run remains outstanding. Phase 2 includes customer registration, email verification, and customer sign-in, plus a logout API. Other roles, administrator MFA and a customer sign-out UI are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and sign-in screens and [admin portal](prototype/admin/index.html).
+
+## Phase 1 local setup
+
+### Prerequisites
+
+- .NET SDK 10.0
+- Node.js 24 and npm
+- Docker Desktop or Docker Engine with Compose (when running PostgreSQL and the API in containers)
+
+### Backend
+
+```powershell
+dotnet restore apps/backend/ShopZa.slnx
+dotnet build apps/backend/ShopZa.slnx
+dotnet dev-certs https --trust
+```
+
+The HTTPS profile serves `https://localhost:7213` and `http://localhost:5000`. Registration, verification and customer sessions require HTTPS. OpenAPI is available at `/openapi/v1.json`, database readiness at `/health`, liveness at `/health/live`, and version at `/api/v1/version`.
+
+PostgreSQL configuration is the `ConnectionStrings:ShopZa` setting. The local development value is intended for Docker/Podman only. Never commit a real credential.
+
+Before running the API or migrations for the first time, create a local development verification key:
+
+```powershell
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+@{ EmailVerification = @{ HashKey = [Convert]::ToBase64String($bytes) } } |
+  ConvertTo-Json | dotnet user-secrets set --project apps/backend/ShopZa.Api/ShopZa.Api.csproj
+Remove-Variable bytes, rng
+```
+
+Keep this key stable across restarts; replacing it invalidates outstanding numeric codes. Outside development, supply `EmailVerification__HashKey` from a secret manager: it must be a base64-encoded random key of at least 32 bytes and identical on every instance.
+
+Apply migrations before starting the API:
+
+```powershell
+dotnet ef database update --project apps/backend/ShopZa.Infrastructure/ShopZa.Infrastructure.csproj --startup-project apps/backend/ShopZa.Api/ShopZa.Api.csproj --context ShopZaDbContext
+dotnet run --project apps/backend/ShopZa.Api/ShopZa.Api.csproj --launch-profile https
+```
+
+The customer-session migration must be applied before using sign-in. Existing customer cookies are invalidated when the server-side session store is first deployed.
+
+### Frontends
+
+```powershell
+npm --prefix apps/web/customer install
+npm --prefix apps/web/vendor install
+npm --prefix apps/web/admin install
+# Export only the public development certificate for the customer proxy.
+dotnet dev-certs https --export-path "$env:TEMP\shopza-api-dev-cert.pem" --format PEM
+$env:SHOPZA_DEV_CERT_PATH = "$env:TEMP\shopza-api-dev-cert.pem"
+npm --prefix apps/web/customer run dev
+npm --prefix apps/web/vendor run dev
+npm --prefix apps/web/admin run dev
+```
+
+Run each dev server in a separate terminal; set `SHOPZA_DEV_CERT_PATH` in the customer terminal. The customer shell on port 5173 proxies `/api` and `/health` to the HTTPS API and verifies its certificate using the exported public certificate. Re-export it if the .NET development certificate changes. The vendor and admin shells on ports 5174 and 5175 proxy to `http://localhost:5000`. Features not yet implemented are disabled rather than linked to placeholder pages.
+
+### Docker Compose
+
+```powershell
+# Load the existing development key without printing it.
+$entry = dotnet user-secrets list --project apps/backend/ShopZa.Api/ShopZa.Api.csproj |
+  Where-Object { $_ -like "EmailVerification:HashKey = *" }
+if (-not $entry) { throw "Create the development verification key first." }
+$env:EmailVerification__HashKey = $entry.Substring("EmailVerification:HashKey = ".Length)
+Remove-Variable entry
+docker compose -f infrastructure/docker/docker-compose.yml up --build
+```
+
+Compose waits for PostgreSQL, then the API applies pending migrations at startup. Automatic migration is enabled only in the local Compose configuration; other environments should run migrations as a separate deployment step.
+For Podman, install a Compose provider and use `podman compose` instead of `docker compose`. Stop the standalone `shopza-postgres` container first if it is using port 5432. Compose creates a separate project-scoped volume; it does not reuse the standalone `shopza_postgres` volume.
+The Compose API currently exposes HTTP only: it cannot serve customer registration or the customer Vite proxy. For that flow, use the HTTPS API launch profile and local PostgreSQL and Mailpit as described below.
+
+### Podman on Windows
+
+Start the Podman machine, then create the local PostgreSQL container once:
+
+```powershell
+podman machine start
+podman run -d --name shopza-postgres --restart unless-stopped `
+  -e POSTGRES_DB=shopza `
+  -e POSTGRES_USER=shopza `
+  -e POSTGRES_PASSWORD=shopza_dev `
+  -p 127.0.0.1:5432:5432 `
+  -v shopza_postgres:/var/lib/postgresql/data `
+  docker.io/library/postgres:17
+```
+
+On later sessions, start the existing database container with `podman start shopza-postgres`. The named volume preserves local database data. Stop it with `podman stop shopza-postgres`; do not remove the volume unless you intend to delete that data.
+
+Run the migration command from the Backend section, then start the API and frontends as described above. If you have just installed Podman, restart VS Code so its terminal picks up the updated PATH.
+
+### Tests
+
+```powershell
+dotnet test apps/backend/ShopZa.slnx
+```
+
+The PostgreSQL integration test applies migrations and is skipped unless `SHOPZA_TEST_CONNECTION` is set. Create a dedicated test database once, then run:
+
+```powershell
+podman exec shopza-postgres createdb -U shopza shopza_test
+$env:SHOPZA_TEST_CONNECTION = "Host=localhost;Port=5432;Database=shopza_test;Username=shopza;Password=shopza_dev"
+dotnet test apps/backend/ShopZa.slnx
+Remove-Item Env:SHOPZA_TEST_CONNECTION
+```
+
+### Local registration
+
+Use fake data only. Run the migrations, start PostgreSQL and a local-only test inbox:
+
+```powershell
+podman run -d --name shopza-mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 docker.io/axllent/mailpit:v1.29.2
+dotnet dev-certs https --trust
+dotnet run --project apps/backend/ShopZa.Api/ShopZa.Api.csproj --launch-profile https
+```
+
+On later sessions use `podman start shopza-mailpit`. Mailpit captures mail locally at `http://localhost:8025`; it does not deliver real email. Start the customer frontend as described above, visit `http://localhost:5173/register`, and enter matching passwords. Use the 12-digit verification code from Mailpit on the verification screen, including any leading zeroes. Then sign in with that fake account at `http://localhost:5173/login`. Alternatively, in another PowerShell terminal, test the API directly:
+
+```powershell
+$api = "https://localhost:7213/api/v1/auth"
+$csrf = Invoke-RestMethod "$api/antiforgery" -SessionVariable session
+$headers = @{ "X-CSRF-TOKEN" = $csrf.token }
+$password = Read-Host "Disposable test password" -AsSecureString
+$plainPassword = [System.Net.NetworkCredential]::new("", $password).Password
+$registration = @{
+  firstName = "Test"; lastName = "Customer"; email = "customer@example.test"
+  phoneNumber = "0123456789"; password = $plainPassword
+} | ConvertTo-Json
+Invoke-RestMethod "$api/register" -Method Post -WebSession $session -Headers $headers -ContentType "application/json" -Body $registration
+Remove-Variable plainPassword, password, registration
+```
+
+The password must have at least eight characters, including uppercase, lowercase, a digit and a non-alphanumeric character. The response is intentionally identical for existing email addresses. Once the outbox worker delivers the message, copy its verification code from Mailpit and submit it using the same session:
+
+```powershell
+$token = Read-Host "Verification code from Mailpit"
+$verification = @{ token = $token } | ConvertTo-Json
+Invoke-RestMethod "$api/verify-email" -Method Post -WebSession $session -Headers $headers -ContentType "application/json" -Body $verification
+Remove-Variable token, verification
+```
+
+Verification codes and CSRF tokens are secrets; do not share them. New development emails contain a 12-digit code rather than a browser link. Codes expire after 15 minutes and can be used once. Previously issued verification codes can still be pasted into the verification screen until they expire.
+
+On the verification screen, select **Resend verification code**, enter the account email and submit. The confirmation shows a countdown before another request. The resend API also accepts `{ "email": "customer@example.test" }` at `POST /api/v1/auth/resend-verification` with the same antiforgery requirements. It returns the same accepted response for any valid email, with a 60-second `Retry-After` header. Requests during the cooldown return `429`; other shared and IP limits also apply. Pending delivery is retried and an unexpired code is reused.
+
+Set `SHOPZA_TEST_SMTP=true` alongside `SHOPZA_TEST_CONNECTION` to run the registration integration test against this local inbox; otherwise it uses a test sender.
+
+### Customer session API
+
+Only active, verified customer-only accounts without MFA can sign in through this endpoint; vendor and administrator sign-in are not implemented. Use an invented, verified test account and a fresh antiforgery token with the same HTTPS client session:
+
+1. `GET /api/v1/auth/antiforgery`, then `POST /api/v1/auth/login` with `{ "email": "...", "password": "..." }` and the `X-CSRF-TOKEN` header. Success is `204`; invalid credentials or an ineligible account return the same `401` response, and throttling returns `429`.
+2. `GET /api/v1/auth/session` returns `204` when authenticated and `401` otherwise. The session cookie is secure, HTTP-only, host-only and not persistent across browser sessions.
+3. Fetch a **new** antiforgery token after login, then `POST /api/v1/auth/logout` with that token. Success is `204` and revokes that session, including copies of its cookie. Other sessions are unaffected. Fetch another token before any subsequent anonymous unsafe request.
+
+Login is rate-limited per IP and account, and repeated failed passwords trigger Identity's temporary lockout. These in-memory rate limits require a shared store before scaling. Verification attempts also have a database-backed limit of 60 per minute shared across instances; it can temporarily throttle legitimate users under load. An already-authenticated request may finish after logout. Session records are stored in PostgreSQL with protected tickets; all instances must share the data-protection key ring and its encryption certificate. A customer sign-out UI is not implemented yet; its prototype awaits approval.
+
+The local mail and unencrypted development data-protection keys are **not for production**. Outside development, configure SMTP with TLS (`Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__From`, `Email__Smtp__EnableSsl`, and credentials if needed) and a private-key certificate via `DataProtection__CertificatePath` and `DataProtection__CertificatePassword`. Keep the key ring and its encryption certificate available across restarts and instances. Rate limits currently use process memory; production needs a shared limiter and trusted-proxy configuration before scaling. Do not store real personal data until the [readiness checklist](documentation/process/readiness-checklist.md) is satisfied.
+
+## Where to start
+
+| If you want to... | Read |
+|---|---|
+| Understand the product and the requirements | [Specification v1.2](documentation/requirements/ShopZA-Specification-v1.2.md) |
+| See how it is built | [Architecture overview](documentation/architecture/01-overview.md) and the other architecture documents |
+| See why it is built that way | [Architecture decision records](documentation/decisions/README.md) |
+| See what is still undecided | [Decision log](documentation/decisions/decision-log.md) |
+| Know what to build next | [Implementation roadmap](documentation/process/implementation-roadmap.md) and [readiness checklist](documentation/process/readiness-checklist.md) |
+| Build or review any screen | [Design system](documentation/design/design-system.md) and [design tokens](packages/design-tokens/tokens.css) |
+| Look up a table or an endpoint | [Data dictionary](documentation/database/data-dictionary.md), [API catalogue](documentation/api/api-catalogue.md) |
+| Check legal and compliance inputs | [Compliance register](documentation/process/compliance-register.md) |
+| Start coding with an AI assistant | [Copilot instructions](documentation/copilot-instructions.md) (copy to `.github/copilot-instructions.md` in the GitHub repository) and specification sections 16 and 17 |
+
+Full index: [documentation/README.md](documentation/README.md).
+
+## Key decisions (summary)
+
+- Modular monolith: ASP.NET Core on .NET 10 LTS, PostgreSQL, React with TypeScript.
+- One monorepo; three web apps (customer, vendor, admin) plus shared packages.
+- Cookie-based sessions for the web; bearer tokens added later for mobile.
+- The UI always uses the approved prototype in `prototype/` and ShopZA's own [design system](documentation/design/design-system.md) ([ADR-0013](documentation/decisions/0013-prototype-is-the-ui-reference.md)); never a third-party UI kit's look.
+- Hosted on Afrihost, self-managed, run with Docker Compose (details to confirm with Afrihost). Not Azure for now.
+- Payment provider and model are **not yet decided**; a single multi-vendor payment cannot be split with PayFast Split Payments.
+
+## Repository layout
+
+```text
+apps/web/{customer,vendor,admin}   three React + TypeScript applications
+apps/backend/ShopZa.*              ASP.NET Core solution projects (Api, Application, Domain, Infrastructure, Contracts)
+packages/                          design tokens (present), shared UI components, typed API client, shared types
+tests/                             unit, integration and architecture tests
+infrastructure/docker              Docker Compose files and images
+infrastructure/iac                 Ansible playbooks and server provisioning
+documentation/                     requirements, architecture, database, api, decisions, process
+prototype/                         approved clickable prototypes (design reference only)
+scripts/                           helper scripts (generate-docs.py)
+.github/                           workflows and Copilot instructions
+```
+
+Most code folders are empty placeholders (`.gitkeep`) until Phase 1.
+
+## Working with the documentation
+
+- The specification is the source of requirements. Change it deliberately and bump its version.
+- The [data dictionary](documentation/database/data-dictionary.md), [ERDs](documentation/database/erd.md) and [API catalogue](documentation/api/api-catalogue.md) are generated from the specification: run `python3 scripts/generate-docs.py` after changing section 6 or 7.
+- Significant technical decisions get an ADR ([how](documentation/decisions/README.md)).
+- Do not hardcode anything listed as open in the decision log.
+
+## Security
+
+Never commit secrets, passwords or keys. Never store card details. Prototype data is sample data only; do not enter real card details into it.

@@ -1,0 +1,57 @@
+using System.Net;
+using System.Net.Mail;
+using ShopZa.Application.Identity;
+
+namespace ShopZa.Api.Identity;
+
+public sealed class SmtpVerificationEmailSender(IConfiguration configuration, IHostEnvironment environment)
+    : IVerificationEmailSender
+{
+    public async Task SendAsync(string email, string verificationCode, CancellationToken cancellationToken)
+    {
+        var (host, from, port, enableSsl, username, password) = GetSettings(configuration, environment);
+        using var message = new MailMessage(from, email)
+        {
+            Subject = "Verify your ShopZA email",
+            Body = $"Use this verification code to verify your ShopZA email address:\n\nVerification code: {verificationCode}\n\nIf you did not request this, you can ignore this email."
+        };
+        using var client = new SmtpClient(host, port)
+        {
+            EnableSsl = enableSsl,
+            Timeout = 15000
+        };
+        if (!string.IsNullOrEmpty(username))
+            client.Credentials = new NetworkCredential(username, password);
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            await client.SendMailAsync(message, timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new SmtpException("SMTP delivery timed out.");
+        }
+    }
+
+    public static (string Host, string From, int Port, bool EnableSsl, string? Username, string? Password)
+        GetSettings(IConfiguration configuration, IHostEnvironment environment)
+    {
+        var host = configuration["Email:Smtp:Host"];
+        var from = configuration["Email:Smtp:From"];
+        var port = configuration.GetValue<int?>("Email:Smtp:Port");
+        var enableSsl = configuration.GetValue<bool>("Email:Smtp:EnableSsl");
+        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(from) ||
+            !MailAddress.TryCreate(from, out _) ||
+            port is null or < 1 or > 65535 || (!environment.IsDevelopment() && !enableSsl))
+        {
+            throw new InvalidOperationException("SMTP delivery is not configured securely.");
+        }
+        var username = configuration["Email:Smtp:Username"];
+        var password = configuration["Email:Smtp:Password"];
+        if (string.IsNullOrEmpty(username) != string.IsNullOrEmpty(password))
+            throw new InvalidOperationException("SMTP credentials are incomplete.");
+        return (host, from, port.Value, enableSsl, username, password);
+    }
+}

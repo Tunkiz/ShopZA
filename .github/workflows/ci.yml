@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: shopza_test
+          POSTGRES_USER: shopza
+          POSTGRES_PASSWORD: shopza_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shopza -d shopza_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SHOPZA_TEST_CONNECTION: Host=localhost;Port=5432;Database=shopza_test;Username=shopza;Password=shopza_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            apps/web/customer/package-lock.json
+            apps/web/vendor/package-lock.json
+            apps/web/admin/package-lock.json
+      - name: Build and test backend
+        run: dotnet build apps/backend/ShopZa.slnx && dotnet test apps/backend/ShopZa.slnx --no-build
+      - name: Build customer app
+        run: npm --prefix apps/web/customer ci && npm --prefix apps/web/customer run build && npm --prefix apps/web/customer run lint
+      - name: Build vendor app
+        run: npm --prefix apps/web/vendor ci && npm --prefix apps/web/vendor run build && npm --prefix apps/web/vendor run lint
+      - name: Build admin app
+        run: npm --prefix apps/web/admin ci && npm --prefix apps/web/admin run build && npm --prefix apps/web/admin run lint

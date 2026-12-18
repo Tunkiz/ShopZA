@@ -1,0 +1,72 @@
+/* ShopZA design tokens, extracted from prototype/website/index.html (18 December 2026).
+   Source of truth for visual values. Apps and Tailwind's theme read these; never hardcode colours,
+   radii, shadows or fonts in an app. A change here starts as a change to the prototype (ADR-0013). */
+:root {
+  /* Brand and surfaces */
+  --navy: #101828;          /* header, footer, dark buttons, active filter chips */
+  --navy-2: #1b2640;        /* hero gradient end */
+  --navy-strip: #0a101d;    /* top strip above the header */
+  --navy-line: #243049;     /* divider inside dark areas */
+  --orange: #ea7c0b;        /* primary action, active state, badges, links */
+  --orange-dark: #c96907;   /* primary hover, orange text on light tint */
+  --orange-light: #fff4e5;  /* soft orange background (pills, icon tiles) */
+  --orange-wash: #fff8ee;   /* selected option, cart store header */
+  --amber: #f59e0b;         /* stars, end of the sell-band gradient */
+  --bg: #f7f7f8;            /* page background */
+  --surface: #ffffff;       /* cards, inputs, tables */
+  --surface-2: #f3f4f6;     /* hover on light, select backgrounds */
+  --surface-3: #fafafa;     /* table header background */
+  --surface-4: #f9fafb;     /* suggestion hover */
+
+  /* Text */
+  --ink: #111827;           /* main text */
+  --ink-2: #374151;         /* secondary text, nav links */
+  --ink-3: #4b5563;         /* long descriptions */
+  --muted: #6b7280;         /* helper text, labels */
+  --muted-2: #9ca3af;       /* placeholders, inactive icons and steps */
+  --on-dark: #cbd5e1;       /* text on navy */
+  --on-dark-muted: #94a3b8; /* secondary text on navy */
+
+  /* Lines */
+  --line: #e8eaee;          /* card and table borders */
+  --line-input: #d1d5db;    /* input and ghost-button borders */
+
+  /* Status */
+  --green: #15803d;         /* success, open, in stock, savings, best price */
+  --green-light: #dcfce7;   /* success pill background */
+  --green-wash: #ecfdf3;    /* savings note */
+  --green-row: #f4fbf6;     /* best-price row in compare table */
+  --red: #dc2626;           /* error, closed, low stock, favourite */
+  --red-light: #fee2e2;     /* error pill background */
+
+  /* Shape */
+  --radius: 14px;           /* cards, panels, tables */
+  --radius-btn: 11px;       /* buttons, search box */
+  --radius-btn-sm: 9px;
+  --radius-input: 10px;     /* form fields */
+  --radius-option: 12px;    /* selectable option rows */
+  --radius-lg: 20px;        /* large panels, product image, sell band */
+  --radius-chip: 20px;      /* filter chips */
+  --radius-pill: 10px;      /* status labels, badges */
+
+  /* Elevation */
+  --shadow-card-hover: 0 10px 28px rgba(0,0,0,.09);
+  --shadow-tile-hover: 0 8px 20px rgba(0,0,0,.06);
+  --shadow-dropdown: 0 14px 40px rgba(0,0,0,.25);
+  --shadow-drawer: -20px 0 60px rgba(0,0,0,.2);
+  --focus-ring: 0 0 0 3px rgba(234,124,11,.15);
+
+  /* Type */
+  --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --text-base: 14px;
+  --leading-base: 1.45;
+
+  /* Layout and motion */
+  --container: 1200px;
+  --gutter: 20px;
+  --bp-tablet: 1000px;      /* max-width breakpoint */
+  --bp-mobile: 700px;       /* max-width breakpoint */
+  --ease: .15s;
+  --ease-drawer: .25s;
+  --disabled-opacity: .45;
+}

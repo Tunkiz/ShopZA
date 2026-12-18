@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: shopza
+      POSTGRES_USER: shopza
+      POSTGRES_PASSWORD: shopza_dev
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - shopza_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopza -d shopza"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:v1.29.2
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/backend/ShopZa.Api/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__ShopZa: Host=postgres;Port=5432;Database=shopza;Username=shopza;Password=shopza_dev
+      Database__ApplyMigrationsOnStartup: "true"
+      Email__Smtp__Host: mailpit
+      EmailVerification__HashKey: "${EmailVerification__HashKey:?Set EmailVerification__HashKey to the development verification key}"
+    ports:
+      - "127.0.0.1:5000:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+volumes:
+  shopza_postgres:

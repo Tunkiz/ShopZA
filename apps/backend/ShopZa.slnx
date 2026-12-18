@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="../../tests/ShopZa.ArchitectureTests/ShopZa.ArchitectureTests.csproj" />
+  <Project Path="../../tests/ShopZa.IntegrationTests/ShopZa.IntegrationTests.csproj" />
+  <Project Path="../../tests/ShopZa.UnitTests/ShopZa.UnitTests.csproj" />
+  <Project Path="ShopZa.Api/ShopZa.Api.csproj" />
+  <Project Path="ShopZa.Application/ShopZa.Application.csproj" />
+  <Project Path="ShopZa.Contracts/ShopZa.Contracts.csproj" />
+  <Project Path="ShopZa.Domain/ShopZa.Domain.csproj" />
+  <Project Path="ShopZa.Infrastructure/ShopZa.Infrastructure.csproj" />
+</Solution>
