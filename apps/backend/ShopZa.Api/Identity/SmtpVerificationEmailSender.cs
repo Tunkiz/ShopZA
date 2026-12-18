@@ -5,15 +5,25 @@ using ShopZa.Application.Identity;
 namespace ShopZa.Api.Identity;
 
 public sealed class SmtpVerificationEmailSender(IConfiguration configuration, IHostEnvironment environment)
-    : IVerificationEmailSender
+    : IVerificationEmailSender, IPasswordResetEmailSender
 {
-    public async Task SendAsync(string email, string verificationCode, CancellationToken cancellationToken)
+    public Task SendAsync(string email, string verificationCode, CancellationToken cancellationToken) =>
+        SendMessageAsync(email, "Verify your ShopZA email",
+            $"Use this verification code to verify your ShopZA email address:\n\nVerification code: {verificationCode}\n\nIf you did not request this, you can ignore this email.",
+            cancellationToken);
+
+    Task IPasswordResetEmailSender.SendAsync(string email, string link, CancellationToken cancellationToken) =>
+        SendMessageAsync(email, "Reset your ShopZA password",
+            $"We received a request to reset the password for your account. This link works for a limited time and only once:\n\n{link}\n\nIf you did not request this, ignore this email. We will never ask for your password by email.",
+            cancellationToken);
+
+    private async Task SendMessageAsync(string email, string subject, string body, CancellationToken cancellationToken)
     {
         var (host, from, port, enableSsl, username, password) = GetSettings(configuration, environment);
         using var message = new MailMessage(from, email)
         {
-            Subject = "Verify your ShopZA email",
-            Body = $"Use this verification code to verify your ShopZA email address:\n\nVerification code: {verificationCode}\n\nIf you did not request this, you can ignore this email."
+            Subject = subject,
+            Body = body
         };
         using var client = new SmtpClient(host, port)
         {
