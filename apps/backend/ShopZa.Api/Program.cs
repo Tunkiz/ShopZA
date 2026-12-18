@@ -16,6 +16,14 @@ using ShopZa.Application.Identity;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
 
+var bootstrapCommand = args.Length > 0 && args[0] == "bootstrap-admin";
+if (bootstrapCommand && (args.Length != 1 || Console.IsInputRedirected || Console.IsOutputRedirected))
+{
+    Console.Error.WriteLine("Administrator setup requires an interactive terminal and no additional arguments.");
+    Environment.ExitCode = 1;
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
@@ -117,6 +125,7 @@ builder.Services.AddIdentityCore<ShopZaUser>(options =>
 })
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<ShopZaDbContext>()
+    .AddUserStore<ProtectedAuthenticatorUserStore>()
     .AddSignInManager()
     .AddDefaultTokenProviders()
     .AddTokenProvider<PasswordResetTokenProvider>("CustomerPasswordReset");
@@ -144,6 +153,7 @@ if (!builder.Environment.IsDevelopment())
     dataProtection.ProtectKeysWithCertificate(certificate);
 }
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
+builder.Services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
 builder.Services.AddSingleton<NumericVerificationCodes>();
 builder.Services.AddScoped<VerificationGuessLimiter>();
 builder.Services.AddScoped<VerificationResendLimiter>();
@@ -180,6 +190,20 @@ if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
     await using var scope = app.Services.CreateAsyncScope();
     var dbContext = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
     await dbContext.Database.MigrateAsync();
+}
+
+if (bootstrapCommand)
+{
+    try
+    {
+        await AdminBootstrapCommand.RunAsync(app.Services, CancellationToken.None);
+    }
+    catch (InvalidOperationException exception)
+    {
+        Console.Error.WriteLine(exception.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
 }
 
 app.UseExceptionHandler();

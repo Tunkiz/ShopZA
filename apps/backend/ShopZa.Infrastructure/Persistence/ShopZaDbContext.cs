@@ -12,6 +12,8 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
+    public DbSet<AdminBootstrap> AdminBootstraps => Set<AdminBootstrap>();
+    public DbSet<AdminSecurityEvent> AdminSecurityEvents => Set<AdminSecurityEvent>();
     public DbSet<EmailVerification> EmailVerifications => Set<EmailVerification>();
     public DbSet<VerificationRateLimit> VerificationRateLimits => Set<VerificationRateLimit>();
     public DbSet<VerificationResendCooldown> VerificationResendCooldowns => Set<VerificationResendCooldown>();
@@ -37,7 +39,33 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
                 Name = "Customer",
                 NormalizedName = "CUSTOMER",
                 ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000002"
+            }, new IdentityRole<Guid>
+            {
+                Id = Guid.Parse("019b3f00-0000-7000-8000-000000000005"),
+                Name = "Administrator",
+                NormalizedName = "ADMINISTRATOR",
+                ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000006"
+            }, new IdentityRole<Guid>
+            {
+                Id = Guid.Parse("019b3f00-0000-7000-8000-000000000007"),
+                Name = "SuperAdministrator",
+                NormalizedName = "SUPERADMINISTRATOR",
+                ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000008"
             });
+        });
+        modelBuilder.Entity<AdminBootstrap>(entity =>
+        {
+            entity.ToTable("AdminBootstrap", "identity", table =>
+                table.HasCheckConstraint("CK_AdminBootstrap_Singleton", "\"Id\" = 1"));
+            entity.HasKey(bootstrap => bootstrap.Id);
+            entity.Property(bootstrap => bootstrap.Id).ValueGeneratedNever();
+        });
+        modelBuilder.Entity<AdminSecurityEvent>(entity =>
+        {
+            entity.ToTable("AdminSecurityEvents", "identity");
+            entity.HasKey(audit => audit.Id);
+            entity.Property(audit => audit.Event).HasMaxLength(100).IsRequired();
+            entity.HasIndex(audit => audit.CreatedAt);
         });
         modelBuilder.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles", "identity");
         modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims", "identity");
