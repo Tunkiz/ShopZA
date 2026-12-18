@@ -6,7 +6,7 @@ A South African multi-vendor online marketplace. Customers discover, compare and
 
 ## Status
 
-Phase 1 foundation is in progress. Local database, API and frontend checks pass; a hosted CI run remains outstanding. Phase 2 includes customer registration, email verification, sign-in and sign-out. Other roles and administrator MFA are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
+Phase 1 foundation is in progress. Local database, API and frontend checks pass; a hosted CI run remains outstanding. Phase 2 includes customer registration, email verification, sign-in, sign-out and password reset. Other roles and administrator MFA are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
 
 ## Phase 1 local setup
 
@@ -24,7 +24,7 @@ dotnet build apps/backend/ShopZa.slnx
 dotnet dev-certs https --trust
 ```
 
-The HTTPS profile serves `https://localhost:7213` and `http://localhost:5000`. Registration, verification and customer sessions require HTTPS. OpenAPI is available at `/openapi/v1.json`, database readiness at `/health`, liveness at `/health/live`, and version at `/api/v1/version`.
+The HTTPS profile serves `https://localhost:7213` and `http://localhost:5000`. Registration, verification, password reset and customer sessions require HTTPS. OpenAPI is available at `/openapi/v1.json`, database readiness at `/health`, liveness at `/health/live`, and version at `/api/v1/version`.
 
 PostgreSQL configuration is the `ConnectionStrings:ShopZa` setting. The local development value is intended for Docker/Podman only. Never commit a real credential.
 
@@ -166,6 +166,12 @@ Only active, verified customer-only accounts without MFA can sign in through thi
 3. Fetch a **new** antiforgery token after login, then `POST /api/v1/auth/logout` with that token. Success is `204` and revokes that session, including copies of its cookie. Other sessions are unaffected. Fetch another token before any subsequent anonymous unsafe request.
 
 Login is rate-limited per IP and account, and repeated failed passwords trigger Identity's temporary lockout. These in-memory rate limits require a shared store before scaling. Verification attempts also have a database-backed limit of 60 per minute shared across instances; it can temporarily throttle legitimate users under load. An already-authenticated request may finish after logout. Session records are stored in PostgreSQL with protected tickets; all instances must share the data-protection key ring and its encryption certificate. Signed-in customers can use the header's Sign out action.
+
+### Customer password reset
+
+On the customer sign-in page, choose **Forgot password?** and enter an invented account's email. The response is the same for eligible and unknown addresses. Open the link in Mailpit, choose a new password and sign in again. Successful reset invalidates existing sessions on their next request. The link can be used once; queued email delivery is retried and an expired or superseded link is not sent.
+
+Development uses `http://localhost:5173` and a 60-minute example lifetime. Outside development, set `PasswordReset__CustomerOrigin` to the trusted HTTPS origin of the customer site (no path, query, credentials or fragment) and `PasswordReset__TokenLifetimeMinutes` to the approved positive lifetime. All API instances must use the same settings and shared data-protection key ring. The reset URL carries its secret in the fragment, which the customer app removes from the address bar; do not copy reset links into logs or support requests. The existing per-IP and per-account request limits are process-local and need a shared store before scaling.
 
 The local mail and unencrypted development data-protection keys are **not for production**. Outside development, configure SMTP with TLS (`Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__From`, `Email__Smtp__EnableSsl`, and credentials if needed) and a private-key certificate via `DataProtection__CertificatePath` and `DataProtection__CertificatePassword`. Keep the key ring and its encryption certificate available across restarts and instances. Rate limits currently use process memory; production needs a shared limiter and trusted-proxy configuration before scaling. Do not store real personal data until the [readiness checklist](documentation/process/readiness-checklist.md) is satisfied.
 

@@ -35,10 +35,20 @@ export const resendVerificationSchema = z.object({
   email: z.string().trim().email('Enter a valid email address.').max(256),
 })
 
+export const resetPasswordSchema = z.object({
+  password: registrationSchema.shape.password,
+  confirmPassword: z.string().min(1, 'Confirm your password.').max(128),
+}).superRefine(({ password, confirmPassword }, context) => {
+  if (confirmPassword && password !== confirmPassword) {
+    context.addIssue({ code: 'custom', path: ['confirmPassword'], message: 'Passwords do not match.' })
+  }
+})
+
 export type Registration = z.infer<typeof registrationSchema>
 export type Verification = z.infer<typeof verificationSchema>
 export type Login = z.infer<typeof loginSchema>
 export type ResendVerification = z.infer<typeof resendVerificationSchema>
+export type ResetPassword = z.infer<typeof resetPasswordSchema>
 export const customerSessionQueryKey = ['customer-session'] as const
 
 export class ApiError extends Error {
@@ -68,7 +78,7 @@ function retryAfterSeconds(response: Response): number | undefined {
     : undefined
 }
 
-async function post(path: string, data: Omit<Registration, 'confirmPassword'> | Verification | Login | ResendVerification | undefined, expectedStatus: number): Promise<Response> {
+async function post(path: string, data: Omit<Registration, 'confirmPassword'> | Verification | Login | ResendVerification | { userId: string; token: string; password: string } | undefined, expectedStatus: number): Promise<Response> {
   const csrfResponse = await fetch('/api/v1/auth/antiforgery', {
     credentials: 'same-origin',
     cache: 'no-store',
@@ -113,6 +123,14 @@ export async function getCustomerSession(signal?: AbortSignal): Promise<boolean>
 
 export async function logoutCustomer(): Promise<void> {
   await post('logout', undefined, 204)
+}
+
+export async function requestPasswordReset(data: ResendVerification): Promise<void> {
+  await post('forgot-password', data, 202)
+}
+
+export async function resetCustomerPassword(userId: string, token: string, password: string): Promise<void> {
+  await post('reset-password', { userId, token, password }, 204)
 }
 
 export async function registerCustomer(data: Registration): Promise<void> {

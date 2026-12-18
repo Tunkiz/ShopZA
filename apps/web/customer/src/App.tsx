@@ -5,6 +5,7 @@ import { EmailVerifiedPage, RegisterPage, RegistrationPendingPage, ResendVerific
 import { Page } from './AuthForm'
 import { customerSessionQueryKey, getCustomerSession, logoutCustomer } from './identity-api'
 import { LoginPage } from './Login'
+import { ForgotPasswordPage, PasswordResetDonePage, PasswordResetExpiredPage, PasswordResetPage, PasswordResetSentPage } from './PasswordReset'
 
 function HomePage() {
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
@@ -110,6 +111,11 @@ function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/forgot-password/sent" element={<PasswordResetSentPage />} />
+          <Route path="/reset-password" element={<PasswordResetPage />} />
+          <Route path="/reset-password/done" element={<PasswordResetDonePage />} />
+          <Route path="/reset-password/expired" element={<PasswordResetExpiredPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/registration-pending" element={<RegistrationPendingPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
