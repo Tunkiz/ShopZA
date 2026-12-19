@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { EmailVerifiedPage, RegisterPage, RegistrationPendingPage, ResendVerificationPage, ResendVerificationSentPage, VerifyEmailPage } from './Registration'
 import { Page } from './AuthForm'
-import { customerProfileQueryKey, customerSessionQueryKey, getCustomerSession, logoutCustomer } from './identity-api'
+import { customerProfileQueryKey, customerSessionQueryKey, getCustomerSession, logoutCustomer, logoutCustomerEverywhere } from './identity-api'
 import { CustomerProfile } from './CustomerProfile'
 import { CustomerSecurity } from './CustomerSecurity'
 import { LoginPage } from './Login'
@@ -65,24 +65,31 @@ function App() {
     queryFn: ({ signal }) => getCustomerSession(signal),
     retry: false,
   })
+  async function finishSignOut() {
+    await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
+    await queryClient.cancelQueries({ queryKey: customerProfileQueryKey })
+    queryClient.removeQueries({ queryKey: customerProfileQueryKey })
+    queryClient.setQueryData(customerSessionQueryKey, false)
+    navigate('/signed-out', { replace: true, state: { signedOut: true } })
+  }
   const signOut = useMutation({
-    mutationFn: logoutCustomer,
-    retry: false,
-    onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
-    },
-    onSuccess: async () => {
-      await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
-      await queryClient.cancelQueries({ queryKey: customerProfileQueryKey })
-      queryClient.removeQueries({ queryKey: customerProfileQueryKey })
-      queryClient.setQueryData(customerSessionQueryKey, false)
-      navigate('/signed-out', { replace: true, state: { signedOut: true } })
-    },
+    mutationFn: logoutCustomer, retry: false,
+    onMutate: async () => { await queryClient.cancelQueries({ queryKey: customerSessionQueryKey }) },
+    onSuccess: finishSignOut,
+  })
+  const signOutEverywhere = useMutation({
+    mutationFn: logoutCustomerEverywhere, retry: false,
+    onMutate: async () => { await queryClient.cancelQueries({ queryKey: customerSessionQueryKey }) },
+    onSuccess: finishSignOut,
   })
   const { reset: resetSignOut } = signOut
   useEffect(() => {
     if (signOut.isSuccess && location.pathname === '/signed-out') resetSignOut()
   }, [location.pathname, resetSignOut, signOut.isSuccess])
+  const { reset: resetSignOutEverywhere } = signOutEverywhere
+  useEffect(() => {
+    if (signOutEverywhere.isSuccess && location.pathname === '/signed-out') resetSignOutEverywhere()
+  }, [location.pathname, resetSignOutEverywhere, signOutEverywhere.isSuccess])
 
   return (
     <div className="app-shell">
@@ -96,7 +103,7 @@ function App() {
         </form>
         <nav className="header-actions" aria-label="Account">
           <Link to={session.data === true ? '/account/profile' : '/login'} title={session.data === true ? 'My account' : 'Sign in'}>Account</Link>
-          {session.data === true && <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+          {session.data === true && <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending || signOutEverywhere.isPending}>
             {signOut.isPending ? 'Signing out…' : 'Sign out'}
           </button>}
           <span aria-disabled="true" title="Coming soon">Cart</span>
@@ -132,8 +139,8 @@ function App() {
           <Route path="/resend-verification-sent" element={<ResendVerificationSentPage />} />
           <Route path="/email-verified" element={<EmailVerifiedPage />} />
           <Route path="/signed-out" element={<SignedOutPage />} />
-          <Route path="/account/profile" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerProfile /> : session.isError || signOut.isPending || signOut.isSuccess ? null : <Navigate to="/login" replace />} />
-          <Route path="/account/security" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerSecurity /> : session.isError || signOut.isPending || signOut.isSuccess ? null : <Navigate to="/login" replace />} />
+          <Route path="/account/profile" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerProfile /> : session.isError || signOut.isPending || signOut.isSuccess || signOutEverywhere.isPending || signOutEverywhere.isSuccess ? null : <Navigate to="/login" replace />} />
+          <Route path="/account/security" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerSecurity signOutEverywhere={signOutEverywhere} /> : session.isError || signOut.isPending || signOut.isSuccess || signOutEverywhere.isPending || signOutEverywhere.isSuccess ? null : <Navigate to="/login" replace />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
       </main>

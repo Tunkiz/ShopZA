@@ -122,7 +122,7 @@ for l in src[s7:s8]:
 print(len(eps),'endpoints')
 def auth(path,sec):
     p=path.replace('/api/v1','')
-    if p == '/auth/change-password': return 'Customer'
+    if p in ('/auth/change-password', '/auth/logout-everywhere'): return 'Customer'
     pub=('/auth/register','/auth/login','/auth/forgot-password','/auth/reset-password','/auth/verify-email','/auth/resend-verification','/auth/refresh')
     if p.startswith(pub): return 'Public'
     if p.startswith('/auth/'): return 'Any signed-in user'

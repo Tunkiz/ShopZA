@@ -1653,6 +1653,7 @@ Conventions:
 POST   /api/v1/auth/register
 POST   /api/v1/auth/login
 POST   /api/v1/auth/logout
+POST   /api/v1/auth/logout-everywhere          (Customer; CSRF required; invalidates all customer sessions)
 POST   /api/v1/auth/forgot-password
 POST   /api/v1/auth/change-password             (Customer; CSRF and current password required)
 POST   /api/v1/auth/reset-password

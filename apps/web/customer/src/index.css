@@ -30,6 +30,7 @@ a { color: inherit; text-decoration: none; }
 .button:disabled { cursor: not-allowed; }
 .button.ghost { border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
 .button.ghost:hover:not(:disabled) { background: var(--surface-2); }
+.button.dark { background: var(--navy); color: var(--surface); }
 .hero .button { margin-top: 24px; }
 [disabled], [aria-disabled="true"] { opacity: var(--disabled-opacity); }
 .status-card { background: var(--surface); color: var(--ink); border-radius: var(--radius); padding: 18px; display: grid; gap: 8px; }
@@ -75,6 +76,14 @@ a { color: inherit; text-decoration: none; }
 .account-tabs { display: flex; gap: 20px; overflow-x: auto; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
 .account-tabs span, .account-tabs a { padding: 10px 0; white-space: nowrap; }
 .account-tabs [aria-current] { border-bottom: 2px solid var(--orange); font-weight: 700; }
+.account-dialog { width: min(520px, calc(100% - 40px)); border: 0; border-radius: var(--radius); padding: 20px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-dropdown); }
+.account-dialog::backdrop { background: var(--overlay-scrim); }
+.account-dialog-header { display: flex; justify-content: space-between; gap: 12px; }
+.account-dialog h2 { font-size: 18px; margin: 0 0 16px; }
+.account-dialog-close { align-self: flex-start; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.account-dialog-close:focus-visible { outline: 2px solid var(--orange-dark); outline-offset: 3px; }
+.account-dialog p { margin: 0 0 16px; }
+.account-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 @media (max-width: 700px) {
   .main-header { flex-wrap: wrap; }
   .search { order: 3; flex-basis: 100%; max-width: none; }

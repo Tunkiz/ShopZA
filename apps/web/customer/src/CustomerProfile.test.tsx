@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -9,6 +9,8 @@ import App from './App'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
   window.history.replaceState(null, '', '/')
 })
 
@@ -18,6 +20,41 @@ function renderProfile() {
 }
 
 describe('customer profile', () => {
+  it('confirms sign out everywhere and handles a failed attempt', async () => {
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true, value() { this.setAttribute('open', '') },
+    })
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      configurable: true, value() { this.removeAttribute('open') },
+    })
+    let attempts = 0
+    const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
+      if (url.endsWith('/session')) return new Response(null, { status: 204 })
+      if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
+      if (url.endsWith('/logout-everywhere') && options?.method === 'POST')
+        return new Response(null, { status: ++attempts === 1 ? 503 : 204 })
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    window.history.replaceState(null, '', '/account/security')
+    render(<StrictMode><QueryClientProvider client={client}><BrowserRouter><App /></BrowserRouter></QueryClientProvider></StrictMode>)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Sign out everywhere' }))
+    let dialog = screen.getByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(attempts).toBe(0)
+    await user.click(screen.getByRole('button', { name: 'Sign out everywhere' }))
+    dialog = screen.getByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Sign out everywhere' }))
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('could not sign you out everywhere')
+    await user.click(within(dialog).getByRole('button', { name: 'Sign out everywhere' }))
+    expect(await screen.findByRole('heading', { name: 'Signed out' })).toBeTruthy()
+    expect(window.location.pathname).toBe('/signed-out')
+    const action = fetchMock.mock.calls.find(([url]) => url.endsWith('/logout-everywhere'))
+    expect(new Headers(action?.[1]?.headers).get('X-CSRF-TOKEN')).toBe('csrf-token')
+  })
+
   it('changes the password with CSRF and keeps the current session', async () => {
     const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
       if (url.endsWith('/session')) return new Response(null, { status: 204 })

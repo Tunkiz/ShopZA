@@ -66,4 +66,16 @@ public sealed class CustomerSessionService(
         signIn.AuthenticationScheme = IssuanceScheme;
         await signIn.SignInAsync(user, isPersistent: false);
     }
+
+    public async Task<bool> SignOutEverywhereAsync(Guid userId)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null || !await PasswordResetService.IsEligibleAsync(users, user))
+            return false;
+        var result = await users.UpdateSecurityStampAsync(user);
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Customer sessions could not be revoked.");
+        logger.LogInformation("Customer {UserId} signed out on all devices", userId);
+        return true;
+    }
 }
