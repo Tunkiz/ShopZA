@@ -1,0 +1,60 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('vendor sign-in', () => {
+  it('signs in and out using antiforgery tokens', async () => {
+    const fetchMock = vi.fn(async (url: string, _options?: RequestInit) => {
+      if (url.endsWith('/session')) return new Response(null, { status: 401 })
+      if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
+      return new Response(null, { status: 204 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(await screen.findByLabelText('Email'), 'vendor@example.test')
+    await user.type(screen.getByLabelText('Password'), 'Password1!')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy()
+    await waitFor(() => expect(document.title).toBe('Dashboard - ShopZA Vendor'))
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Vendor sign-in' })).toBeTruthy()
+    expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('')
+    const posts = fetchMock.mock.calls.filter(([, options]) => options?.method === 'POST')
+    expect(posts.map(([url]) => url)).toEqual(['/api/v1/vendors/auth/login', '/api/v1/vendors/auth/logout'])
+    expect(posts.every(([, options]) => new Headers(options?.headers).get('X-CSRF-TOKEN') === 'csrf-token')).toBe(true)
+  })
+
+  it('surfaces disabled sign-in without opening the dashboard', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/session')) return new Response(null, { status: 401 })
+      if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
+      return new Response(null, { status: 503 })
+    }))
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(await screen.findByLabelText('Email'), 'vendor@example.test')
+    await user.type(screen.getByLabelText('Password'), 'Password1!')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Vendor sign-in is unavailable.'))
+    expect(screen.queryByRole('heading', { name: 'Dashboard' })).toBeNull()
+  })
+
+  it('allows retrying a failed session check', async () => {
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new Error('Network unavailable'))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<App />)
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('heading', { name: 'Vendor sign-in' })).toBeTruthy()
+  })
+})

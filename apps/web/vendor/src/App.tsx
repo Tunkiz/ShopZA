@@ -1,4 +1,97 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { ApiError, post } from './identity-api'
+import { PasswordRecovery } from './PasswordRecovery'
+import { VendorRegistration } from './VendorRegistration'
+
 function App() {
+  if (window.location.pathname === '/forgot-password' || window.location.pathname === '/reset-password')
+    return <PasswordRecovery reset={window.location.pathname === '/reset-password'} />
+  if (['/register', '/register/verify', '/register/resend'].includes(window.location.pathname))
+    return <VendorRegistration verify={window.location.pathname === '/register/verify'} resendOnly={window.location.pathname === '/register/resend'} />
+  return <VendorApp />
+}
+
+function VendorApp() {
+  const [session, setSession] = useState<'loading' | 'signed-out' | 'signed-in' | 'error'>('loading')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    document.title = session === 'signed-in' ? 'Dashboard - ShopZA Vendor' : 'Sign in - ShopZA Vendor'
+  }, [session])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/v1/vendors/auth/session', { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
+      .then(response => {
+        if (response.status === 204) setSession('signed-in')
+        else if (response.status === 401) setSession('signed-out')
+        else setSession('error')
+      })
+      .catch(() => { if (!controller.signal.aborted) setSession('error') })
+    return () => controller.abort()
+  }, [attempt])
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setPending(true)
+    setError('')
+    try {
+      await post('login', { email: email.trim(), password })
+      setPassword('')
+      setSession('signed-in')
+    } catch (failure) {
+      setError(failure instanceof ApiError && failure.status === 401 ? 'Invalid email or password.' :
+        failure instanceof ApiError && failure.status === 429 ? 'Too many requests. Please try again later.' :
+          failure instanceof ApiError && failure.status === 503 ? 'Vendor sign-in is unavailable. Please try again later.' :
+            'We could not sign you in. Please try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function signOut() {
+    setPending(true)
+    setError('')
+    try {
+      await post('logout')
+      setSession('signed-out')
+    } catch {
+      setError('We could not sign you out. Please try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  if (session === 'loading') return <div className="login"><p className="login-status" role="status">Checking your session...</p></div>
+  if (session === 'error') return <div className="login"><div className="login-card">
+    <p className="login-error" role="alert">We could not check your session. Please try again.</p>
+    <button className="login-button" onClick={() => { setSession('loading'); setAttempt(value => value + 1) }}>Retry</button>
+  </div></div>
+  if (session === 'signed-out') return <div className="login"><div className="login-card">
+    <div className="login-logo">Shop<b>ZA</b><span className="envtag">VENDOR</span></div>
+    <h1>Vendor sign-in</h1>
+    <p className="login-intro">Manage your shops, products and orders.</p>
+    <form onSubmit={signIn}>
+      <label className="login-field" htmlFor="email"><span>Email</span>
+        <input id="email" type="email" autoComplete="username" placeholder="you@yourshop.example" maxLength={256}
+          required value={email} onChange={event => setEmail(event.target.value)} />
+      </label>
+      <label className="login-field" htmlFor="password"><span>Password</span>
+        <input id="password" type="password" autoComplete="current-password" placeholder="Password" maxLength={128}
+          required value={password} onChange={event => setPassword(event.target.value)} />
+      </label>
+      {error && <p className="login-error" role="alert">{error}</p>}
+      <button className="login-button" disabled={pending}>{pending ? 'Signing in...' : 'Continue'}</button>
+    </form>
+    <p className="login-recovery"><a href="/forgot-password">Forgot password?</a></p>
+    <p className="login-recovery">New to ShopZA? <a href="/register">Create a seller account</a></p>
+  </div></div>
+
   return (
     <div className="portal-shell">
       <aside>
@@ -11,7 +104,10 @@ function App() {
         </nav>
       </aside>
       <main>
-        <header><div><p>Vendor portal</p><h1>Dashboard</h1></div><button type="button" disabled>Account</button></header>
+        <header><div><p>Vendor portal</p><h1>Dashboard</h1></div>
+          <button type="button" disabled={pending} onClick={() => { void signOut() }}>{pending ? 'Signing out...' : 'Sign out'}</button>
+        </header>
+        {error && <p className="login-error" role="alert">{error}</p>}
         <section className="content">
           <article><span>Orders</span><strong>--</strong></article>
           <article><span>Products</span><strong>--</strong></article>

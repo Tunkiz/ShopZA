@@ -44,6 +44,34 @@ public sealed class AdminUsersController(
     public Task<IActionResult> Enable(Guid id, AdminAccessChangeRequest request, CancellationToken cancellationToken) =>
         ChangeAsync(id, request, false, cancellationToken);
 
+    [HttpPut("{id:guid}/role")]
+    [Authorize(Policy = AdminAuthorizationPolicies.SuperAdminAccess)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetRole(Guid id, AdminRoleChangeRequest request, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var reason = request.Reason.Trim();
+        if (request.Role is not ("Administrator" or "SuperAdministrator"))
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid administrator role");
+        if (reason.Length < 10)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "A reason of at least 10 characters is required");
+        var stamp = User.FindFirstValue(identityOptions.Value.ClaimsIdentity.SecurityStampClaimType);
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actorId) ||
+            !int.TryParse(User.FindFirstValue(AdminSessionValidator.AccessVersionClaim),
+                NumberStyles.None, CultureInfo.InvariantCulture, out var version) || stamp is null)
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Access denied");
+        var result = await management.SetRoleAsync(actorId, stamp, version, id, request.Role, reason, cancellationToken);
+        return result switch
+        {
+            AdminAccessChangeResult.Success => NoContent(),
+            AdminAccessChangeResult.Forbidden => Problem(statusCode: StatusCodes.Status403Forbidden, title: "Access denied"),
+            AdminAccessChangeResult.NotFound => Problem(statusCode: StatusCodes.Status404NotFound, title: "Administrator not found"),
+            AdminAccessChangeResult.SelfChange => Problem(statusCode: StatusCodes.Status409Conflict, title: "You cannot change your own administrator role"),
+            AdminAccessChangeResult.LastSuperAdministrator => Problem(statusCode: StatusCodes.Status409Conflict, title: "The last active SuperAdministrator cannot be demoted"),
+            _ => throw new InvalidOperationException("Unknown administrator role result.")
+        };
+    }
+
     private async Task<IActionResult> ChangeAsync(Guid id, AdminAccessChangeRequest request, bool disabled,
         CancellationToken cancellationToken)
     {

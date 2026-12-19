@@ -5,7 +5,7 @@ using ShopZa.Application.Identity;
 namespace ShopZa.Api.Identity;
 
 public sealed class SmtpVerificationEmailSender(IConfiguration configuration, IHostEnvironment environment)
-    : IVerificationEmailSender, IPasswordResetEmailSender
+    : IVerificationEmailSender, IPasswordResetEmailSender, IVendorRegistrationEmailSender
 {
     public Task SendAsync(string email, string verificationCode, CancellationToken cancellationToken) =>
         SendMessageAsync(email, "Verify your ShopZA email",
@@ -15,6 +15,11 @@ public sealed class SmtpVerificationEmailSender(IConfiguration configuration, IH
     Task IPasswordResetEmailSender.SendAsync(string email, string link, CancellationToken cancellationToken) =>
         SendMessageAsync(email, "Reset your ShopZA password",
             $"We received a request to reset the password for your account. This link works for a limited time and only once:\n\n{link}\n\nIf you did not request this, ignore this email. We will never ask for your password by email.",
+            cancellationToken);
+
+    Task IVendorRegistrationEmailSender.SendAsync(string email, string link, CancellationToken cancellationToken) =>
+        SendMessageAsync(email, "Confirm your ShopZA vendor email",
+            $"Confirm your email to request a vendor account:\n\n{link}\n\nIf you did not request this, ignore this email.",
             cancellationToken);
 
     private async Task SendMessageAsync(string email, string subject, string body, CancellationToken cancellationToken)
