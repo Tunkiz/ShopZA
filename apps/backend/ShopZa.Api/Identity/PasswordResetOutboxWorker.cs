@@ -69,7 +69,7 @@ public sealed class PasswordResetOutboxWorker(
         var token = protection.CreateProtector(PasswordResetService.ProtectionPurpose).Unprotect(payload.ProtectedToken);
         var user = await users.FindByIdAsync(payload.UserId.ToString());
         message.Attempts++;
-        if (user is not null && await PasswordResetService.IsEligibleAsync(users, user) &&
+        if (user is not null && await CustomerEligibility.IsEligibleAsync(users, user) &&
             await users.VerifyUserTokenAsync(user, users.Options.Tokens.PasswordResetTokenProvider, "ResetPassword", token))
         {
             var encoded = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(token));

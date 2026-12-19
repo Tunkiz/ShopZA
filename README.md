@@ -122,6 +122,8 @@ Vendor sign-in is disabled by default while the vendor MFA policy is undecided. 
 `GET /api/v1/vendors/auth/antiforgery` supplies the CSRF token for vendor login and logout. Vendor sessions use a separate secure cookie and are checked against the current account status, roles, and security stamp on every request. Disabling vendor sign-in invalidates existing vendor sessions.
 Future vendor-role changes must also update the user's security stamp when access is revoked, so an old session cannot revive if the same role is later restored.
 
+An eligible customer may also hold Vendor or VendorStaff roles. Customer sign-in and password recovery remain available for those accounts, but the customer session carries only the Customer role; vendor access requires a separate vendor session. Changing or resetting the shared account password invalidates the other sessions, including vendor sessions. Accounts with administrator, MFA, or unknown roles cannot use customer password-only sign-in or recovery.
+
 ### Tests
 
 ```powershell

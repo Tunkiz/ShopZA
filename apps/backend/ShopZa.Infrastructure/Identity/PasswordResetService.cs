@@ -21,7 +21,7 @@ public sealed class PasswordResetService(
     public async Task RequestAsync(string email, CancellationToken cancellationToken)
     {
         var user = await users.FindByEmailAsync(email.Trim());
-        if (user is null || !await IsEligibleAsync(users, user))
+        if (user is null || !await CustomerEligibility.IsEligibleAsync(users, user))
             return;
 
         var token = await users.GeneratePasswordResetTokenAsync(user);
@@ -41,7 +41,7 @@ public sealed class PasswordResetService(
             return PasswordResetResult.InvalidLink;
 
         var user = await users.FindByIdAsync(request.UserId.Value.ToString());
-        if (user is null || !await IsEligibleAsync(users, user) ||
+        if (user is null || !await CustomerEligibility.IsEligibleAsync(users, user) ||
             !await users.VerifyUserTokenAsync(user, users.Options.Tokens.PasswordResetTokenProvider, "ResetPassword", token))
             return PasswordResetResult.InvalidLink;
 
@@ -62,7 +62,7 @@ public sealed class PasswordResetService(
     public async Task<PasswordChangeResult> ChangeAsync(Guid userId, ChangePasswordRequest request)
     {
         var user = await users.FindByIdAsync(userId.ToString());
-        if (user is null || !await IsEligibleAsync(users, user))
+        if (user is null || !await CustomerEligibility.IsEligibleAsync(users, user))
             return PasswordChangeResult.Forbidden;
         if (!await users.CheckPasswordAsync(user, request.CurrentPassword))
             return PasswordChangeResult.InvalidCurrentPassword;
@@ -82,14 +82,6 @@ public sealed class PasswordResetService(
         }
         logger.LogInformation("Customer password changed for user {UserId}", userId);
         return PasswordChangeResult.Success;
-    }
-
-    public static async Task<bool> IsEligibleAsync(UserManager<ShopZaUser> users, ShopZaUser user)
-    {
-        if (!user.EmailConfirmed || user.Status != "Active" || user.TwoFactorEnabled)
-            return false;
-        var roles = await users.GetRolesAsync(user);
-        return roles.Count == 1 && roles[0] == "Customer";
     }
 }
 

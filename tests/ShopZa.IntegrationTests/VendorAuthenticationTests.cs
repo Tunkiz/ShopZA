@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ShopZa.Api.Identity;
+using ShopZa.Application.Identity;
 using ShopZa.Contracts.Identity;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
@@ -174,6 +176,114 @@ public sealed class VendorAuthenticationTests
         }
     }
 
+    [PostgreSqlTheory]
+    [InlineData("Vendor")]
+    [InlineData("VendorStaff")]
+    public async Task CustomerAndVendorRolesUseIsolatedSessionsAndSharedPassword(string vendorRole)
+    {
+        using var root = new ShopZaApiFactory(Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!);
+        using var factory = Enabled(root);
+        var user = await CreateUserAsync(factory, "Customer");
+        var customerCookies = new List<string>();
+        var vendorCookies = new List<string>();
+        try
+        {
+            using var client = Client(factory);
+            await SetCsrfAsync(client);
+            using var login = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(user.Email!, Password));
+            Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
+            customerCookies.Add(Assert.Single(login.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith("__Host-ShopZa.Session=", StringComparison.Ordinal)).Split(';')[0]);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var users = scope.ServiceProvider.GetRequiredService<UserManager<ShopZaUser>>();
+                Assert.True((await users.AddToRoleAsync((await users.FindByIdAsync(user.Id.ToString()))!, vendorRole)).Succeeded);
+            }
+            Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/api/v1/auth/session")).StatusCode);
+            Assert.Equal(["Customer"], await CustomerSessionRolesAsync(factory, customerCookies[0]));
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/vendors/auth/session")).StatusCode);
+
+            using var secondCustomer = Client(root);
+            await SetCsrfAsync(secondCustomer);
+            using var secondLogin = await secondCustomer.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(user.Email!, Password));
+            Assert.Equal(HttpStatusCode.NoContent, secondLogin.StatusCode);
+            customerCookies.Add(Assert.Single(secondLogin.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith("__Host-ShopZa.Session=", StringComparison.Ordinal)).Split(';')[0]);
+            Assert.Equal(["Customer"], await CustomerSessionRolesAsync(factory, customerCookies[^1]));
+            Assert.Equal(HttpStatusCode.NoContent, (await secondCustomer.GetAsync("/api/v1/auth/session")).StatusCode);
+
+            await SetCsrfAsync(client);
+            using var vendorLogin = await client.PostAsJsonAsync("/api/v1/vendors/auth/login", new LoginRequest(user.Email!, Password));
+            Assert.Equal(HttpStatusCode.NoContent, vendorLogin.StatusCode);
+            vendorCookies.Add(Assert.Single(vendorLogin.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith("__Host-ShopZa.VendorSession=", StringComparison.Ordinal)).Split(';')[0]);
+            Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/api/v1/vendors/auth/session")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/customers/profile")).StatusCode);
+
+            await SetCsrfAsync(client);
+            using var changed = await client.PostAsJsonAsync("/api/v1/auth/change-password",
+                new { currentPassword = Password, newPassword = "ChangedPass1!" });
+            Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+            customerCookies.Add(Assert.Single(changed.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith("__Host-ShopZa.Session=", StringComparison.Ordinal)).Split(';')[0]);
+            Assert.Equal(["Customer"], await CustomerSessionRolesAsync(factory, customerCookies[^1]));
+            Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/api/v1/auth/session")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/vendors/auth/session")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await secondCustomer.GetAsync("/api/v1/auth/session")).StatusCode);
+            using var oldCustomer = Client(factory, customerCookies[0]);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await oldCustomer.GetAsync("/api/v1/auth/session")).StatusCode);
+
+            await SetCsrfAsync(client);
+            using var loginAgain = await client.PostAsJsonAsync("/api/v1/vendors/auth/login",
+                new LoginRequest(user.Email!, "ChangedPass1!"));
+            Assert.Equal(HttpStatusCode.NoContent, loginAgain.StatusCode);
+            vendorCookies.Add(Assert.Single(loginAgain.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith("__Host-ShopZa.VendorSession=", StringComparison.Ordinal)).Split(';')[0]);
+            Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/api/v1/vendors/auth/session")).StatusCode);
+        }
+        finally
+        {
+            foreach (var cookie in customerCookies) await RemoveCustomerSessionAsync(factory, cookie);
+            await CleanupAsync(factory, user.Id, vendorCookies);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task SharedCustomerVendorCanRequestRecoveryButAdministratorCannot()
+    {
+        using var root = new ShopZaApiFactory(Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!);
+        using var factory = Enabled(root);
+        var user = await CreateUserAsync(factory, "Customer", additionalRole: "Vendor");
+        try
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+            var reset = scope.ServiceProvider.GetRequiredService<IPasswordResetService>();
+            var payload = JsonSerializer.Serialize(new { UserId = user.Id });
+            await reset.RequestAsync(user.Email!, CancellationToken.None);
+            Assert.Equal(1, await db.OutboxMessages.CountAsync(item =>
+                item.Type == PasswordResetService.MessageType && EF.Functions.JsonContains(item.Payload, payload)));
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ShopZaUser>>();
+            Assert.True((await users.AddToRoleAsync((await users.FindByIdAsync(user.Id.ToString()))!, "Administrator")).Succeeded);
+            await reset.RequestAsync(user.Email!, CancellationToken.None);
+            Assert.Equal(1, await db.OutboxMessages.CountAsync(item =>
+                item.Type == PasswordResetService.MessageType && EF.Functions.JsonContains(item.Payload, payload)));
+            using var client = Client(factory);
+            await SetCsrfAsync(client);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(
+                "/api/v1/auth/login", new LoginRequest(user.Email!, Password))).StatusCode);
+        }
+        finally
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+            var payload = JsonSerializer.Serialize(new { UserId = user.Id });
+            await db.OutboxMessages.Where(item =>
+                item.Type == PasswordResetService.MessageType && EF.Functions.JsonContains(item.Payload, payload)).ExecuteDeleteAsync();
+            await CleanupAsync(factory, user.Id, []);
+        }
+    }
+
     [PostgreSqlFact]
     public async Task PasswordOnlySignInRejectsPendingUnverifiedSuspendedMfaAndAdminAccounts()
     {
@@ -265,5 +375,25 @@ public sealed class VendorAuthenticationTests
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ShopZaUser>>();
         var user = await users.FindByIdAsync(userId.ToString());
         if (user is not null) Assert.True((await users.DeleteAsync(user)).Succeeded);
+    }
+
+    private static async Task<string[]> CustomerSessionRolesAsync(WebApplicationFactory<Program> factory, string cookie)
+    {
+        var key = CustomerSessionKey(factory, cookie);
+        var ticket = await factory.Services.GetRequiredService<CustomerTicketStore>().RetrieveAsync(key);
+        Assert.NotNull(ticket);
+        return ticket.Principal.FindAll(ClaimTypes.Role).Select(claim => claim.Value).ToArray();
+    }
+
+    private static async Task RemoveCustomerSessionAsync(WebApplicationFactory<Program> factory, string cookie) =>
+        await factory.Services.GetRequiredService<CustomerTicketStore>().RemoveAsync(CustomerSessionKey(factory, cookie));
+
+    private static string CustomerSessionKey(WebApplicationFactory<Program> factory, string cookie)
+    {
+        var options = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(IdentityConstants.ApplicationScheme);
+        var ticket = options.TicketDataFormat.Unprotect(cookie[(cookie.IndexOf('=') + 1)..]);
+        return ticket?.Principal.FindFirst("Microsoft.AspNetCore.Authentication.Cookies-SessionId")?.Value
+            ?? throw new InvalidOperationException("The customer session cookie is invalid.");
     }
 }

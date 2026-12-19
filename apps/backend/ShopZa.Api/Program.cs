@@ -237,7 +237,17 @@ builder.Services.Configure<PasswordResetTokenOptions>(options =>
     options.Name = "ShopZa.CustomerPasswordReset";
     options.TokenLifespan = TimeSpan.FromMinutes(resetSettings.TokenLifetimeMinutes);
 });
-builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    options.ValidationInterval = TimeSpan.Zero;
+    options.OnRefreshingPrincipal = context =>
+    {
+        if (context.NewPrincipal is null)
+            throw new InvalidOperationException("The refreshed customer principal is missing.");
+        CustomerClaims.RestrictRoles(context.NewPrincipal);
+        return Task.CompletedTask;
+    };
+});
 var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("ShopZA")
     .PersistKeysToDbContext<ShopZaDbContext>();
