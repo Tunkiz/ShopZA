@@ -75,6 +75,13 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                             ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000002",
                             Name = "Customer",
                             NormalizedName = "CUSTOMER"
+                        },
+                        new
+                        {
+                            Id = new Guid("019b3f00-0000-7000-8000-000000000003"),
+                            ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000004",
+                            Name = "Vendor",
+                            NormalizedName = "VENDOR"
                         });
                 });
 
@@ -351,6 +358,24 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.ToTable("OutboxMessages", "platform");
                 });
 
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorRoleRequest", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("VendorRoleRequests", "identity");
+                });
+
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VerificationRateLimit", b =>
                 {
                     b.Property<int>("Id")
@@ -435,6 +460,15 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.EmailVerification", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorRoleRequest", b =>
                 {
                     b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
                         .WithMany()
