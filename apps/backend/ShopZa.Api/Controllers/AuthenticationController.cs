@@ -19,7 +19,7 @@ namespace ShopZa.Api.Controllers;
 public sealed class AuthenticationController(
     IRegistrationService registration,
     ICustomerSessionService sessions,
-    IVendorRoleRequestService vendorRoleRequests,
+    IPasswordResetService passwordReset,
     IAntiforgery antiforgery,
     AccountRateLimiter accountRateLimiter,
     VerificationGuessLimiter verificationGuessLimiter,
@@ -115,6 +115,47 @@ public sealed class AuthenticationController(
         return await sessions.SignInAsync(request.Email, request.Password)
             ? NoContent()
             : Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid email or password");
+    }
+
+    [HttpPost("forgot-password")]
+    [ValidateAntiForgeryToken]
+    [EndpointSummary("Request a customer password reset link")]
+    [EndpointDescription("Requires X-CSRF-TOKEN. Returns the same 202 response for any valid email; requests are rate limited.")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var email = normalizer.NormalizeEmail(request.Email.Trim())
+            ?? throw new InvalidOperationException("The email address could not be normalized.");
+        using var lease = await accountRateLimiter.AcquireAsync($"password-reset:{email}", cancellationToken);
+        if (!lease.IsAcquired)
+            return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Too many requests");
+        await passwordReset.RequestAsync(request.Email, cancellationToken);
+        return Accepted(new { message = "If the account is eligible, reset instructions will be sent." });
+    }
+
+    [HttpPost("reset-password")]
+    [ValidateAntiForgeryToken]
+    [EndpointSummary("Reset a customer password")]
+    [EndpointDescription("Requires X-CSRF-TOKEN and an unexpired, unused reset link. Existing customer sessions are invalidated.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        using var lease = await accountRateLimiter.AcquireAsync($"password-reset-token:{request.UserId}", cancellationToken);
+        if (!lease.IsAcquired)
+            return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Too many requests");
+        var result = await passwordReset.ResetAsync(request, cancellationToken);
+        return result switch
+        {
+            PasswordResetResult.Success => NoContent(),
+            PasswordResetResult.InvalidPassword => Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Password does not meet requirements"),
+            _ => Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid or expired reset link")
+        };
     }
 
     [HttpGet("session")]

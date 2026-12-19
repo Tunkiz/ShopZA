@@ -44,6 +44,7 @@ export function LoginPage() {
           </button>
           {mutation.isPending && <p className="muted form-status" role="status">Signing you in…</p>}
         </form>
+        <p className="muted resend-link"><Link to="/forgot-password">Forgot password?</Link></p>
         <p className="muted login-register">New to ShopZA? <Link to="/register">Create an account</Link></p>
       </div>
     </Page>

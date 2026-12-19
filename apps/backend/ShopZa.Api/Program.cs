@@ -113,11 +113,21 @@ builder.Services.AddIdentityCore<ShopZaUser>(options =>
     options.User.RequireUniqueEmail = true;
     options.Password.RequiredLength = 8;
     options.SignIn.RequireConfirmedEmail = true;
+    options.Tokens.PasswordResetTokenProvider = "CustomerPasswordReset";
 })
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<ShopZaDbContext>()
     .AddSignInManager()
-    .AddDefaultTokenProviders();
+    .AddDefaultTokenProviders()
+    .AddTokenProvider<PasswordResetTokenProvider>("CustomerPasswordReset");
+var resetSettings = PasswordResetSettings.FromConfiguration(builder.Configuration, builder.Environment);
+builder.Services.AddSingleton(resetSettings);
+builder.Services.Configure<PasswordResetTokenOptions>(options =>
+{
+    options.Name = "ShopZa.CustomerPasswordReset";
+    options.TokenLifespan = TimeSpan.FromMinutes(resetSettings.TokenLifetimeMinutes);
+});
+builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
 var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("ShopZA")
     .PersistKeysToDbContext<ShopZaDbContext>();
@@ -138,9 +148,11 @@ builder.Services.AddSingleton<NumericVerificationCodes>();
 builder.Services.AddScoped<VerificationGuessLimiter>();
 builder.Services.AddScoped<VerificationResendLimiter>();
 builder.Services.AddScoped<ICustomerSessionService, CustomerSessionService>();
-builder.Services.AddScoped<IVendorRoleRequestService, VendorRoleRequestService>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddScoped<IVerificationEmailSender, SmtpVerificationEmailSender>();
+builder.Services.AddScoped<IPasswordResetEmailSender, SmtpVerificationEmailSender>();
 builder.Services.AddHostedService<VerificationOutboxWorker>();
+builder.Services.AddHostedService<PasswordResetOutboxWorker>();
 healthChecks.AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"]);
 
 static string GetConnectionString(IServiceProvider services)
