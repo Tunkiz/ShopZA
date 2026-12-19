@@ -73,7 +73,7 @@ a { color: inherit; text-decoration: none; }
 .account-panel { max-width: 720px; }
 .account-panel h2 { margin: 0 0 16px; font-weight: 700; }
 .account-tabs { display: flex; gap: 20px; overflow-x: auto; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
-.account-tabs span { padding: 10px 0; white-space: nowrap; }
+.account-tabs span, .account-tabs a { padding: 10px 0; white-space: nowrap; }
 .account-tabs [aria-current] { border-bottom: 2px solid var(--orange); font-weight: 700; }
 @media (max-width: 700px) {
   .main-header { flex-wrap: wrap; }

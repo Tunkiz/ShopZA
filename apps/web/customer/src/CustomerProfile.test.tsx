@@ -1,13 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { StrictMode } from 'react'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
 })
 
 function renderProfile() {
@@ -16,6 +18,45 @@ function renderProfile() {
 }
 
 describe('customer profile', () => {
+  it('changes the password with CSRF and shows confirmation after signing out', async () => {
+    const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
+      if (url.endsWith('/session')) return new Response(null, { status: 204 })
+      if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
+      if (url.endsWith('/change-password') && options?.method === 'POST') return new Response(null, { status: 204 })
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    window.history.replaceState(null, '', '/account/security')
+    render(<StrictMode><QueryClientProvider client={client}><BrowserRouter><App /></BrowserRouter></QueryClientProvider></StrictMode>)
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Current password'), 'ValidPass1!')
+    await user.type(screen.getByLabelText('New password'), 'ChangedPass1!')
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
+    expect(await screen.findByText('Your password has been changed. Please sign in again.')).toBeTruthy()
+    expect(window.location.pathname).toBe('/login')
+    const action = fetchMock.mock.calls.find(([url]) => url.endsWith('/change-password'))
+    expect(JSON.parse(String(action?.[1]?.body))).toEqual({ currentPassword: 'ValidPass1!', newPassword: 'ChangedPass1!' })
+    expect(new Headers(action?.[1]?.headers).get('X-CSRF-TOKEN')).toBe('csrf-token')
+  })
+
+  it('keeps the customer signed in if the current password is incorrect', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/session')) return new Response(null, { status: 204 })
+      if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
+      if (url.endsWith('/change-password')) return new Response(null, { status: 400 })
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    const user = userEvent.setup()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/account/security']}><App /></MemoryRouter></QueryClientProvider>)
+    await user.type(await screen.findByLabelText('Current password'), 'WrongPass1!')
+    await user.type(screen.getByLabelText('New password'), 'ChangedPass1!')
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Your current password is incorrect.')
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+  })
+
   it('updates details using CSRF and leaves the email unchanged', async () => {
     let firstName = 'Test'
     const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {

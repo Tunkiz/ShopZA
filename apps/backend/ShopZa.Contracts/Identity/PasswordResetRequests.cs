@@ -2,6 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ShopZa.Contracts.Identity;
 
+public sealed record ChangePasswordRequest(
+    [Required, StringLength(128, MinimumLength = 1)] string CurrentPassword,
+    [Required, StringLength(128, MinimumLength = 1)] string NewPassword);
+
 public sealed record ForgotPasswordRequest(
     [Required, EmailAddress, StringLength(256)] string Email);
 
