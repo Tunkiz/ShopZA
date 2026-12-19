@@ -159,6 +159,33 @@ public sealed class AuthenticationController(
         };
     }
 
+    [HttpPost("change-password")]
+    [Authorize(Roles = "Customer")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Authentication required");
+        using var lease = await accountRateLimiter.AcquireAsync($"change-password:{userId:N}", cancellationToken);
+        if (!lease.IsAcquired)
+            return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Too many requests");
+        var result = await passwordReset.ChangeAsync(userId, request);
+        if (result == PasswordChangeResult.Success)
+        {
+            await sessions.RenewAfterPasswordChangeAsync(userId);
+            return NoContent();
+        }
+        return result switch
+        {
+            PasswordChangeResult.Forbidden => Problem(statusCode: StatusCodes.Status403Forbidden, title: "Account is not eligible"),
+            PasswordChangeResult.InvalidCurrentPassword => Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid current password"),
+            PasswordChangeResult.InvalidNewPassword => Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Password does not meet requirements"),
+            PasswordChangeResult.Conflict => Problem(statusCode: StatusCodes.Status409Conflict, title: "The account changed; please sign in again"),
+            _ => throw new InvalidOperationException("Unknown password change result.")
+        };
+    }
+
     [HttpGet("session")]
     [Authorize]
     public IActionResult Session()
@@ -181,6 +208,19 @@ public sealed class AuthenticationController(
             return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Authentication required");
         return await vendorRoleRequests.RequestAsync(userId, cancellationToken)
             ? Accepted(new { message = "Your vendor account request has been recorded." })
+            : Problem(statusCode: StatusCodes.Status403Forbidden, title: "Account is not eligible");
+    }
+
+    [HttpPost("logout-everywhere")]
+    [Authorize(Roles = "Customer")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> LogoutEverywhere()
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Authentication required");
+        return await sessions.SignOutEverywhereAsync(userId)
+            ? NoContent()
             : Problem(statusCode: StatusCodes.Status403Forbidden, title: "Account is not eligible");
     }
 

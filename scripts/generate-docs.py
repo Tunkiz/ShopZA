@@ -122,14 +122,18 @@ for l in src[s7:s8]:
 print(len(eps),'endpoints')
 def auth(path,sec):
     p=path.replace('/api/v1','')
+    if p in ('/auth/change-password', '/auth/logout-everywhere'): return 'Customer'
     pub=('/auth/register','/auth/login','/auth/forgot-password','/auth/reset-password','/auth/verify-email','/auth/resend-verification','/auth/refresh')
     if p.startswith(pub): return 'Public'
     if p.startswith('/auth/'): return 'Any signed-in user'
     if p.startswith(('/categories','/products','/stores','/discovery')): return 'Public'
     if p.startswith('/payments/webhooks') or p.startswith('/deliveries/webhooks'): return 'Provider signature'
     if p=='/vendors/register': return 'Signed-in user'
+    if p in ('/vendors/auth/antiforgery', '/vendors/auth/login', '/vendors/auth/forgot-password', '/vendors/auth/reset-password'): return 'Public'
+    if p == '/vendors/registration' or p.startswith('/vendors/registration/'): return 'Public'
+    if p.startswith('/vendors/auth/'): return 'Vendor, VendorStaff'
     if p.startswith('/vendors/me'): return 'Vendor, VendorStaff (vendor-scoped)'
-    if re.fullmatch(r'/admin/users/\{id\}/(disable|enable)', p): return 'SuperAdministrator'
+    if re.fullmatch(r'/admin/users/\{id\}/(disable|enable|role)', p): return 'SuperAdministrator'
     if p.startswith('/admin'): return 'Administrator, SuperAdministrator'
     if p.startswith(('/customers','/cart','/checkout','/orders','/payments','/notifications')): return 'Customer (own data only)'
     return '?'

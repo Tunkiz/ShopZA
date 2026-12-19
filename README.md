@@ -6,7 +6,7 @@ A South African multi-vendor online marketplace. Customers discover, compare and
 
 ## Status
 
-Phase 1 foundation is in progress. Local database, API and frontend checks pass; a hosted CI run remains outstanding. Phase 2 includes customer registration, email verification, sign-in, sign-out and password reset, a vendor role request API, and administrator MFA and access management. Vendor sign-in and administrator invitations are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
+Phase 1 foundation is complete: the frontend and API run locally, communicate, and connect to PostgreSQL; hosted CI also passes. Phase 2 includes customer registration, email verification, sign-in, sign-out and password reset, opt-in vendor registration and password-only vendor sign-in, and administrator MFA and access management. Vendor MFA and administrator invitations are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
 
 ## Phase 1 local setup
 
@@ -64,7 +64,7 @@ npm --prefix apps/web/vendor run dev
 npm --prefix apps/web/admin run dev
 ```
 
-Run each dev server in a separate terminal; set `SHOPZA_DEV_CERT_PATH` in the customer and admin terminals. The customer and admin shells on ports 5173 and 5175 proxy `/api` and `/health` to the HTTPS API and verify its certificate using the exported public certificate. Re-export it if the .NET development certificate changes. The vendor shell on port 5174 proxies to `http://localhost:5000`. Features not yet implemented are disabled rather than linked to placeholder pages.
+Run each dev server in a separate terminal; set `SHOPZA_DEV_CERT_PATH` in each terminal. The customer, vendor, and admin shells on ports 5173, 5174, and 5175 proxy `/api` and `/health` to the HTTPS API and verify its certificate using the exported public certificate. Re-export it if the .NET development certificate changes. Features not yet implemented are disabled rather than linked to placeholder pages.
 
 ### Docker Compose
 
@@ -113,7 +113,18 @@ The admin portal signs in with password followed by an authenticator code. `GET 
 
 The server defines `AdminAccess` for Administrator and SuperAdministrator actions and `SuperAdminAccess` for SuperAdministrator-only actions. Both require an authenticated identity with the role and `amr=mfa` claim together. Administrator sign-in issues that claim only after successful two-step verification; admin endpoints must apply the appropriate policy and any resource-specific checks.
 
-Administrators can list admin users. SuperAdministrators can disable or enable another administrator's portal access with a written audit reason of at least 10 characters; they cannot change their own access. Access changes invalidate existing admin sessions without disabling the person's customer account. Invitations and administrator role changes are not yet available.
+Administrators can list admin users. SuperAdministrators can disable, enable, or change another administrator's role in the admin portal with a written audit reason of at least 10 characters; they cannot change their own access or role. Access and role changes invalidate existing admin sessions without disabling the person's customer account. Invitations are not yet available.
+
+### Vendor sign-in
+
+Vendor sign-in is disabled by default while the vendor MFA policy is undecided. After the owner explicitly approves password-only sign-in and the existing shared Identity password policy, deployment can set `VendorAuthentication__Mode=PasswordOnly`; `Disabled` or an absent setting disables it. Invalid settings prevent startup. MFA-enabled and administrator accounts cannot use password-only vendor sign-in. A verified, active user must already have the Vendor or VendorStaff role; a pending vendor role request does not grant access. Vendor approval and MFA are not implemented.
+
+`GET /api/v1/vendors/auth/antiforgery` supplies the CSRF token for vendor login and logout. Vendor sessions use a separate secure cookie and are checked against the current account status, roles, and security stamp on every request. Disabling vendor sign-in invalidates existing vendor sessions.
+Future vendor-role changes must also update the user's security stamp when access is revoked, so an old session cannot revive if the same role is later restored.
+
+An eligible customer may also hold Vendor or VendorStaff roles. Customer sign-in and password recovery remain available for those accounts, but the customer session carries only the Customer role; vendor access requires a separate vendor session. Changing or resetting the shared account password invalidates the other sessions, including vendor sessions. Accounts with administrator, MFA, or unknown roles cannot use customer password-only sign-in or recovery.
+
+Vendor password recovery is separately disabled by default. After approval of password-only vendor recovery, the shared Identity password policy and the existing `PasswordReset__TokenLifetimeMinutes` lifetime, set `VendorPasswordReset__Enabled=true` and `VendorPasswordReset__VendorOrigin` to the trusted HTTPS vendor origin (HTTP loopback is permitted only in development). Vendor password sign-in must also be enabled. All API instances need the same settings and shared data-protection keys. The reset email link puts its secret in the fragment, which the vendor app removes from the address bar. Do not copy it into logs or support requests. Recovery is available only to active, verified vendors with an existing password and no MFA or roles other than Customer, Vendor and VendorStaff. Requests use the existing shared account and IP limits; account limits are process-local and need a shared store before scaling. Disabling recovery or vendor sign-in holds queued vendor reset emails until both are enabled again.
 
 ### Tests
 
@@ -173,7 +184,7 @@ Set `SHOPZA_TEST_SMTP=true` alongside `SHOPZA_TEST_CONNECTION` to run the regist
 
 ### Customer session API
 
-Only active, verified customer-only accounts without MFA can sign in through this endpoint; vendor and administrator sign-in are not implemented. Use an invented, verified test account and a fresh antiforgery token with the same HTTPS client session:
+Only active, verified customers without MFA can sign in through this endpoint; their only additional roles may be Vendor or VendorStaff. Use an invented, verified test account and a fresh antiforgery token with the same HTTPS client session:
 
 1. `GET /api/v1/auth/antiforgery`, then `POST /api/v1/auth/login` with `{ "email": "...", "password": "..." }` and the `X-CSRF-TOKEN` header. Success is `204`; invalid credentials or an ineligible account return the same `401` response, and throttling returns `429`.
 2. `GET /api/v1/auth/session` returns `204` when authenticated and `401` otherwise. The session cookie is secure, HTTP-only, host-only and not persistent across browser sessions.
@@ -188,7 +199,9 @@ On the customer sign-in page, choose **Forgot password?** and enter an invented 
 Development uses `http://localhost:5173` and a 60-minute example lifetime. Outside development, set `PasswordReset__CustomerOrigin` to the trusted HTTPS origin of the customer site (no path, query, credentials or fragment) and `PasswordReset__TokenLifetimeMinutes` to the approved positive lifetime. All API instances must use the same settings and shared data-protection key ring. The reset URL carries its secret in the fragment, which the customer app removes from the address bar; do not copy reset links into logs or support requests. The existing per-IP and per-account request limits are process-local and need a shared store before scaling.
 ### Vendor account requests
 
-After applying migrations, an active, verified customer can request a vendor account through `POST /api/v1/auth/vendor-role-request` using their customer session and a fresh antiforgery token. The request belongs to the signed-in user and is idempotent. It records a pending request; it does not grant the Vendor role, create a business or permit selling. A registration screen, approval flow and vendor sign-in are not implemented.
+Vendor registration is disabled by default. After approving the shared Identity password policy, the legal documents, the consent text (including the authority to sell), and the verification-link lifetime, configure all API instances identically and set `VendorRegistration__Enabled=true`. Set `VendorRegistration__VendorOrigin` to the trusted HTTPS vendor origin (HTTP loopback is allowed only in development), `VendorRegistration__TermsUrl` and `VendorRegistration__PrivacyUrl` to the approved HTTPS documents, `VendorRegistration__TermsVersion`, `VendorRegistration__PrivacyVersion`, `VendorRegistration__ConsentText`, `VendorRegistration__ConsentVersion`, and a positive `VendorRegistration__VerificationLifetimeMinutes`. Change the corresponding version whenever a document or consent wording changes. Incomplete or unsafe enabled settings prevent startup. Share data-protection keys across instances.
+
+The vendor registration form displays the configured legal text and links and records their exact versions and the accepted text. Email confirmation uses a single-use link with its secret in the fragment; the app removes the fragment and asks for an explicit confirmation click. Verification atomically confirms the email and records a pending vendor role request. It does not grant the Vendor role, create a business or permit selling. Duplicate emails receive the same generic response without changing an existing account. An active, verified existing customer can instead request a vendor account through `POST /api/v1/auth/vendor-role-request` using their customer session and a fresh antiforgery token. Vendor approval is not implemented. Registration and resend limits include process-local account and IP limits; use shared limits before scaling.
 
 ### Customer profile
 
