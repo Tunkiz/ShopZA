@@ -117,7 +117,7 @@ Administrators can list admin users. SuperAdministrators can disable, enable, or
 
 ### Vendor sign-in
 
-Vendor sign-in is disabled by default while the vendor MFA policy is undecided. After the owner explicitly approves password-only sign-in, deployment can set `VendorAuthentication__Mode=PasswordOnly`; `Disabled` or an absent setting disables it. Invalid settings prevent startup. MFA-enabled and administrator accounts cannot use password-only vendor sign-in. A verified, active user must already have the Vendor or VendorStaff role; a pending vendor role request does not grant access. Vendor registration, approval, MFA, and password recovery are not implemented.
+Vendor sign-in is disabled by default while the vendor MFA policy is undecided. After the owner explicitly approves password-only sign-in and the existing shared Identity password policy, deployment can set `VendorAuthentication__Mode=PasswordOnly`; `Disabled` or an absent setting disables it. Invalid settings prevent startup. MFA-enabled and administrator accounts cannot use password-only vendor sign-in. A verified, active user must already have the Vendor or VendorStaff role; a pending vendor role request does not grant access. Vendor registration, approval, MFA, and vendor-only password recovery are not implemented.
 
 `GET /api/v1/vendors/auth/antiforgery` supplies the CSRF token for vendor login and logout. Vendor sessions use a separate secure cookie and are checked against the current account status, roles, and security stamp on every request. Disabling vendor sign-in invalidates existing vendor sessions.
 Future vendor-role changes must also update the user's security stamp when access is revoked, so an old session cannot revive if the same role is later restored.
