@@ -1661,6 +1661,10 @@ POST   /api/v1/auth/verify-email
 POST   /api/v1/auth/resend-verification  (CSRF required; generic 202 response and 60-second per-address cooldown (`Retry-After`); 429 when throttled)
 POST   /api/v1/auth/refresh
 GET    /api/v1/auth/me
+GET    /api/v1/vendors/auth/antiforgery        (Public; CSRF token for vendor authentication)
+POST   /api/v1/vendors/auth/login              (Public; CSRF required; password-only mode must be explicitly enabled)
+GET    /api/v1/vendors/auth/session            (Vendor or VendorStaff; dedicated vendor session)
+POST   /api/v1/vendors/auth/logout             (Vendor or VendorStaff; CSRF required)
 ```
 
 ## 7.2 Customer
