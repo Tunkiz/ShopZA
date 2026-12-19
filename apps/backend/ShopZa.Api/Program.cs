@@ -26,6 +26,8 @@ if (bootstrapCommand && (args.Length != 1 || Console.IsInputRedirected || Consol
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(services =>
+    VendorMfaSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
+builder.Services.AddSingleton(services =>
     VendorRegistrationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>(),
         services.GetRequiredService<IHostEnvironment>()));
 builder.Services.AddSingleton(services =>
@@ -282,6 +284,7 @@ builder.Services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
 builder.Services.AddScoped<IAdminUserManagementService, AdminUserManagementService>();
 builder.Services.AddScoped<AdminAuthenticationService>();
 builder.Services.AddScoped<VendorAuthenticationService>();
+builder.Services.AddScoped<VendorMfaService>();
 builder.Services.AddSingleton<NumericVerificationCodes>();
 builder.Services.AddScoped<VerificationGuessLimiter>();
 builder.Services.AddScoped<VerificationResendLimiter>();
@@ -340,6 +343,7 @@ _ = app.Services.GetRequiredService<AdminAuthenticationSettings>();
 _ = app.Services.GetRequiredService<VendorAuthenticationSettings>();
 _ = app.Services.GetRequiredService<VendorPasswordResetSettings>();
 _ = app.Services.GetRequiredService<VendorRegistrationSettings>();
+_ = app.Services.GetRequiredService<VendorMfaSettings>();
 
 if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
 {

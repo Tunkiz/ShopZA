@@ -9,7 +9,7 @@ status: generated
 
 Base path `/api/v1`. Errors use RFC 9457 `application/problem+json`. Endpoints marked **Idempotency-Key** require that header. The "Access" column is the planned authorization rule: it is enforced on the backend, never only in the frontend (specification section 10.1). Vendor endpoints are resource-scoped: a vendor user can only reach their own vendor, stores, products and orders.
 
-Total endpoints: **123**.
+Total endpoints: **127**.
 
 
 ## 7.1 Authentication
@@ -31,6 +31,10 @@ Total endpoints: **123**.
 | GET | `/api/v1/auth/me` | Identity | Any signed-in user |  |
 | GET | `/api/v1/vendors/auth/antiforgery` | Vendors | Public | Public; CSRF token for vendor authentication |
 | POST | `/api/v1/vendors/auth/login` | Vendors | Public | Public; CSRF required; password-only mode must be explicitly enabled |
+| POST | `/api/v1/vendors/auth/mfa/verify` | Vendors | Public | Public; CSRF and password challenge required |
+| GET | `/api/v1/vendors/auth/mfa` | Vendors | Vendor, VendorStaff | Vendor or VendorStaff; enrollment status |
+| POST | `/api/v1/vendors/auth/mfa/enrollment` | Vendors | Vendor, VendorStaff | Vendor or VendorStaff; CSRF and current password required |
+| POST | `/api/v1/vendors/auth/mfa/enrollment/confirm` | Vendors | Vendor, VendorStaff | Vendor or VendorStaff; CSRF and authenticator code required |
 | POST | `/api/v1/vendors/auth/forgot-password` | Vendors | Public | Public; CSRF required; vendor recovery must be explicitly enabled |
 | POST | `/api/v1/vendors/auth/reset-password` | Vendors | Public | Public; CSRF required; vendor recovery must be explicitly enabled |
 | GET | `/api/v1/vendors/auth/session` | Vendors | Vendor, VendorStaff | Vendor or VendorStaff; dedicated vendor session |

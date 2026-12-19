@@ -46,6 +46,48 @@ describe('vendor sign-in', () => {
     expect(screen.queryByRole('heading', { name: 'Dashboard' })).toBeNull()
   })
 
+  it('requires a second factor after a password challenge', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/session')) return new Response(null, { status: 401 })
+      if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
+      if (url.endsWith('/login')) return new Response(null, { status: 202 })
+      return new Response(null, { status: 204 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(await screen.findByLabelText('Email'), 'vendor@example.test')
+    await user.type(screen.getByLabelText('Password'), 'Password1!')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('heading', { name: 'Two-step verification' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Dashboard' })).toBeNull()
+    await user.type(screen.getByLabelText('Verification code'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Verify' }))
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy()
+  })
+
+  it('shows recovery codes once setup is confirmed', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/session')) return new Response(null, { status: 204 })
+      if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
+      if (url.endsWith('/mfa')) return Response.json({ enabled: true, enrolled: false })
+      if (url.endsWith('/enrollment')) return Response.json({ secret: 'SETUPKEY' })
+      if (url.endsWith('/confirm')) return Response.json({ recoveryCodes: ['RECOVERYCODE'] })
+      return new Response(null, { status: 404 })
+    }))
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Two-step verification settings' }))
+    await user.type(await screen.findByLabelText('Current password'), 'Password1!')
+    await user.click(screen.getByRole('button', { name: 'Start setup' }))
+    expect(await screen.findByText('SETUPKEY')).toBeTruthy()
+    await user.type(screen.getByLabelText('Authenticator code'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Confirm setup' }))
+    expect(await screen.findByText('RECOVERYCODE')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'I saved my codes; sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Vendor sign-in' })).toBeTruthy()
+  })
+
   it('allows retrying a failed session check', async () => {
     const fetchMock = vi.fn()
       .mockRejectedValueOnce(new Error('Network unavailable'))

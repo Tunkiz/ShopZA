@@ -515,6 +515,77 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.ToTable("OutboxMessages", "platform");
                 });
 
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorMfaChallenge", b =>
+                {
+                    b.Property<string>("KeyHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("KeyHash");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("VendorMfaChallenges", "identity");
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorMfaRecoveryCode", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("UserId", "CodeHash");
+
+                    b.ToTable("VendorMfaRecoveryCodes", "identity");
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorMfaState", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("Generation")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("LastAcceptedStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("PendingExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("ProtectedKey")
+                        .HasColumnType("bytea");
+
+                    b.Property<byte[]>("ProtectedPendingKey")
+                        .HasColumnType("bytea");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("VendorMfaStates", "identity");
+                });
+
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorRegistration", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -678,6 +749,33 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.EmailVerification", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorMfaChallenge", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorMfaRecoveryCode", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorMfaState", b =>
                 {
                     b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
                         .WithMany()

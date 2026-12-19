@@ -13,9 +13,10 @@ type Registration = {
   consentText: string; consentVersion: string;
 }
 type RequestData = { email: string; password: string } | { email: string } |
-  { userId: string; token: string; password: string } | { userId: string; token: string } | Registration
+  { userId: string; token: string; password: string } | { userId: string; token: string } | Registration |
+  { code: string } | { password: string }
 
-export async function post(path: string, data?: RequestData, expectedStatus = 204) {
+export async function post(path: string, data?: RequestData, expectedStatus: number | number[] = 204) {
   return write(`/api/v1/vendors/auth/${path}`, data, expectedStatus)
 }
 
@@ -23,7 +24,7 @@ export async function postRegistration(path: string, data: RequestData, expected
   return write(`/api/v1/vendors/registration${path ? `/${path}` : ''}`, data, expectedStatus)
 }
 
-async function write(path: string, data: RequestData | undefined, expectedStatus: number) {
+async function write(path: string, data: RequestData | undefined, expectedStatus: number | number[]) {
   const csrfResponse = await fetch('/api/v1/vendors/auth/antiforgery', { credentials: 'same-origin', cache: 'no-store' })
   if (!csrfResponse.ok) throw new ApiError(csrfResponse.status)
   const csrf: unknown = await csrfResponse.json()
@@ -35,5 +36,7 @@ async function write(path: string, data: RequestData | undefined, expectedStatus
     headers: { ...(data ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': csrf.token },
     body: data ? JSON.stringify(data) : undefined,
   })
-  if (response.status !== expectedStatus) throw new ApiError(response.status)
+  if (!(Array.isArray(expectedStatus) ? expectedStatus : [expectedStatus]).includes(response.status))
+    throw new ApiError(response.status)
+  return response
 }
