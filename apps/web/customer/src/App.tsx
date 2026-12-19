@@ -58,6 +58,7 @@ function SignedOutPage() {
 function App() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const location = useLocation()
   const session = useQuery({
     queryKey: customerSessionQueryKey,
     queryFn: ({ signal }) => getCustomerSession(signal),
@@ -77,6 +78,10 @@ function App() {
       navigate('/signed-out', { replace: true, state: { signedOut: true } })
     },
   })
+  const { reset: resetSignOut } = signOut
+  useEffect(() => {
+    if (signOut.isSuccess && location.pathname === '/signed-out') resetSignOut()
+  }, [location.pathname, resetSignOut, signOut.isSuccess])
 
   return (
     <div className="app-shell">
@@ -126,7 +131,7 @@ function App() {
           <Route path="/resend-verification-sent" element={<ResendVerificationSentPage />} />
           <Route path="/email-verified" element={<EmailVerifiedPage />} />
           <Route path="/signed-out" element={<SignedOutPage />} />
-          <Route path="/account/profile" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerProfile /> : session.isError ? null : <Navigate to="/login" replace />} />
+          <Route path="/account/profile" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerProfile /> : session.isError || signOut.isPending || signOut.isSuccess ? null : <Navigate to="/login" replace />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
       </main>
