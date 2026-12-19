@@ -6,7 +6,7 @@ A South African multi-vendor online marketplace. Customers discover, compare and
 
 ## Status
 
-Phase 1 foundation is in progress. Local database, API and frontend checks pass; a hosted CI run remains outstanding. Phase 2 includes customer registration, email verification, sign-in, sign-out and password reset, a vendor role request API, and administrator MFA and access management. Vendor sign-in and administrator invitations are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
+Phase 1 foundation is complete: the frontend and API run locally, communicate, and connect to PostgreSQL; hosted CI also passes. Phase 2 includes customer registration, email verification, sign-in, sign-out and password reset, a vendor role request API, and administrator MFA and access management. Vendor sign-in and administrator invitations are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
 
 ## Phase 1 local setup
 
