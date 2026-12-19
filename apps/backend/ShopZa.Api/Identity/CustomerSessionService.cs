@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using ShopZa.Application.Identity;
 using ShopZa.Infrastructure.Identity;
@@ -25,9 +26,7 @@ public sealed class CustomerSessionService(
             return false;
         }
 
-        var roles = await users.GetRolesAsync(user);
-        if (user.Status != "Active" || user.TwoFactorEnabled ||
-            roles.Count != 1 || roles[0] != "Customer")
+        if (!await CustomerEligibility.IsEligibleAsync(users, user))
         {
             _ = users.PasswordHasher.VerifyHashedPassword(DummyUser, DummyHash, password);
             logger.LogWarning("Customer sign-in rejected");
@@ -43,9 +42,7 @@ public sealed class CustomerSessionService(
             return false;
         }
 
-        SessionCookieManager.SuppressPendingRefresh(signIn.Context);
-        signIn.AuthenticationScheme = IssuanceScheme;
-        await signIn.SignInAsync(user, isPersistent: false);
+        await IssueAsync(user);
         logger.LogInformation("Customer session established for user {UserId}", user.Id);
         return true;
     }
@@ -60,22 +57,29 @@ public sealed class CustomerSessionService(
     public async Task RenewAfterPasswordChangeAsync(Guid userId)
     {
         var user = await users.FindByIdAsync(userId.ToString());
-        if (user is null || !await PasswordResetService.IsEligibleAsync(users, user))
+        if (user is null || !await CustomerEligibility.IsEligibleAsync(users, user))
             throw new InvalidOperationException("The customer session could not be renewed.");
-        SessionCookieManager.SuppressPendingRefresh(signIn.Context);
-        signIn.AuthenticationScheme = IssuanceScheme;
-        await signIn.SignInAsync(user, isPersistent: false);
+        await IssueAsync(user);
     }
 
     public async Task<bool> SignOutEverywhereAsync(Guid userId)
     {
         var user = await users.FindByIdAsync(userId.ToString());
-        if (user is null || !await PasswordResetService.IsEligibleAsync(users, user))
+        if (user is null || !await CustomerEligibility.IsEligibleAsync(users, user))
             return false;
         var result = await users.UpdateSecurityStampAsync(user);
         if (!result.Succeeded)
             throw new InvalidOperationException("Customer sessions could not be revoked.");
         logger.LogInformation("Customer {UserId} signed out on all devices", userId);
         return true;
+    }
+
+    private async Task IssueAsync(ShopZaUser user)
+    {
+        var principal = await signIn.CreateUserPrincipalAsync(user);
+        CustomerClaims.RestrictRoles(principal);
+        SessionCookieManager.SuppressPendingRefresh(signIn.Context);
+        await signIn.Context.SignInAsync(IssuanceScheme, principal, new AuthenticationProperties { IsPersistent = false });
+        signIn.Context.User = principal;
     }
 }
