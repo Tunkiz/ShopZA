@@ -56,4 +56,14 @@ public sealed class CustomerSessionService(
         await signIn.SignOutAsync();
         logger.LogInformation("Customer session ended for user {UserId}", userId);
     }
+
+    public async Task RenewAfterPasswordChangeAsync(Guid userId)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null || !await PasswordResetService.IsEligibleAsync(users, user))
+            throw new InvalidOperationException("The customer session could not be renewed.");
+        SessionCookieManager.SuppressPendingRefresh(signIn.Context);
+        signIn.AuthenticationScheme = IssuanceScheme;
+        await signIn.SignInAsync(user, isPersistent: false);
+    }
 }
