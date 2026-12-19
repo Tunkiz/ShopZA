@@ -29,6 +29,9 @@ builder.Services.AddSingleton(services =>
     AdminAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton(services =>
     VendorAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
+builder.Services.AddSingleton(services =>
+    VendorPasswordResetSettings.FromConfiguration(services.GetRequiredService<IConfiguration>(),
+        services.GetRequiredService<IHostEnvironment>()));
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddOpenApi();
@@ -321,6 +324,7 @@ var app = builder.Build();
 _ = app.Services.GetRequiredService<NumericVerificationCodes>();
 _ = app.Services.GetRequiredService<AdminAuthenticationSettings>();
 _ = app.Services.GetRequiredService<VendorAuthenticationSettings>();
+_ = app.Services.GetRequiredService<VendorPasswordResetSettings>();
 
 if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
 {
