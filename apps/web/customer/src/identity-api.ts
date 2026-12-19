@@ -50,6 +50,17 @@ export type Login = z.infer<typeof loginSchema>
 export type ResendVerification = z.infer<typeof resendVerificationSchema>
 export type ResetPassword = z.infer<typeof resetPasswordSchema>
 export const customerSessionQueryKey = ['customer-session'] as const
+export const customerProfileQueryKey = ['customer-profile'] as const
+
+export const customerProfileSchema = z.object({
+  firstName: registrationSchema.shape.firstName,
+  lastName: registrationSchema.shape.lastName,
+  phoneNumber: registrationSchema.shape.phoneNumber,
+})
+export type CustomerProfileUpdate = z.infer<typeof customerProfileSchema>
+const profileResponseSchema = z.object({
+  firstName: z.string(), lastName: z.string(), email: z.string().email(), phoneNumber: z.string().nullable(),
+})
 
 export class ApiError extends Error {
   readonly status: number
@@ -78,20 +89,24 @@ function retryAfterSeconds(response: Response): number | undefined {
     : undefined
 }
 
-async function post(path: string, data: Omit<Registration, 'confirmPassword'> | Verification | Login | ResendVerification | { userId: string; token: string; password: string } | undefined, expectedStatus: number): Promise<Response> {
+async function csrfToken(): Promise<string> {
   const csrfResponse = await fetch('/api/v1/auth/antiforgery', {
     credentials: 'same-origin',
     cache: 'no-store',
   })
   if (!csrfResponse.ok) throw new ApiError(csrfResponse.status)
   const csrf = csrfSchema.parse(await csrfResponse.json())
+  return csrf.token
+}
 
+async function post(path: string, data: Omit<Registration, 'confirmPassword'> | Verification | Login | ResendVerification | { userId: string; token: string; password: string } | undefined, expectedStatus: number): Promise<Response> {
+  const token = await csrfToken()
   const response = await fetch(`/api/v1/auth/${path}`, {
     method: 'POST',
     credentials: 'same-origin',
     headers: {
       ...(data === undefined ? {} : { 'Content-Type': 'application/json' }),
-      'X-CSRF-TOKEN': csrf.token,
+      'X-CSRF-TOKEN': token,
     },
     body: data === undefined ? undefined : JSON.stringify(data),
   })
@@ -104,6 +119,22 @@ async function post(path: string, data: Omit<Registration, 'confirmPassword'> | 
     if (problem.success) messages = Object.values(problem.data.errors).flat()
   }
   throw new ApiError(response.status, messages, retryAfterSeconds(response))
+}
+
+export async function getCustomerProfile(signal?: AbortSignal) {
+  const response = await fetch('/api/v1/customers/profile', { credentials: 'same-origin', cache: 'no-store', signal })
+  if (!response.ok) throw new ApiError(response.status)
+  return profileResponseSchema.parse(await response.json())
+}
+
+export async function updateCustomerProfile(data: CustomerProfileUpdate): Promise<void> {
+  const token = await csrfToken()
+  const response = await fetch('/api/v1/customers/profile', {
+    method: 'PUT', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
+    body: JSON.stringify(data),
+  })
+  if (response.status !== 204) throw new ApiError(response.status)
 }
 
 export async function loginCustomer(data: Login): Promise<void> {

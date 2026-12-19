@@ -190,6 +190,10 @@ Development uses `http://localhost:5173` and a 60-minute example lifetime. Outsi
 
 After applying migrations, an active, verified customer can request a vendor account through `POST /api/v1/auth/vendor-role-request` using their customer session and a fresh antiforgery token. The request belongs to the signed-in user and is idempotent. It records a pending request; it does not grant the Vendor role, create a business or permit selling. A registration screen, approval flow and vendor sign-in are not implemented.
 
+### Customer profile
+
+Signed-in customers can view and update their name and cellphone number on the account profile page. The profile endpoints use the customer session, and updates require a fresh antiforgery token. Email is shown read-only; changing email and the other account settings are not yet available.
+
 The local mail and unencrypted development data-protection keys are **not for production**. Outside development, configure SMTP with TLS (`Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__From`, `Email__Smtp__EnableSsl`, and credentials if needed) and a private-key certificate via `DataProtection__CertificatePath` and `DataProtection__CertificatePassword`. Keep the key ring and its encryption certificate available across restarts and instances. Rate limits currently use process memory; production needs a shared limiter and trusted-proxy configuration before scaling. Do not store real personal data until the [readiness checklist](documentation/process/readiness-checklist.md) is satisfied.
 
 ## Where to start
