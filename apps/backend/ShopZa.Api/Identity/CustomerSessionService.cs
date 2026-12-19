@@ -25,19 +25,20 @@ public sealed class CustomerSessionService(
             return false;
         }
 
+        var roles = await users.GetRolesAsync(user);
+        if (user.Status != "Active" || user.TwoFactorEnabled ||
+            roles.Count != 1 || roles[0] != "Customer")
+        {
+            _ = users.PasswordHasher.VerifyHashedPassword(DummyUser, DummyHash, password);
+            logger.LogWarning("Customer sign-in rejected");
+            return false;
+        }
+
         var result = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
         if (!result.Succeeded)
         {
             if (result.IsNotAllowed || result.IsLockedOut)
                 _ = users.PasswordHasher.VerifyHashedPassword(DummyUser, DummyHash, password);
-            logger.LogWarning("Customer sign-in rejected");
-            return false;
-        }
-
-        var roles = await users.GetRolesAsync(user);
-        if (user.Status != "Active" || user.TwoFactorEnabled ||
-            roles.Count != 1 || roles[0] != "Customer")
-        {
             logger.LogWarning("Customer sign-in rejected");
             return false;
         }

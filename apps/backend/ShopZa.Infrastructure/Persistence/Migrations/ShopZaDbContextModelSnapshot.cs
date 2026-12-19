@@ -82,6 +82,20 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                             ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000004",
                             Name = "Vendor",
                             NormalizedName = "VENDOR"
+                        },
+                        new
+                        {
+                            Id = new Guid("019b3f00-0000-7000-8000-000000000005"),
+                            ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000006",
+                            Name = "Administrator",
+                            NormalizedName = "ADMINISTRATOR"
+                        },
+                        new
+                        {
+                            Id = new Guid("019b3f00-0000-7000-8000-000000000007"),
+                            ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000008",
+                            Name = "SuperAdministrator",
+                            NormalizedName = "SUPERADMINISTRATOR"
                         });
                 });
 
@@ -197,6 +211,12 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("AdminAccessDisabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("AdminAccessVersion")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("text");
@@ -273,6 +293,124 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("Users", "identity");
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminAuthenticationState", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CodeReplayUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProtectedRecentCodes")
+                        .HasColumnType("text");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("AdminAuthenticationStates", "identity");
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminBootstrap", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AdminBootstrap", "identity", t =>
+                        {
+                            t.HasCheckConstraint("CK_AdminBootstrap_Singleton", "\"Id\" = 1");
+                        });
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminMfaChallenge", b =>
+                {
+                    b.Property<string>("KeyHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SecurityStamp")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("KeyHash");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AdminMfaChallenges", "identity");
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminSecurityEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Event")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("AdminSecurityEvents", "identity");
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminSession", b =>
+                {
+                    b.Property<string>("KeyHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("ProtectedTicket")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("KeyHash");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("AdminSessions", "identity");
                 });
 
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.CustomerSession", b =>
@@ -451,6 +589,24 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminAuthenticationState", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminMfaChallenge", b =>
                 {
                     b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
                         .WithMany()

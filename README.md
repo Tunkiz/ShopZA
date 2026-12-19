@@ -6,7 +6,7 @@ A South African multi-vendor online marketplace. Customers discover, compare and
 
 ## Status
 
-Phase 1 foundation is in progress. Local database, API and frontend checks pass; a hosted CI run remains outstanding. Phase 2 includes customer registration, email verification, sign-in, sign-out and password reset. Other roles and administrator MFA are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
+Phase 1 foundation is in progress. Local database, API and frontend checks pass; a hosted CI run remains outstanding. Phase 2 includes customer registration, email verification, sign-in, sign-out and password reset, a vendor role request API, and administrator MFA and access management. Vendor sign-in and administrator invitations are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
 
 ## Phase 1 local setup
 
@@ -56,7 +56,7 @@ The customer-session migration must be applied before using sign-in. Existing cu
 npm --prefix apps/web/customer install
 npm --prefix apps/web/vendor install
 npm --prefix apps/web/admin install
-# Export only the public development certificate for the customer proxy.
+# Export only the public development certificate for the customer and admin proxies.
 dotnet dev-certs https --export-path "$env:TEMP\shopza-api-dev-cert.pem" --format PEM
 $env:SHOPZA_DEV_CERT_PATH = "$env:TEMP\shopza-api-dev-cert.pem"
 npm --prefix apps/web/customer run dev
@@ -64,7 +64,7 @@ npm --prefix apps/web/vendor run dev
 npm --prefix apps/web/admin run dev
 ```
 
-Run each dev server in a separate terminal; set `SHOPZA_DEV_CERT_PATH` in the customer terminal. The customer shell on port 5173 proxies `/api` and `/health` to the HTTPS API and verifies its certificate using the exported public certificate. Re-export it if the .NET development certificate changes. The vendor and admin shells on ports 5174 and 5175 proxy to `http://localhost:5000`. Features not yet implemented are disabled rather than linked to placeholder pages.
+Run each dev server in a separate terminal; set `SHOPZA_DEV_CERT_PATH` in the customer and admin terminals. The customer and admin shells on ports 5173 and 5175 proxy `/api` and `/health` to the HTTPS API and verify its certificate using the exported public certificate. Re-export it if the .NET development certificate changes. The vendor shell on port 5174 proxies to `http://localhost:5000`. Features not yet implemented are disabled rather than linked to placeholder pages.
 
 ### Docker Compose
 
@@ -100,6 +100,20 @@ podman run -d --name shopza-postgres --restart unless-stopped `
 On later sessions, start the existing database container with `podman start shopza-postgres`. The named volume preserves local database data. Stop it with `podman stop shopza-postgres`; do not remove the volume unless you intend to delete that data.
 
 Run the migration command from the Backend section, then start the API and frontends as described above. If you have just installed Podman, restart VS Code so its terminal picks up the updated PATH.
+
+### Initial administrator setup
+
+The initial SuperAdministrator is created through an interactive deployment command, not the public API. Apply migrations first and configure the normal database and data-protection settings. Using the deployment secret manager, provide `AdminBootstrap__SecretHash` as the base64-encoded SHA-256 hash of a randomly generated 32-byte secret, and set `AdminBootstrap__MinimumPasswordLength` to the approved administrator password minimum (at least the existing Identity minimum and no more than 128 characters). Administrator passwords are limited to 128 characters, matching the login API. Deliver the base64-encoded secret separately to the person setting up the account; do not put it in source control, command arguments, or terminal history.
+
+Run `dotnet ShopZa.Api.dll bootstrap-admin` from an interactive terminal in the deployed application directory. The administrator enters the secret and chooses their own email and password, adds the displayed private key to an authenticator app, and enters its six-digit code. Setup rolls back if the code is invalid. The database records successful setup and refuses subsequent bootstrap attempts, including concurrent attempts. Remove the deployment secret hash after setup and keep the data-protection certificate and keys safe: losing them also makes authenticator keys inaccessible. The bootstrap command does not start the web server.
+
+Administrator sign-in is disabled until deployment sets `AdminAuthentication__Enabled=true` and supplies the agreed positive integer values `AdminAuthentication__IdleMinutes`, `AdminAuthentication__AbsoluteMinutes`, `AdminAuthentication__ChallengeMinutes`, `AdminAuthentication__FailedAttempts`, `AdminAuthentication__LockoutMinutes`, and `AdminAuthentication__RequestsPerMinute`. There are no default business-policy values. Startup rejects unsafe settings: idle must be shorter than absolute, absolute shorter than the customer cookie's 14-day idle limit, the challenge no longer than 15 minutes, and the per-minute admin limit below the customer limit of 30. The minimum password length must not exceed the login API's 128-character maximum.
+
+The admin portal signs in with password followed by an authenticator code. `GET /api/v1/admin/auth/antiforgery` supplies the token required for `POST /api/v1/admin/auth/login`, `POST /api/v1/admin/auth/verify`, and `POST /api/v1/admin/auth/logout`; `GET /api/v1/admin/auth/session` checks the resulting administrator session. Admin and customer sessions use separate cookies. MFA challenges are single-use, recent codes cannot be replayed, and account lockout survives application restarts. Session validation checks account status, current roles, MFA, security stamp, and absolute expiry. Administrator password recovery is not available yet.
+
+The server defines `AdminAccess` for Administrator and SuperAdministrator actions and `SuperAdminAccess` for SuperAdministrator-only actions. Both require an authenticated identity with the role and `amr=mfa` claim together. Administrator sign-in issues that claim only after successful two-step verification; admin endpoints must apply the appropriate policy and any resource-specific checks.
+
+Administrators can list admin users. SuperAdministrators can disable or enable another administrator's portal access with a written audit reason of at least 10 characters; they cannot change their own access. Access changes invalidate existing admin sessions without disabling the person's customer account. Invitations and administrator role changes are not yet available.
 
 ### Tests
 
@@ -172,6 +186,13 @@ Login is rate-limited per IP and account, and repeated failed passwords trigger 
 On the customer sign-in page, choose **Forgot password?** and enter an invented account's email. The response is the same for eligible and unknown addresses. Open the link in Mailpit, choose a new password and sign in again. Successful reset invalidates existing sessions on their next request. The link can be used once; queued email delivery is retried and an expired or superseded link is not sent.
 
 Development uses `http://localhost:5173` and a 60-minute example lifetime. Outside development, set `PasswordReset__CustomerOrigin` to the trusted HTTPS origin of the customer site (no path, query, credentials or fragment) and `PasswordReset__TokenLifetimeMinutes` to the approved positive lifetime. All API instances must use the same settings and shared data-protection key ring. The reset URL carries its secret in the fragment, which the customer app removes from the address bar; do not copy reset links into logs or support requests. The existing per-IP and per-account request limits are process-local and need a shared store before scaling.
+### Vendor account requests
+
+After applying migrations, an active, verified customer can request a vendor account through `POST /api/v1/auth/vendor-role-request` using their customer session and a fresh antiforgery token. The request belongs to the signed-in user and is idempotent. It records a pending request; it does not grant the Vendor role, create a business or permit selling. A registration screen, approval flow and vendor sign-in are not implemented.
+
+### Customer profile
+
+Signed-in customers can view and update their name and cellphone number on the account profile page. The profile endpoints use the customer session, and updates require a fresh antiforgery token. Email is shown read-only; changing email and the other account settings are not yet available.
 
 The local mail and unencrypted development data-protection keys are **not for production**. Outside development, configure SMTP with TLS (`Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__From`, `Email__Smtp__EnableSsl`, and credentials if needed) and a private-key certificate via `DataProtection__CertificatePath` and `DataProtection__CertificatePassword`. Keep the key ring and its encryption certificate available across restarts and instances. Rate limits currently use process memory; production needs a shared limiter and trusted-proxy configuration before scaling. Do not store real personal data until the [readiness checklist](documentation/process/readiness-checklist.md) is satisfied.
 

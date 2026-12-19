@@ -98,7 +98,7 @@ The specification's admin endpoints (section 7.10) do not cover everything the p
 | Create or disable a commission rule | Only update (`PUT`) exists |
 | Approve a payout batch | Only `GET payouts` exists |
 | Re-attempt a failed delivery | No admin delivery action |
-| Admin user list, invite, disable | No endpoints |
+| Admin invitations | No endpoint; the invitation acceptance and authenticator setup screens also need a design |
 | Audit log list | No endpoint |
 | Settings | No endpoints |
 | Reports CSV export | Only `GET analytics` |

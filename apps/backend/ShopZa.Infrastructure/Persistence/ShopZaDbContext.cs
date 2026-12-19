@@ -12,6 +12,11 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<CustomerSession> CustomerSessions => Set<CustomerSession>();
+    public DbSet<AdminBootstrap> AdminBootstraps => Set<AdminBootstrap>();
+    public DbSet<AdminSecurityEvent> AdminSecurityEvents => Set<AdminSecurityEvent>();
+    public DbSet<AdminSession> AdminSessions => Set<AdminSession>();
+    public DbSet<AdminAuthenticationState> AdminAuthenticationStates => Set<AdminAuthenticationState>();
+    public DbSet<AdminMfaChallenge> AdminMfaChallenges => Set<AdminMfaChallenge>();
     public DbSet<EmailVerification> EmailVerifications => Set<EmailVerification>();
     public DbSet<VerificationRateLimit> VerificationRateLimits => Set<VerificationRateLimit>();
     public DbSet<VerificationResendCooldown> VerificationResendCooldowns => Set<VerificationResendCooldown>();
@@ -32,21 +37,69 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
         modelBuilder.Entity<IdentityRole<Guid>>(entity =>
         {
             entity.ToTable("Roles", "identity");
-            entity.HasData(
-                new IdentityRole<Guid>
-                {
-                    Id = Guid.Parse("019b3f00-0000-7000-8000-000000000001"),
-                    Name = "Customer",
-                    NormalizedName = "CUSTOMER",
-                    ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000002"
-                },
-                new IdentityRole<Guid>
-                {
-                    Id = Guid.Parse("019b3f00-0000-7000-8000-000000000003"),
-                    Name = "Vendor",
-                    NormalizedName = "VENDOR",
-                    ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000004"
-                });
+            entity.HasData(new IdentityRole<Guid>
+            {
+                Id = Guid.Parse("019b3f00-0000-7000-8000-000000000001"),
+                Name = "Customer",
+                NormalizedName = "CUSTOMER",
+                ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000002"
+            }, new IdentityRole<Guid>
+            {
+                Id = Guid.Parse("019b3f00-0000-7000-8000-000000000003"),
+                Name = "Vendor",
+                NormalizedName = "VENDOR",
+                ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000004"
+            }, new IdentityRole<Guid>
+            {
+                Id = Guid.Parse("019b3f00-0000-7000-8000-000000000005"),
+                Name = "Administrator",
+                NormalizedName = "ADMINISTRATOR",
+                ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000006"
+            }, new IdentityRole<Guid>
+            {
+                Id = Guid.Parse("019b3f00-0000-7000-8000-000000000007"),
+                Name = "SuperAdministrator",
+                NormalizedName = "SUPERADMINISTRATOR",
+                ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000008"
+            });
+        });
+        modelBuilder.Entity<AdminBootstrap>(entity =>
+        {
+            entity.ToTable("AdminBootstrap", "identity", table =>
+                table.HasCheckConstraint("CK_AdminBootstrap_Singleton", "\"Id\" = 1"));
+            entity.HasKey(bootstrap => bootstrap.Id);
+            entity.Property(bootstrap => bootstrap.Id).ValueGeneratedNever();
+        });
+        modelBuilder.Entity<AdminSecurityEvent>(entity =>
+        {
+            entity.ToTable("AdminSecurityEvents", "identity");
+            entity.HasKey(audit => audit.Id);
+            entity.Property(audit => audit.Event).HasMaxLength(100).IsRequired();
+            entity.Property(audit => audit.Reason).HasMaxLength(1000);
+            entity.HasIndex(audit => audit.CreatedAt);
+        });
+        modelBuilder.Entity<AdminSession>(entity =>
+        {
+            entity.ToTable("AdminSessions", "identity");
+            entity.HasKey(session => session.KeyHash);
+            entity.Property(session => session.KeyHash).HasMaxLength(64);
+            entity.Property(session => session.ProtectedTicket).IsRequired();
+            entity.HasIndex(session => session.ExpiresAt);
+        });
+        modelBuilder.Entity<AdminAuthenticationState>(entity =>
+        {
+            entity.ToTable("AdminAuthenticationStates", "identity");
+            entity.HasKey(state => state.UserId);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(state => state.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AdminMfaChallenge>(entity =>
+        {
+            entity.ToTable("AdminMfaChallenges", "identity");
+            entity.HasKey(challenge => challenge.KeyHash);
+            entity.Property(challenge => challenge.KeyHash).HasMaxLength(64);
+            entity.Property(challenge => challenge.SecurityStamp).HasMaxLength(256).IsRequired();
+            entity.HasIndex(challenge => challenge.ExpiresAt);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(challenge => challenge.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles", "identity");
         modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims", "identity");

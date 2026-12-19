@@ -68,6 +68,13 @@ a { color: inherit; text-decoration: none; }
 .confirmation h1 { margin-bottom: 0; }
 .confirmation-icon { display: grid; width: 72px; height: 72px; margin: 0 auto 14px; place-items: center; border-radius: 50%; background: var(--green-light); color: var(--green); font-size: 36px; }
 .confirmation-copy { margin-top: 8px; }
+.account-page { max-width: var(--container); margin: 0 auto; padding: 0 var(--gutter) 30px; }
+.account-page h1 { margin: 0 0 16px; font-size: 22px; font-weight: 700; }
+.account-panel { max-width: 720px; }
+.account-panel h2 { margin: 0 0 16px; font-weight: 700; }
+.account-tabs { display: flex; gap: 20px; overflow-x: auto; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.account-tabs span { padding: 10px 0; white-space: nowrap; }
+.account-tabs [aria-current] { border-bottom: 2px solid var(--orange); font-weight: 700; }
 @media (max-width: 700px) {
   .main-header { flex-wrap: wrap; }
   .search { order: 3; flex-basis: 100%; max-width: none; }

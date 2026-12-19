@@ -19,6 +19,8 @@ public sealed class ExpiredSessionCleanupWorker(
                 var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
                 var now = DateTimeOffset.UtcNow;
                 await db.CustomerSessions.Where(session => session.ExpiresAt <= now).ExecuteDeleteAsync(stoppingToken);
+                await db.AdminSessions.Where(session => session.ExpiresAt <= now).ExecuteDeleteAsync(stoppingToken);
+                await db.AdminMfaChallenges.Where(challenge => challenge.ExpiresAt <= now).ExecuteDeleteAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -26,15 +28,15 @@ public sealed class ExpiredSessionCleanupWorker(
             }
             catch (NpgsqlException exception)
             {
-                logger.LogError(exception, "Expired customer session cleanup failed");
+                logger.LogError(exception, "Expired session cleanup failed");
             }
             catch (DbUpdateException exception)
             {
-                logger.LogError(exception, "Expired customer session cleanup failed");
+                logger.LogError(exception, "Expired session cleanup failed");
             }
             catch (TimeoutException exception)
             {
-                logger.LogError(exception, "Expired customer session cleanup failed");
+                logger.LogError(exception, "Expired session cleanup failed");
             }
         }
     }

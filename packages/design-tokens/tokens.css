@@ -7,6 +7,7 @@
   --navy-2: #1b2640;        /* hero gradient end */
   --navy-strip: #0a101d;    /* top strip above the header */
   --navy-line: #243049;     /* divider inside dark areas */
+  --admin-login-glow: #2b3a63;
   --orange: #ea7c0b;        /* primary action, active state, badges, links */
   --orange-dark: #c96907;   /* primary hover, orange text on light tint */
   --orange-light: #fff4e5;  /* soft orange background (pills, icon tiles) */
@@ -48,12 +49,15 @@
   --radius-lg: 20px;        /* large panels, product image, sell band */
   --radius-chip: 20px;      /* filter chips */
   --radius-pill: 10px;      /* status labels, badges */
+  --radius-admin-tag: 8px;
 
   /* Elevation */
   --shadow-card-hover: 0 10px 28px rgba(0,0,0,.09);
   --shadow-tile-hover: 0 8px 20px rgba(0,0,0,.06);
   --shadow-dropdown: 0 14px 40px rgba(0,0,0,.25);
   --shadow-drawer: -20px 0 60px rgba(0,0,0,.2);
+  --shadow-admin-login: 0 30px 80px rgba(0,0,0,.4);
+  --overlay-scrim: rgba(0,0,0,.45);
   --focus-ring: 0 0 0 3px rgba(234,124,11,.15);
 
   /* Type */

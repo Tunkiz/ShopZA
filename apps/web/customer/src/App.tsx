@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { EmailVerifiedPage, RegisterPage, RegistrationPendingPage, ResendVerificationPage, ResendVerificationSentPage, VerifyEmailPage } from './Registration'
 import { Page } from './AuthForm'
-import { customerSessionQueryKey, getCustomerSession, logoutCustomer } from './identity-api'
+import { customerProfileQueryKey, customerSessionQueryKey, getCustomerSession, logoutCustomer } from './identity-api'
+import { CustomerProfile } from './CustomerProfile'
 import { LoginPage } from './Login'
 import { ForgotPasswordPage, PasswordResetDonePage, PasswordResetExpiredPage, PasswordResetPage, PasswordResetSentPage } from './PasswordReset'
 
@@ -70,6 +71,8 @@ function App() {
     },
     onSuccess: async () => {
       await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
+      await queryClient.cancelQueries({ queryKey: customerProfileQueryKey })
+      queryClient.removeQueries({ queryKey: customerProfileQueryKey })
       queryClient.setQueryData(customerSessionQueryKey, false)
       navigate('/signed-out', { replace: true, state: { signedOut: true } })
     },
@@ -86,7 +89,7 @@ function App() {
           <button type="submit" aria-label="Search" disabled>Search</button>
         </form>
         <nav className="header-actions" aria-label="Account">
-          <Link to="/login" title="Sign in">Account</Link>
+          <Link to={session.data === true ? '/account/profile' : '/login'} title={session.data === true ? 'My account' : 'Sign in'}>Account</Link>
           {session.data === true && <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
             {signOut.isPending ? 'Signing out…' : 'Sign out'}
           </button>}
@@ -123,6 +126,7 @@ function App() {
           <Route path="/resend-verification-sent" element={<ResendVerificationSentPage />} />
           <Route path="/email-verified" element={<EmailVerifiedPage />} />
           <Route path="/signed-out" element={<SignedOutPage />} />
+          <Route path="/account/profile" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerProfile /> : session.isError ? null : <Navigate to="/login" replace />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
       </main>
