@@ -9,3 +9,7 @@ public sealed record AdminUserSummary(
 public sealed record AdminUsersPage(IReadOnlyList<AdminUserSummary> Users, int Page, bool HasMore, bool CanManage);
 
 public sealed record AdminAccessChangeRequest([Required, StringLength(1000, MinimumLength = 10)] string Reason);
+
+public sealed record AdminRoleChangeRequest(
+    [Required, RegularExpression("^(Administrator|SuperAdministrator)$")] string Role,
+    [Required, StringLength(1000, MinimumLength = 10)] string Reason);

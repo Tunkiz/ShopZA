@@ -138,6 +138,7 @@ Total endpoints: **108**.
 | GET | `/api/v1/admin/users` | Administration | Administrator, SuperAdministrator | Administrator or SuperAdministrator; paginated |
 | POST | `/api/v1/admin/users/{id}/disable` | Administration | SuperAdministrator | SuperAdministrator; CSRF and audit reason required |
 | POST | `/api/v1/admin/users/{id}/enable` | Administration | SuperAdministrator | SuperAdministrator; CSRF and audit reason required |
+| PUT | `/api/v1/admin/users/{id}/role` | Administration | SuperAdministrator | CSRF; `role` is `Administrator` or `SuperAdministrator`, and `reason` is required. Existing admin sessions are revoked when the role changes; self-changes are rejected. |
 | GET | `/api/v1/admin/vendors` | Administration | Administrator, SuperAdministrator |  |
 | POST | `/api/v1/admin/vendors/{id}/approve` | Administration | Administrator, SuperAdministrator |  |
 | POST | `/api/v1/admin/vendors/{id}/reject` | Administration | Administrator, SuperAdministrator |  |

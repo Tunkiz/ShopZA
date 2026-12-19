@@ -1786,6 +1786,7 @@ Vendors never send a free-form status. Each action endpoint maps to exactly one 
 GET  /api/v1/admin/users                         (Administrator or SuperAdministrator; paginated)
 POST /api/v1/admin/users/{id}/disable            (SuperAdministrator; CSRF and audit reason required)
 POST /api/v1/admin/users/{id}/enable             (SuperAdministrator; CSRF and audit reason required)
+PUT  /api/v1/admin/users/{id}/role               (SuperAdministrator; CSRF and audit reason required)
 
 GET  /api/v1/admin/vendors
 POST /api/v1/admin/vendors/{id}/approve
