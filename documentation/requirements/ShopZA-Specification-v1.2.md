@@ -1654,6 +1654,8 @@ POST   /api/v1/auth/register
 POST   /api/v1/auth/login
 POST   /api/v1/auth/logout
 POST   /api/v1/auth/logout-everywhere          (Customer; CSRF required; invalidates all customer sessions)
+GET    /api/v1/auth/sessions                   (Customer; lists own active customer sessions)
+POST   /api/v1/auth/sessions/{id}/revoke       (Customer; CSRF required; revokes another own customer session)
 POST   /api/v1/auth/forgot-password
 POST   /api/v1/auth/change-password             (Customer; CSRF and current password required)
 POST   /api/v1/auth/reset-password

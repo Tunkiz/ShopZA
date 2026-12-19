@@ -11,6 +11,7 @@ public sealed class CustomerSessionService(
     ILogger<CustomerSessionService> logger) : ICustomerSessionService
 {
     public const string IssuanceScheme = "ShopZa.CustomerSessionIssuance";
+    internal const string DeviceProperty = "ShopZa.Device";
 
     private static readonly ShopZaUser DummyUser = new();
     private static readonly string DummyHash = new PasswordHasher<ShopZaUser>()
@@ -79,7 +80,23 @@ public sealed class CustomerSessionService(
         var principal = await signIn.CreateUserPrincipalAsync(user);
         CustomerClaims.RestrictRoles(principal);
         SessionCookieManager.SuppressPendingRefresh(signIn.Context);
-        await signIn.Context.SignInAsync(IssuanceScheme, principal, new AuthenticationProperties { IsPersistent = false });
+        var properties = new AuthenticationProperties { IsPersistent = false };
+        properties.Items[DeviceProperty] = DescribeDevice(signIn.Context.Request.Headers.UserAgent.ToString());
+        await signIn.Context.SignInAsync(IssuanceScheme, principal, properties);
         signIn.Context.User = principal;
+    }
+
+    private static string DescribeDevice(string agent)
+    {
+        var browser = agent.Contains("Edg/", StringComparison.OrdinalIgnoreCase) ? "Edge" :
+            agent.Contains("Firefox/", StringComparison.OrdinalIgnoreCase) ? "Firefox" :
+            agent.Contains("Chrome/", StringComparison.OrdinalIgnoreCase) ? "Chrome" :
+            agent.Contains("Safari/", StringComparison.OrdinalIgnoreCase) ? "Safari" : "Unknown browser";
+        var system = agent.Contains("Android", StringComparison.OrdinalIgnoreCase) ? "Android" :
+            agent.Contains("iPhone", StringComparison.OrdinalIgnoreCase) || agent.Contains("iPad", StringComparison.OrdinalIgnoreCase) ? "iOS" :
+            agent.Contains("Windows", StringComparison.OrdinalIgnoreCase) ? "Windows" :
+            agent.Contains("Macintosh", StringComparison.OrdinalIgnoreCase) ? "macOS" :
+            agent.Contains("Linux", StringComparison.OrdinalIgnoreCase) ? "Linux" : "unknown device";
+        return $"{browser} on {system}";
     }
 }

@@ -20,6 +20,38 @@ function renderProfile() {
 }
 
 describe('customer profile', () => {
+  it('lists sessions and retries a failed individual sign out', async () => {
+    const currentId = 'A'.repeat(64)
+    const otherId = 'B'.repeat(64)
+    let attempts = 0
+    let revoked = false
+    const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
+      if (url.endsWith('/session')) return new Response(null, { status: 204 })
+      if (url.endsWith('/sessions')) return Response.json({ incomplete: false, sessions: [
+        { id: currentId, current: true, issuedAt: null, device: null },
+        ...(revoked ? [] : [{ id: otherId, current: false, issuedAt: '2026-12-19T12:00:00Z', device: 'Chrome on Windows' }]),
+      ] })
+      if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
+      if (url.endsWith(`/sessions/${otherId}/revoke`) && options?.method === 'POST') {
+        if (++attempts === 1) return new Response(null, { status: 503 })
+        revoked = true
+        return new Response(null, { status: 204 })
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/account/security']}><App /></MemoryRouter></QueryClientProvider>)
+    expect(await screen.findByText('Chrome on Windows')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Sign out this device' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('could not sign out that device')
+    await user.click(screen.getByRole('button', { name: 'Sign out this device' }))
+    await waitFor(() => expect(screen.queryByText('Chrome on Windows')).toBeNull())
+    const action = fetchMock.mock.calls.find(([url]) => url.endsWith(`/sessions/${otherId}/revoke`))
+    expect(new Headers(action?.[1]?.headers).get('X-CSRF-TOKEN')).toBe('csrf-token')
+  })
+
   it('confirms sign out everywhere and handles a failed attempt', async () => {
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
       configurable: true, value() { this.setAttribute('open', '') },
@@ -30,6 +62,7 @@ describe('customer profile', () => {
     let attempts = 0
     const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
       if (url.endsWith('/session')) return new Response(null, { status: 204 })
+      if (url.endsWith('/sessions')) return Response.json({ sessions: [], incomplete: false })
       if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
       if (url.endsWith('/logout-everywhere') && options?.method === 'POST')
         return new Response(null, { status: ++attempts === 1 ? 503 : 204 })
@@ -58,6 +91,7 @@ describe('customer profile', () => {
   it('changes the password with CSRF and keeps the current session', async () => {
     const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
       if (url.endsWith('/session')) return new Response(null, { status: 204 })
+      if (url.endsWith('/sessions')) return Response.json({ sessions: [], incomplete: false })
       if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
       if (url.endsWith('/change-password') && options?.method === 'POST') return new Response(null, { status: 204 })
       throw new Error(`Unexpected request: ${url}`)
@@ -82,6 +116,7 @@ describe('customer profile', () => {
   it('keeps the customer signed in if the current password is incorrect', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url.endsWith('/session')) return new Response(null, { status: 204 })
+      if (url.endsWith('/sessions')) return Response.json({ sessions: [], incomplete: false })
       if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
       if (url.endsWith('/change-password')) return new Response(null, { status: 400 })
       throw new Error(`Unexpected request: ${url}`)

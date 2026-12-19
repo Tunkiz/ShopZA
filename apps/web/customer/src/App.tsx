@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { EmailVerifiedPage, RegisterPage, RegistrationPendingPage, ResendVerificationPage, ResendVerificationSentPage, VerifyEmailPage } from './Registration'
 import { Page } from './AuthForm'
-import { customerProfileQueryKey, customerSessionQueryKey, getCustomerSession, logoutCustomer, logoutCustomerEverywhere } from './identity-api'
+import { customerDevicesQueryKey, customerProfileQueryKey, customerSessionQueryKey, getCustomerSession, logoutCustomer, logoutCustomerEverywhere } from './identity-api'
 import { CustomerProfile } from './CustomerProfile'
 import { CustomerSecurity } from './CustomerSecurity'
 import { LoginPage } from './Login'
@@ -68,7 +68,9 @@ function App() {
   async function finishSignOut() {
     await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
     await queryClient.cancelQueries({ queryKey: customerProfileQueryKey })
+    await queryClient.cancelQueries({ queryKey: customerDevicesQueryKey })
     queryClient.removeQueries({ queryKey: customerProfileQueryKey })
+    queryClient.removeQueries({ queryKey: customerDevicesQueryKey })
     queryClient.setQueryData(customerSessionQueryKey, false)
     navigate('/signed-out', { replace: true, state: { signedOut: true } })
   }

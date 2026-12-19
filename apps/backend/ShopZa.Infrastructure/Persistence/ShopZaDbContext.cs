@@ -119,7 +119,9 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.HasKey(session => session.KeyHash);
             entity.Property(session => session.KeyHash).HasMaxLength(64);
             entity.Property(session => session.ProtectedTicket).IsRequired();
+            entity.Property(session => session.Portal).HasMaxLength(20);
             entity.HasIndex(session => session.ExpiresAt);
+            entity.HasIndex(session => new { session.UserId, session.Portal });
         });
         modelBuilder.Entity<EmailVerification>(entity =>
         {
