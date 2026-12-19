@@ -96,6 +96,13 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                             ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000008",
                             Name = "SuperAdministrator",
                             NormalizedName = "SUPERADMINISTRATOR"
+                        },
+                        new
+                        {
+                            Id = new Guid("019b3f00-0000-7000-8000-000000000009"),
+                            ConcurrencyStamp = "019b3f00-0000-7000-8000-00000000000a",
+                            Name = "VendorStaff",
+                            NormalizedName = "VENDORSTAFF"
                         });
                 });
 

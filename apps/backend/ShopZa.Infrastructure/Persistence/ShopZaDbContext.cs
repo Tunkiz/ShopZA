@@ -61,6 +61,12 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
                 Name = "SuperAdministrator",
                 NormalizedName = "SUPERADMINISTRATOR",
                 ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000008"
+            }, new IdentityRole<Guid>
+            {
+                Id = Guid.Parse("019b3f00-0000-7000-8000-000000000009"),
+                Name = "VendorStaff",
+                NormalizedName = "VENDORSTAFF",
+                ConcurrencyStamp = "019b3f00-0000-7000-8000-00000000000a"
             });
         });
         modelBuilder.Entity<AdminBootstrap>(entity =>

@@ -27,6 +27,8 @@ if (bootstrapCommand && (args.Length != 1 || Console.IsInputRedirected || Consol
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(services =>
     AdminAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
+builder.Services.AddSingleton(services =>
+    VendorAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddOpenApi();
@@ -43,6 +45,8 @@ builder.Services.AddApiVersioning(options =>
 
 builder.Services.AddProblemDetails();
 builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(VendorAuthenticationService.Policy, policy => policy
+        .RequireAuthenticatedUser().RequireRole("Vendor", "VendorStaff"))
     .AddPolicy(AdminAuthorizationPolicies.AdminAccess, policy => policy
         .RequireAuthenticatedUser()
         .RequireAssertion(context => AdminAuthorizationPolicies.HasMfaRole(
@@ -111,7 +115,9 @@ builder.Services.AddAuthentication(options =>
     .AddPolicyScheme("ShopZa.Portal", null, options =>
         options.ForwardDefaultSelector = context => context.Request.Path.StartsWithSegments("/api/v1/admin")
             ? AdminAuthenticationService.SessionScheme
-            : IdentityConstants.ApplicationScheme)
+            : context.Request.Path.StartsWithSegments("/api/v1/vendors")
+                ? VendorAuthenticationService.SessionScheme
+                : IdentityConstants.ApplicationScheme)
     .AddCookie(IdentityConstants.ApplicationScheme, options =>
     {
         ConfigureCustomerCookie(options);
@@ -146,6 +152,23 @@ builder.Services.AddAuthentication(options =>
         ConfigureAdminCookie(options);
         options.CookieManager = new SessionCookieManager(issuance: true);
     })
+    .AddCookie(VendorAuthenticationService.SessionScheme, options =>
+    {
+        ConfigureVendorCookie(options);
+        options.CookieManager = new SessionCookieManager(issuance: false);
+        options.Events.OnValidatePrincipal = VendorAuthenticationService.ValidateAsync;
+        options.Events.OnRedirectToLogin = context => Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized, title: "Authentication required")
+            .ExecuteAsync(context.HttpContext);
+        options.Events.OnRedirectToAccessDenied = context => Results.Problem(
+            statusCode: StatusCodes.Status403Forbidden, title: "Access denied")
+            .ExecuteAsync(context.HttpContext);
+    })
+    .AddCookie(VendorAuthenticationService.IssuanceScheme, options =>
+    {
+        ConfigureVendorCookie(options);
+        options.CookieManager = new SessionCookieManager(issuance: true);
+    })
     .AddCookie(IdentityConstants.TwoFactorRememberMeScheme, options =>
     {
         options.Cookie.Name = "__Host-ShopZa.TwoFactorRememberMe";
@@ -156,6 +179,7 @@ builder.Services.AddAuthentication(options =>
     });
 builder.Services.AddSingleton<CustomerTicketStore>();
 builder.Services.AddSingleton<AdminTicketStore>();
+builder.Services.AddSingleton<VendorTicketStore>();
 builder.Services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
     .Configure<CustomerTicketStore>((options, store) => options.SessionStore = store);
 builder.Services.AddOptions<CookieAuthenticationOptions>(CustomerSessionService.IssuanceScheme)
@@ -181,6 +205,16 @@ builder.Services.AddOptions<CookieAuthenticationOptions>(AdminAuthenticationServ
         options.TicketDataFormat = new TicketDataFormat(protection.CreateProtector(
             "Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware",
             AdminAuthenticationService.SessionScheme, "v2"));
+    });
+builder.Services.AddOptions<CookieAuthenticationOptions>(VendorAuthenticationService.SessionScheme)
+    .Configure<VendorTicketStore>((options, store) => options.SessionStore = store);
+builder.Services.AddOptions<CookieAuthenticationOptions>(VendorAuthenticationService.IssuanceScheme)
+    .Configure<VendorTicketStore, IDataProtectionProvider>((options, store, protection) =>
+    {
+        options.SessionStore = store;
+        options.TicketDataFormat = new TicketDataFormat(protection.CreateProtector(
+            "Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware",
+            VendorAuthenticationService.SessionScheme, "v2"));
     });
 builder.Services.AddHostedService<ExpiredSessionCleanupWorker>();
 builder.Services.AddIdentityCore<ShopZaUser>(options =>
@@ -223,6 +257,7 @@ builder.Services.AddScoped<IRegistrationService, RegistrationService>();
 builder.Services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
 builder.Services.AddScoped<IAdminUserManagementService, AdminUserManagementService>();
 builder.Services.AddScoped<AdminAuthenticationService>();
+builder.Services.AddScoped<VendorAuthenticationService>();
 builder.Services.AddSingleton<NumericVerificationCodes>();
 builder.Services.AddScoped<VerificationGuessLimiter>();
 builder.Services.AddScoped<VerificationResendLimiter>();
@@ -263,9 +298,19 @@ static void ConfigureAdminCookie(CookieAuthenticationOptions options)
     options.SlidingExpiration = true;
 }
 
+static void ConfigureVendorCookie(CookieAuthenticationOptions options)
+{
+    options.Cookie.Name = "__Host-ShopZa.VendorSession";
+    options.Cookie.Path = "/";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+}
+
 var app = builder.Build();
 _ = app.Services.GetRequiredService<NumericVerificationCodes>();
 _ = app.Services.GetRequiredService<AdminAuthenticationSettings>();
+_ = app.Services.GetRequiredService<VendorAuthenticationSettings>();
 
 if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
 {

@@ -1,12 +1,20 @@
+import { readFileSync } from 'node:fs'
+import { Agent } from 'node:https'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 
-// https://vite.dev/config/
+const devCertificate = process.env.SHOPZA_DEV_CERT_PATH
+const apiProxy = {
+  target: 'https://localhost:7213',
+  agent: new Agent({ ca: devCertificate ? readFileSync(devCertificate) : undefined }),
+  secure: true,
+}
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5174,
-    proxy: { '/api': 'http://localhost:5000', '/health': 'http://localhost:5000' },
+    proxy: { '/api': apiProxy, '/health': apiProxy },
   },
 })

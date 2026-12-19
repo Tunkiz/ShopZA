@@ -6,7 +6,7 @@ A South African multi-vendor online marketplace. Customers discover, compare and
 
 ## Status
 
-Phase 1 foundation is complete: the frontend and API run locally, communicate, and connect to PostgreSQL; hosted CI also passes. Phase 2 includes customer registration, email verification, sign-in, sign-out and password reset, a vendor role request API, and administrator MFA and access management. Vendor sign-in and administrator invitations are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
+Phase 1 foundation is complete: the frontend and API run locally, communicate, and connect to PostgreSQL; hosted CI also passes. Phase 2 includes customer registration, email verification, sign-in, sign-out and password reset, a vendor role request API, opt-in password-only vendor sign-in, and administrator MFA and access management. Vendor registration, vendor MFA, and administrator invitations are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
 
 ## Phase 1 local setup
 
@@ -64,7 +64,7 @@ npm --prefix apps/web/vendor run dev
 npm --prefix apps/web/admin run dev
 ```
 
-Run each dev server in a separate terminal; set `SHOPZA_DEV_CERT_PATH` in the customer and admin terminals. The customer and admin shells on ports 5173 and 5175 proxy `/api` and `/health` to the HTTPS API and verify its certificate using the exported public certificate. Re-export it if the .NET development certificate changes. The vendor shell on port 5174 proxies to `http://localhost:5000`. Features not yet implemented are disabled rather than linked to placeholder pages.
+Run each dev server in a separate terminal; set `SHOPZA_DEV_CERT_PATH` in each terminal. The customer, vendor, and admin shells on ports 5173, 5174, and 5175 proxy `/api` and `/health` to the HTTPS API and verify its certificate using the exported public certificate. Re-export it if the .NET development certificate changes. Features not yet implemented are disabled rather than linked to placeholder pages.
 
 ### Docker Compose
 
@@ -114,6 +114,13 @@ The admin portal signs in with password followed by an authenticator code. `GET 
 The server defines `AdminAccess` for Administrator and SuperAdministrator actions and `SuperAdminAccess` for SuperAdministrator-only actions. Both require an authenticated identity with the role and `amr=mfa` claim together. Administrator sign-in issues that claim only after successful two-step verification; admin endpoints must apply the appropriate policy and any resource-specific checks.
 
 Administrators can list admin users. SuperAdministrators can disable, enable, or change another administrator's role through the API with a written audit reason of at least 10 characters; they cannot change their own access or role. Access and role changes invalidate existing admin sessions without disabling the person's customer account. Invitations and the role-change UI are not yet available.
+
+### Vendor sign-in
+
+Vendor sign-in is disabled by default while the vendor MFA policy is undecided. After the owner explicitly approves password-only sign-in, deployment can set `VendorAuthentication__Mode=PasswordOnly`; `Disabled` or an absent setting disables it. Invalid settings prevent startup. MFA-enabled and administrator accounts cannot use password-only vendor sign-in. A verified, active user must already have the Vendor or VendorStaff role; a pending vendor role request does not grant access. Vendor registration, approval, MFA, and password recovery are not implemented.
+
+`GET /api/v1/vendors/auth/antiforgery` supplies the CSRF token for vendor login and logout. Vendor sessions use a separate secure cookie and are checked against the current account status, roles, and security stamp on every request. Disabling vendor sign-in invalidates existing vendor sessions.
+Future vendor-role changes must also update the user's security stamp when access is revoked, so an old session cannot revive if the same role is later restored.
 
 ### Tests
 
