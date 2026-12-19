@@ -12,12 +12,12 @@ public sealed record ForgotPasswordRequest(
     [Required, EmailAddress, StringLength(256)] string Email);
 
 public sealed record ResetPasswordRequest(
-    [property: JsonConverter(typeof(ResetPasswordUserIdConverter))]
+    [property: JsonConverter(typeof(CompactGuidConverter))]
     [Required] Guid? UserId,
     [Required, StringLength(2000, MinimumLength = 1)] string Token,
     [Required, StringLength(128, MinimumLength = 8)] string Password);
 
-public sealed class ResetPasswordUserIdConverter : JsonConverter<Guid?>
+public sealed class CompactGuidConverter : JsonConverter<Guid?>
 {
     public override Guid? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {

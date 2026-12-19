@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, post } from './identity-api'
 import { PasswordRecovery } from './PasswordRecovery'
+import { VendorRegistration } from './VendorRegistration'
 
 function App() {
   if (window.location.pathname === '/forgot-password' || window.location.pathname === '/reset-password')
     return <PasswordRecovery reset={window.location.pathname === '/reset-password'} />
+  if (['/register', '/register/verify', '/register/resend'].includes(window.location.pathname))
+    return <VendorRegistration verify={window.location.pathname === '/register/verify'} resendOnly={window.location.pathname === '/register/resend'} />
   return <VendorApp />
 }
 
@@ -86,7 +89,7 @@ function VendorApp() {
       <button className="login-button" disabled={pending}>{pending ? 'Signing in...' : 'Continue'}</button>
     </form>
     <p className="login-recovery"><a href="/forgot-password">Forgot password?</a></p>
-    <p className="login-recovery">Seller registration is not available yet.</p>
+    <p className="login-recovery">New to ShopZA? <a href="/register">Create a seller account</a></p>
   </div></div>
 
   return (

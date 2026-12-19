@@ -27,6 +27,8 @@ aside nav a.active, aside nav a:hover { background: var(--navy-line); color: var
 .login-button:hover:not(:disabled) { background: var(--orange-dark); }
 .login-recovery { color: var(--muted); text-align: center; margin: 12px 0 0; font-size: 13px; }
 .login-recovery a { color: var(--orange-dark); font-weight: 600; }
+.login-consent { display: block; font-size: 13px; margin: 14px 0; }
+.login-consent input { margin-right: 5px; }
 .login-status { color: var(--surface); }
 main { min-width: 0; }
 main header { height: 76px; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 28px; }

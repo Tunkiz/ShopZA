@@ -113,7 +113,8 @@ public sealed class RegistrationService(
             SELECT * FROM identity."Users" WHERE "NormalizedEmail" = {normalizedEmail} FOR UPDATE
             """).ToListAsync(cancellationToken);
         var user = matches.SingleOrDefault();
-        if (user is not null && !user.EmailConfirmed)
+        if (user is not null && !user.EmailConfirmed &&
+            !await db.VendorRegistrations.AnyAsync(registration => registration.UserId == user.Id, cancellationToken))
         {
             var payload = JsonSerializer.Serialize(new VerificationMessage(user.Id));
             var type = VerificationMessageType;
@@ -161,7 +162,8 @@ public sealed class RegistrationService(
         }
 
         var user = await users.FindByIdAsync(userId.ToString());
-        if (user is null || user.EmailConfirmed)
+        if (user is null || user.EmailConfirmed ||
+            await db.VendorRegistrations.AnyAsync(registration => registration.UserId == userId))
             return false;
 
         user.UpdatedAt = DateTimeOffset.UtcNow;
@@ -179,6 +181,7 @@ public sealed class RegistrationService(
             """).ToListAsync();
         var code = matches.SingleOrDefault();
         if (code is null || code.UsedAt.HasValue || code.ExpiresAt <= DateTimeOffset.UtcNow ||
+            await db.VendorRegistrations.AnyAsync(registration => registration.UserId == code.UserId) ||
             (request.UserId.HasValue && request.UserId != code.UserId))
             return false;
 
