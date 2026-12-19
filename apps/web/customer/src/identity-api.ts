@@ -49,6 +49,11 @@ export type Verification = z.infer<typeof verificationSchema>
 export type Login = z.infer<typeof loginSchema>
 export type ResendVerification = z.infer<typeof resendVerificationSchema>
 export type ResetPassword = z.infer<typeof resetPasswordSchema>
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password.').max(128),
+  newPassword: registrationSchema.shape.password,
+})
+export type ChangePassword = z.infer<typeof changePasswordSchema>
 export const customerSessionQueryKey = ['customer-session'] as const
 export const customerProfileQueryKey = ['customer-profile'] as const
 
@@ -99,7 +104,7 @@ async function csrfToken(): Promise<string> {
   return csrf.token
 }
 
-async function post(path: string, data: Omit<Registration, 'confirmPassword'> | Verification | Login | ResendVerification | { userId: string; token: string; password: string } | undefined, expectedStatus: number): Promise<Response> {
+async function post(path: string, data: Omit<Registration, 'confirmPassword'> | Verification | Login | ResendVerification | ChangePassword | { userId: string; token: string; password: string } | undefined, expectedStatus: number): Promise<Response> {
   const token = await csrfToken()
   const response = await fetch(`/api/v1/auth/${path}`, {
     method: 'POST',
@@ -154,6 +159,10 @@ export async function getCustomerSession(signal?: AbortSignal): Promise<boolean>
 
 export async function logoutCustomer(): Promise<void> {
   await post('logout', undefined, 204)
+}
+
+export async function changeCustomerPassword(data: ChangePassword): Promise<void> {
+  await post('change-password', data, 204)
 }
 
 export async function requestPasswordReset(data: ResendVerification): Promise<void> {

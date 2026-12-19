@@ -59,6 +59,31 @@ public sealed class PasswordResetService(
         return PasswordResetResult.Success;
     }
 
+    public async Task<PasswordChangeResult> ChangeAsync(Guid userId, ChangePasswordRequest request)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null || !await IsEligibleAsync(users, user))
+            return PasswordChangeResult.Forbidden;
+        if (!await users.CheckPasswordAsync(user, request.CurrentPassword))
+            return PasswordChangeResult.InvalidCurrentPassword;
+        foreach (var validator in users.PasswordValidators)
+        {
+            if (!(await validator.ValidateAsync(users, user, request.NewPassword)).Succeeded)
+                return PasswordChangeResult.InvalidNewPassword;
+        }
+        var result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any() && result.Errors.All(error => error.Code == "PasswordMismatch"))
+                return PasswordChangeResult.InvalidCurrentPassword;
+            if (result.Errors.Any() && result.Errors.All(error => error.Code == "ConcurrencyFailure"))
+                return PasswordChangeResult.Conflict;
+            throw new InvalidOperationException("The customer password could not be changed.");
+        }
+        logger.LogInformation("Customer password changed for user {UserId}", userId);
+        return PasswordChangeResult.Success;
+    }
+
     public static async Task<bool> IsEligibleAsync(UserManager<ShopZaUser> users, ShopZaUser user)
     {
         if (!user.EmailConfirmed || user.Status != "Active" || user.TwoFactorEnabled)

@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Field, Page } from './AuthForm'
 import { ApiError, customerProfileQueryKey, customerSessionQueryKey, loginCustomer, loginSchema } from './identity-api'
 import type { Login } from './identity-api'
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const { register, handleSubmit, reset, formState: { errors } } = useForm<Login>({
     resolver: zodResolver(loginSchema),
@@ -32,6 +33,7 @@ export function LoginPage() {
     <Page title="Sign in">
       <h1 tabIndex={-1} autoFocus>Sign in to your account</h1>
       <div className="panel">
+        {location.state?.passwordChanged === true && <p role="status">Your password has been changed. Please sign in again.</p>}
         <p className="muted form-intro">Sign in to your ShopZA customer account.</p>
         <form onSubmit={handleSubmit(submit)} noValidate>
           <Field label="Email address" id="email" type="email" autoComplete="email" maxLength={256} required registration={register('email')} error={errors.email?.message} />
