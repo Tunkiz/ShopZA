@@ -129,7 +129,7 @@ def auth(path,sec):
     if p.startswith('/payments/webhooks') or p.startswith('/deliveries/webhooks'): return 'Provider signature'
     if p=='/vendors/register': return 'Signed-in user'
     if p.startswith('/vendors/me'): return 'Vendor, VendorStaff (vendor-scoped)'
-    if re.fullmatch(r'/admin/users/\{id\}/(disable|enable)', p): return 'SuperAdministrator'
+    if re.fullmatch(r'/admin/users/\{id\}/(disable|enable|role)', p): return 'SuperAdministrator'
     if p.startswith('/admin'): return 'Administrator, SuperAdministrator'
     if p.startswith(('/customers','/cart','/checkout','/orders','/payments','/notifications')): return 'Customer (own data only)'
     return '?'
