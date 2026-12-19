@@ -113,7 +113,7 @@ The admin portal signs in with password followed by an authenticator code. `GET 
 
 The server defines `AdminAccess` for Administrator and SuperAdministrator actions and `SuperAdminAccess` for SuperAdministrator-only actions. Both require an authenticated identity with the role and `amr=mfa` claim together. Administrator sign-in issues that claim only after successful two-step verification; admin endpoints must apply the appropriate policy and any resource-specific checks.
 
-Administrators can list admin users. SuperAdministrators can disable or enable another administrator's portal access with a written audit reason of at least 10 characters; they cannot change their own access. Access changes invalidate existing admin sessions without disabling the person's customer account. Invitations and administrator role changes are not yet available.
+Administrators can list admin users. SuperAdministrators can disable, enable, or change another administrator's role through the API with a written audit reason of at least 10 characters; they cannot change their own access or role. Access and role changes invalidate existing admin sessions without disabling the person's customer account. Invitations and the role-change UI are not yet available.
 
 ### Tests
 
