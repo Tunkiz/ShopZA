@@ -21,6 +21,7 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<VerificationRateLimit> VerificationRateLimits => Set<VerificationRateLimit>();
     public DbSet<VerificationResendCooldown> VerificationResendCooldowns => Set<VerificationResendCooldown>();
     public DbSet<VendorRoleRequest> VendorRoleRequests => Set<VendorRoleRequest>();
+    public DbSet<VendorRegistration> VendorRegistrations => Set<VendorRegistration>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -148,6 +149,18 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.HasKey(request => request.UserId);
             entity.Property(request => request.Status).HasMaxLength(40).IsRequired();
             entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(request => request.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<VendorRegistration>(entity =>
+        {
+            entity.ToTable("VendorRegistrations", "identity");
+            entity.HasKey(registration => registration.UserId);
+            entity.Property(registration => registration.TermsUrl).HasMaxLength(2048).IsRequired();
+            entity.Property(registration => registration.TermsVersion).HasMaxLength(100).IsRequired();
+            entity.Property(registration => registration.PrivacyUrl).HasMaxLength(2048).IsRequired();
+            entity.Property(registration => registration.PrivacyVersion).HasMaxLength(100).IsRequired();
+            entity.Property(registration => registration.ConsentText).HasMaxLength(2000).IsRequired();
+            entity.Property(registration => registration.ConsentVersion).HasMaxLength(100).IsRequired();
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(registration => registration.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<OutboxMessage>(entity =>
         {

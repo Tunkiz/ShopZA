@@ -26,6 +26,9 @@ if (bootstrapCommand && (args.Length != 1 || Console.IsInputRedirected || Consol
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(services =>
+    VendorRegistrationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>(),
+        services.GetRequiredService<IHostEnvironment>()));
+builder.Services.AddSingleton(services =>
     AdminAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton(services =>
     VendorAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
@@ -232,13 +235,20 @@ builder.Services.AddIdentityCore<ShopZaUser>(options =>
     .AddUserStore<ProtectedAuthenticatorUserStore>()
     .AddSignInManager()
     .AddDefaultTokenProviders()
-    .AddTokenProvider<PasswordResetTokenProvider>("CustomerPasswordReset");
+    .AddTokenProvider<PasswordResetTokenProvider>("CustomerPasswordReset")
+    .AddTokenProvider<VendorRegistrationTokenProvider>(VendorRegistrationService.TokenProvider);
 var resetSettings = PasswordResetSettings.FromConfiguration(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton(resetSettings);
 builder.Services.Configure<PasswordResetTokenOptions>(options =>
 {
     options.Name = "ShopZa.CustomerPasswordReset";
     options.TokenLifespan = TimeSpan.FromMinutes(resetSettings.TokenLifetimeMinutes);
+});
+builder.Services.AddOptions<VendorRegistrationTokenOptions>().Configure<VendorRegistrationSettings>((options, settings) =>
+{
+    options.Name = "ShopZa.VendorRegistrationEmail";
+    if (settings.Policy is { } policy)
+        options.TokenLifespan = TimeSpan.FromMinutes(policy.VerificationLifetimeMinutes);
 });
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
 {
@@ -267,6 +277,7 @@ if (!builder.Environment.IsDevelopment())
     dataProtection.ProtectKeysWithCertificate(certificate);
 }
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
+builder.Services.AddScoped<IVendorRegistrationService, VendorRegistrationService>();
 builder.Services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
 builder.Services.AddScoped<IAdminUserManagementService, AdminUserManagementService>();
 builder.Services.AddScoped<AdminAuthenticationService>();
@@ -280,8 +291,10 @@ builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddScoped<IVendorRoleRequestService, VendorRoleRequestService>();
 builder.Services.AddScoped<IVerificationEmailSender, SmtpVerificationEmailSender>();
 builder.Services.AddScoped<IPasswordResetEmailSender, SmtpVerificationEmailSender>();
+builder.Services.AddScoped<IVendorRegistrationEmailSender, SmtpVerificationEmailSender>();
 builder.Services.AddHostedService<VerificationOutboxWorker>();
 builder.Services.AddHostedService<PasswordResetOutboxWorker>();
+builder.Services.AddHostedService<VendorRegistrationOutboxWorker>();
 healthChecks.AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"]);
 
 static string GetConnectionString(IServiceProvider services)
@@ -325,6 +338,7 @@ _ = app.Services.GetRequiredService<NumericVerificationCodes>();
 _ = app.Services.GetRequiredService<AdminAuthenticationSettings>();
 _ = app.Services.GetRequiredService<VendorAuthenticationSettings>();
 _ = app.Services.GetRequiredService<VendorPasswordResetSettings>();
+_ = app.Services.GetRequiredService<VendorRegistrationSettings>();
 
 if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
 {

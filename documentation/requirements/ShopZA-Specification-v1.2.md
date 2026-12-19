@@ -1667,6 +1667,10 @@ POST   /api/v1/vendors/auth/forgot-password    (Public; CSRF required; vendor re
 POST   /api/v1/vendors/auth/reset-password     (Public; CSRF required; vendor recovery must be explicitly enabled)
 GET    /api/v1/vendors/auth/session            (Vendor or VendorStaff; dedicated vendor session)
 POST   /api/v1/vendors/auth/logout             (Vendor or VendorStaff; CSRF required)
+GET    /api/v1/vendors/registration/options   (Public; configured legal text and policy versions)
+POST   /api/v1/vendors/registration           (Public; CSRF and configured legal acceptance required)
+POST   /api/v1/vendors/registration/resend    (Public; CSRF required; generic response)
+POST   /api/v1/vendors/registration/verify    (Public; CSRF and confirmation token required)
 ```
 
 ## 7.2 Customer
