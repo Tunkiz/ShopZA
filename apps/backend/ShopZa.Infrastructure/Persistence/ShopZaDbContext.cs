@@ -20,6 +20,7 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<EmailVerification> EmailVerifications => Set<EmailVerification>();
     public DbSet<VerificationRateLimit> VerificationRateLimits => Set<VerificationRateLimit>();
     public DbSet<VerificationResendCooldown> VerificationResendCooldowns => Set<VerificationResendCooldown>();
+    public DbSet<VendorRoleRequest> VendorRoleRequests => Set<VendorRoleRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,6 +43,12 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
                 Name = "Customer",
                 NormalizedName = "CUSTOMER",
                 ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000002"
+            }, new IdentityRole<Guid>
+            {
+                Id = Guid.Parse("019b3f00-0000-7000-8000-000000000003"),
+                Name = "Vendor",
+                NormalizedName = "VENDOR",
+                ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000004"
             }, new IdentityRole<Guid>
             {
                 Id = Guid.Parse("019b3f00-0000-7000-8000-000000000005"),
@@ -128,6 +135,13 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.HasKey(cooldown => cooldown.EmailKey);
             entity.Property(cooldown => cooldown.EmailKey).HasMaxLength(64);
             entity.HasIndex(cooldown => cooldown.NextAllowedAt);
+        });
+        modelBuilder.Entity<VendorRoleRequest>(entity =>
+        {
+            entity.ToTable("VendorRoleRequests", "identity");
+            entity.HasKey(request => request.UserId);
+            entity.Property(request => request.Status).HasMaxLength(40).IsRequired();
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(request => request.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<OutboxMessage>(entity =>
         {

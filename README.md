@@ -6,7 +6,7 @@ A South African multi-vendor online marketplace. Customers discover, compare and
 
 ## Status
 
-Phase 1 foundation is in progress. Local database, API and frontend checks pass; a hosted CI run remains outstanding. Phase 2 includes customer registration, email verification, sign-in, sign-out and password reset. Other roles and administrator MFA are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
+Phase 1 foundation is in progress. Local database, API and frontend checks pass; a hosted CI run remains outstanding. Phase 2 includes customer registration, email verification, sign-in, sign-out and password reset, a vendor role request API, and administrator MFA and access management. Vendor sign-in and administrator invitations are not implemented. Clickable prototypes are in [`prototype/`](prototype/), including the approved customer registration, verification and session screens and [admin portal](prototype/admin/index.html).
 
 ## Phase 1 local setup
 
@@ -186,6 +186,9 @@ Login is rate-limited per IP and account, and repeated failed passwords trigger 
 On the customer sign-in page, choose **Forgot password?** and enter an invented account's email. The response is the same for eligible and unknown addresses. Open the link in Mailpit, choose a new password and sign in again. Successful reset invalidates existing sessions on their next request. The link can be used once; queued email delivery is retried and an expired or superseded link is not sent.
 
 Development uses `http://localhost:5173` and a 60-minute example lifetime. Outside development, set `PasswordReset__CustomerOrigin` to the trusted HTTPS origin of the customer site (no path, query, credentials or fragment) and `PasswordReset__TokenLifetimeMinutes` to the approved positive lifetime. All API instances must use the same settings and shared data-protection key ring. The reset URL carries its secret in the fragment, which the customer app removes from the address bar; do not copy reset links into logs or support requests. The existing per-IP and per-account request limits are process-local and need a shared store before scaling.
+### Vendor account requests
+
+After applying migrations, an active, verified customer can request a vendor account through `POST /api/v1/auth/vendor-role-request` using their customer session and a fresh antiforgery token. The request belongs to the signed-in user and is idempotent. It records a pending request; it does not grant the Vendor role, create a business or permit selling. A registration screen, approval flow and vendor sign-in are not implemented.
 
 The local mail and unencrypted development data-protection keys are **not for production**. Outside development, configure SMTP with TLS (`Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__From`, `Email__Smtp__EnableSsl`, and credentials if needed) and a private-key certificate via `DataProtection__CertificatePath` and `DataProtection__CertificatePassword`. Keep the key ring and its encryption certificate available across restarts and instances. Rate limits currently use process memory; production needs a shared limiter and trusted-proxy configuration before scaling. Do not store real personal data until the [readiness checklist](documentation/process/readiness-checklist.md) is satisfied.
 
