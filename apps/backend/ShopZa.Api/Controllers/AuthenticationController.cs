@@ -211,6 +211,19 @@ public sealed class AuthenticationController(
             : Problem(statusCode: StatusCodes.Status403Forbidden, title: "Account is not eligible");
     }
 
+    [HttpPost("logout-everywhere")]
+    [Authorize(Roles = "Customer")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> LogoutEverywhere()
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Authentication required");
+        return await sessions.SignOutEverywhereAsync(userId)
+            ? NoContent()
+            : Problem(statusCode: StatusCodes.Status403Forbidden, title: "Account is not eligible");
+    }
+
     [HttpPost("logout")]
     [Authorize]
     [ValidateAntiForgeryToken]

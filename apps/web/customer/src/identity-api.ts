@@ -161,6 +161,10 @@ export async function logoutCustomer(): Promise<void> {
   await post('logout', undefined, 204)
 }
 
+export async function logoutCustomerEverywhere(): Promise<void> {
+  await post('logout-everywhere', undefined, 204)
+}
+
 export async function changeCustomerPassword(data: ChangePassword): Promise<void> {
   await post('change-password', data, 204)
 }

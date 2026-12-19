@@ -9,7 +9,7 @@ status: generated
 
 Base path `/api/v1`. Errors use RFC 9457 `application/problem+json`. Endpoints marked **Idempotency-Key** require that header. The "Access" column is the planned authorization rule: it is enforced on the backend, never only in the frontend (specification section 10.1). Vendor endpoints are resource-scoped: a vendor user can only reach their own vendor, stores, products and orders.
 
-Total endpoints: **109**.
+Total endpoints: **110**.
 
 
 ## 7.1 Authentication
@@ -19,6 +19,7 @@ Total endpoints: **109**.
 | POST | `/api/v1/auth/register` | Identity | Public |  |
 | POST | `/api/v1/auth/login` | Identity | Public |  |
 | POST | `/api/v1/auth/logout` | Identity | Any signed-in user |  |
+| POST | `/api/v1/auth/logout-everywhere` | Identity | Customer | Customer; CSRF required; invalidates all customer sessions |
 | POST | `/api/v1/auth/forgot-password` | Identity | Public |  |
 | POST | `/api/v1/auth/change-password` | Identity | Customer | Customer; CSRF and current password required |
 | POST | `/api/v1/auth/reset-password` | Identity | Public |  |

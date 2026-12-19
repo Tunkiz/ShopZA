@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import type { UseMutationResult } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { Field } from './AuthForm'
@@ -8,9 +9,10 @@ import { AccountNavigation } from './CustomerProfile'
 import { ApiError, changeCustomerPassword, changePasswordSchema } from './identity-api'
 import type { ChangePassword } from './identity-api'
 
-export function CustomerSecurity() {
+export function CustomerSecurity({ signOutEverywhere }: { signOutEverywhere: UseMutationResult<void, Error, void> }) {
   const form = useForm<ChangePassword>({ resolver: zodResolver(changePasswordSchema) })
   const [changed, setChanged] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
   const change = useMutation({ mutationFn: changeCustomerPassword, retry: false, gcTime: 0 })
   useEffect(() => { document.title = 'ShopZA - My account' }, [])
   return <>
@@ -37,16 +39,35 @@ export function CustomerSecurity() {
                 change.error instanceof ApiError && change.error.status === 429 ? 'Too many requests. Please try again later.' :
                   'We could not change your password. Please try again.'
           }</p>}
-          <button className="button" type="submit" disabled={change.isPending}>
+          <button className="button" type="submit" disabled={change.isPending || signOutEverywhere.isPending}>
             {change.isPending ? 'Changing password…' : 'Change password'}
           </button>
         </form>
       </div>
       <div className="panel account-panel">
         <h2>Where you are signed in</h2>
-        <p className="muted">Session management is not available yet.</p>
-        <button className="button ghost" type="button" disabled>Sign out everywhere</button>
+        <p>This device <span className="muted">· Current</span></p>
+        <p className="muted form-hint">Individual device details are not available yet.</p>
+        <button className="button ghost" type="button" disabled={change.isPending} onClick={() => dialog.current?.showModal()}>Sign out everywhere</button>
       </div>
+      <dialog ref={dialog} className="account-dialog" aria-labelledby="sign-out-everywhere-title"
+        onCancel={(event) => { if (signOutEverywhere.isPending) event.preventDefault() }}
+        onClick={(event) => { if (event.target === event.currentTarget && !signOutEverywhere.isPending) dialog.current?.close() }}
+        onClose={() => { if (!signOutEverywhere.isSuccess) signOutEverywhere.reset() }}>
+        <div className="account-dialog-header">
+          <h2 id="sign-out-everywhere-title">Sign out everywhere?</h2>
+          <button type="button" className="account-dialog-close" aria-label="Close" disabled={signOutEverywhere.isPending}
+            onClick={() => dialog.current?.close()}>×</button>
+        </div>
+        <p>You will be signed out on every device, including this one.</p>
+        {signOutEverywhere.isError && <p className="form-error" role="alert">We could not sign you out everywhere. Please try again.</p>}
+        <div className="account-dialog-actions">
+          <button className="button ghost" type="button" autoFocus disabled={signOutEverywhere.isPending} onClick={() => dialog.current?.close()}>Cancel</button>
+          <button className="button dark" type="button" disabled={signOutEverywhere.isPending} onClick={() => signOutEverywhere.mutate()}>
+            {signOutEverywhere.isPending ? 'Signing out…' : 'Sign out everywhere'}
+          </button>
+        </div>
+      </dialog>
     </section>
   </>
 }
