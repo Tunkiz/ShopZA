@@ -20,6 +20,7 @@ public sealed class AuthenticationController(
     IRegistrationService registration,
     ICustomerSessionService sessions,
     IPasswordResetService passwordReset,
+    IVendorRoleRequestService vendorRoleRequests,
     IAntiforgery antiforgery,
     AccountRateLimiter accountRateLimiter,
     VerificationGuessLimiter verificationGuessLimiter,
