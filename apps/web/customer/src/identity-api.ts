@@ -55,6 +55,7 @@ export const changePasswordSchema = z.object({
 })
 export type ChangePassword = z.infer<typeof changePasswordSchema>
 export const customerSessionQueryKey = ['customer-session'] as const
+export const customerDevicesQueryKey = ['customer-devices'] as const
 export const customerProfileQueryKey = ['customer-profile'] as const
 
 export const customerProfileSchema = z.object({
@@ -81,6 +82,15 @@ export class ApiError extends Error {
 }
 
 const csrfSchema = z.object({ token: z.string().min(1) })
+const customerDevicesSchema = z.object({
+  sessions: z.array(z.object({
+    id: z.string().regex(/^[A-F0-9]{64}$/),
+    issuedAt: z.string().refine(value => !Number.isNaN(Date.parse(value))).nullable(),
+    current: z.boolean(),
+    device: z.string().nullable(),
+  })),
+  incomplete: z.boolean(),
+})
 const validationProblemSchema = z.object({
   errors: z.record(z.string(), z.array(z.string())),
 })
@@ -163,6 +173,17 @@ export async function logoutCustomer(): Promise<void> {
 
 export async function logoutCustomerEverywhere(): Promise<void> {
   await post('logout-everywhere', undefined, 204)
+}
+
+export async function getCustomerDevices(signal?: AbortSignal) {
+  const response = await fetch('/api/v1/auth/sessions', { credentials: 'same-origin', cache: 'no-store', signal })
+  if (!response.ok) throw new ApiError(response.status)
+  return customerDevicesSchema.parse(await response.json())
+}
+
+export async function revokeCustomerDevice(id: string): Promise<void> {
+  if (!/^[A-F0-9]{64}$/.test(id)) throw new Error('Invalid session ID')
+  await post(`sessions/${id}/revoke`, undefined, 204)
 }
 
 export async function changeCustomerPassword(data: ChangePassword): Promise<void> {

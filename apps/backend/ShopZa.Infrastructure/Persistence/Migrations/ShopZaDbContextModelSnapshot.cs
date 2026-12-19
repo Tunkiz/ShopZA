@@ -429,13 +429,25 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Portal")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<byte[]>("ProtectedTicket")
                         .IsRequired()
                         .HasColumnType("bytea");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("KeyHash");
 
                     b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UserId", "Portal");
 
                     b.ToTable("CustomerSessions", "identity");
                 });

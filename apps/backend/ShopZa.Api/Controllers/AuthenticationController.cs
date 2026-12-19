@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using ShopZa.Application.Identity;
 using ShopZa.Contracts.Identity;
 using ShopZa.Infrastructure.Identity;
+using ShopZa.Api.Identity;
 
 namespace ShopZa.Api.Controllers;
 
@@ -19,6 +20,7 @@ namespace ShopZa.Api.Controllers;
 public sealed class AuthenticationController(
     IRegistrationService registration,
     ICustomerSessionService sessions,
+    CustomerSessionManagement sessionManagement,
     IPasswordResetService passwordReset,
     IVendorRoleRequestService vendorRoleRequests,
     IAntiforgery antiforgery,
@@ -192,6 +194,36 @@ public sealed class AuthenticationController(
     {
         Response.Headers.CacheControl = "no-store";
         return NoContent();
+    }
+
+    [HttpGet("sessions")]
+    [Authorize(Roles = "Customer")]
+    public async Task<IActionResult> Sessions(CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Authentication required");
+        var current = HttpContext.Items[CustomerTicketStore.CurrentSessionKey] as string
+            ?? throw new InvalidOperationException("The current customer session could not be identified.");
+        var result = await sessionManagement.ListAsync(userId, current, cancellationToken);
+        if (result is not null) return Ok(result);
+        Response.Headers.RetryAfter = "2";
+        return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Session migration in progress; try again");
+    }
+
+    [HttpPost("sessions/{id}/revoke")]
+    [Authorize(Roles = "Customer")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RevokeSession(string id, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Authentication required");
+        var current = HttpContext.Items[CustomerTicketStore.CurrentSessionKey] as string
+            ?? throw new InvalidOperationException("The current customer session could not be identified.");
+        if (id.Length != 64 || !id.All(c => char.IsAsciiHexDigitUpper(c) || char.IsAsciiDigit(c)))
+            return NotFound();
+        return await sessionManagement.RevokeAsync(userId, id, current, cancellationToken) ? NoContent() : NotFound();
     }
 
     [HttpPost("vendor-role-request")]

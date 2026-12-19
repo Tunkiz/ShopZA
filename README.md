@@ -192,6 +192,10 @@ Only active, verified customers without MFA can sign in through this endpoint; t
 
 Login is rate-limited per IP and account, and repeated failed passwords trigger Identity's temporary lockout. These in-memory rate limits require a shared store before scaling. Verification attempts also have a database-backed limit of 60 per minute shared across instances; it can temporarily throttle legitimate users under load. An already-authenticated request may finish after logout. Session records are stored in PostgreSQL with protected tickets; all instances must share the data-protection key ring and its encryption certificate. Signed-in customers can use the header's Sign out action.
 
+Customers can list active customer sessions at `GET /api/v1/auth/sessions` and revoke another customer session at `POST /api/v1/auth/sessions/{id}/revoke` with a fresh antiforgery token. The current session cannot be revoked through that endpoint; use sign-out instead. New sessions retain a coarse browser and operating-system label inside the protected ticket, not a location or full user-agent string. Older sessions may not have a device label.
+
+The session metadata migration preserves existing tickets. Session listing classifies up to 100 older unexpired customer or vendor tickets per request using the shared data-protection key ring. While classification remains incomplete, the API returns 503 and the customer can retry. If a ticket cannot be classified, the list warns that it may be incomplete; use sign-out everywhere and investigate the logged warning. All API instances must be upgraded before relying on a complete list.
+
 ### Customer password reset
 
 On the customer sign-in page, choose **Forgot password?** and enter an invented account's email. The response is the same for eligible and unknown addresses. Open the link in Mailpit, choose a new password and sign in again. Successful reset invalidates existing sessions on their next request. The link can be used once; queued email delivery is retried and an expired or superseded link is not sent.
