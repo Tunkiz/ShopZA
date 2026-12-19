@@ -17,31 +17,52 @@ public sealed class PasswordResetService(
 {
     public const string MessageType = "Identity.CustomerPasswordResetRequested";
     public const string ProtectionPurpose = "ShopZa.PasswordResetOutbox.v1";
+    public const string VendorMessageType = "Identity.VendorPasswordResetRequested";
+    public const string VendorProtectionPurpose = "ShopZa.VendorPasswordResetOutbox.v1";
 
-    public async Task RequestAsync(string email, CancellationToken cancellationToken)
+    public Task RequestAsync(string email, CancellationToken cancellationToken) => RequestAsync(email, false, cancellationToken);
+    public Task RequestVendorAsync(string email, CancellationToken cancellationToken) => RequestAsync(email, true, cancellationToken);
+    public Task<PasswordResetResult> ResetAsync(ResetPasswordRequest request, CancellationToken cancellationToken) =>
+        ResetAsync(request, false, cancellationToken);
+    public Task<PasswordResetResult> ResetVendorAsync(ResetPasswordRequest request, CancellationToken cancellationToken) =>
+        ResetAsync(request, true, cancellationToken);
+
+    public static async Task<bool> IsVendorEligibleAsync(UserManager<ShopZaUser> users, ShopZaUser user)
+    {
+        if (!user.EmailConfirmed || user.Status != "Active" || user.TwoFactorEnabled ||
+            !await users.HasPasswordAsync(user))
+            return false;
+        var roles = await users.GetRolesAsync(user);
+        return (roles.Contains("Vendor") || roles.Contains("VendorStaff")) &&
+            roles.All(role => role is "Customer" or "Vendor" or "VendorStaff");
+    }
+
+    private async Task RequestAsync(string email, bool vendor, CancellationToken cancellationToken)
     {
         var user = await users.FindByEmailAsync(email.Trim());
-        if (user is null || !await CustomerEligibility.IsEligibleAsync(users, user))
+        if (user is null || !(vendor ? await IsVendorEligibleAsync(users, user) :
+            await CustomerEligibility.IsEligibleAsync(users, user)))
             return;
 
         var token = await users.GeneratePasswordResetTokenAsync(user);
         db.OutboxMessages.Add(new OutboxMessage
         {
-            Type = MessageType,
+            Type = vendor ? VendorMessageType : MessageType,
             Payload = JsonSerializer.Serialize(new PasswordResetMessage(
-                user.Id, protection.CreateProtector(ProtectionPurpose).Protect(token)))
+                user.Id, protection.CreateProtector(vendor ? VendorProtectionPurpose : ProtectionPurpose).Protect(token)))
         });
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<PasswordResetResult> ResetAsync(ResetPasswordRequest request, CancellationToken cancellationToken)
+    private async Task<PasswordResetResult> ResetAsync(ResetPasswordRequest request, bool vendor, CancellationToken cancellationToken)
     {
         if (request.UserId is null || request.UserId == Guid.Empty ||
             !EmailVerificationCode.TryDecodeIdentityToken(request.Token, out var token))
             return PasswordResetResult.InvalidLink;
 
         var user = await users.FindByIdAsync(request.UserId.Value.ToString());
-        if (user is null || !await CustomerEligibility.IsEligibleAsync(users, user) ||
+        if (user is null || !(vendor ? await IsVendorEligibleAsync(users, user) :
+            await CustomerEligibility.IsEligibleAsync(users, user)) ||
             !await users.VerifyUserTokenAsync(user, users.Options.Tokens.PasswordResetTokenProvider, "ResetPassword", token))
             return PasswordResetResult.InvalidLink;
 
@@ -55,7 +76,7 @@ public sealed class PasswordResetService(
         if (!result.Succeeded)
             return PasswordResetResult.InvalidLink;
 
-        logger.LogInformation("Customer password reset completed for user {UserId}", user.Id);
+        logger.LogInformation("{Portal} password reset completed for user {UserId}", vendor ? "Vendor" : "Customer", user.Id);
         return PasswordResetResult.Success;
     }
 

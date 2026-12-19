@@ -1,31 +1,15 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-
-class ApiError extends Error {
-  readonly status: number
-
-  constructor(status: number) {
-    super(`Request failed with status ${status}`)
-    this.status = status
-  }
-}
-
-async function post(path: string, data?: { email: string; password: string }) {
-  const csrfResponse = await fetch('/api/v1/vendors/auth/antiforgery', { credentials: 'same-origin', cache: 'no-store' })
-  if (!csrfResponse.ok) throw new ApiError(csrfResponse.status)
-  const csrf: unknown = await csrfResponse.json()
-  if (typeof csrf !== 'object' || csrf === null || !('token' in csrf) || typeof csrf.token !== 'string' || !csrf.token)
-    throw new Error('Invalid antiforgery response')
-  const response = await fetch(`/api/v1/vendors/auth/${path}`, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { ...(data ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': csrf.token },
-    body: data ? JSON.stringify(data) : undefined,
-  })
-  if (response.status !== 204) throw new ApiError(response.status)
-}
+import { ApiError, post } from './identity-api'
+import { PasswordRecovery } from './PasswordRecovery'
 
 function App() {
+  if (window.location.pathname === '/forgot-password' || window.location.pathname === '/reset-password')
+    return <PasswordRecovery reset={window.location.pathname === '/reset-password'} />
+  return <VendorApp />
+}
+
+function VendorApp() {
   const [session, setSession] = useState<'loading' | 'signed-out' | 'signed-in' | 'error'>('loading')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -101,7 +85,8 @@ function App() {
       {error && <p className="login-error" role="alert">{error}</p>}
       <button className="login-button" disabled={pending}>{pending ? 'Signing in...' : 'Continue'}</button>
     </form>
-    <p className="login-recovery">Password recovery and seller registration are not available yet.</p>
+    <p className="login-recovery"><a href="/forgot-password">Forgot password?</a></p>
+    <p className="login-recovery">Seller registration is not available yet.</p>
   </div></div>
 
   return (
