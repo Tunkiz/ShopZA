@@ -113,7 +113,7 @@ The admin portal signs in with password followed by an authenticator code. `GET 
 
 The server defines `AdminAccess` for Administrator and SuperAdministrator actions and `SuperAdminAccess` for SuperAdministrator-only actions. Both require an authenticated identity with the role and `amr=mfa` claim together. Administrator sign-in issues that claim only after successful two-step verification; admin endpoints must apply the appropriate policy and any resource-specific checks.
 
-Administrators can list admin users. SuperAdministrators can disable, enable, or change another administrator's role through the API with a written audit reason of at least 10 characters; they cannot change their own access or role. Access and role changes invalidate existing admin sessions without disabling the person's customer account. Invitations and the role-change UI are not yet available.
+Administrators can list admin users. SuperAdministrators can disable, enable, or change another administrator's role in the admin portal with a written audit reason of at least 10 characters; they cannot change their own access or role. Access and role changes invalidate existing admin sessions without disabling the person's customer account. Invitations are not yet available.
 
 ### Vendor sign-in
 
@@ -182,7 +182,7 @@ Set `SHOPZA_TEST_SMTP=true` alongside `SHOPZA_TEST_CONNECTION` to run the regist
 
 ### Customer session API
 
-Only active, verified customer-only accounts without MFA can sign in through this endpoint; vendor and administrator sign-in are not implemented. Use an invented, verified test account and a fresh antiforgery token with the same HTTPS client session:
+Only active, verified customers without MFA can sign in through this endpoint; their only additional roles may be Vendor or VendorStaff. Use an invented, verified test account and a fresh antiforgery token with the same HTTPS client session:
 
 1. `GET /api/v1/auth/antiforgery`, then `POST /api/v1/auth/login` with `{ "email": "...", "password": "..." }` and the `X-CSRF-TOKEN` header. Success is `204`; invalid credentials or an ineligible account return the same `401` response, and throttling returns `429`.
 2. `GET /api/v1/auth/session` returns `204` when authenticated and `401` otherwise. The session cookie is secure, HTTP-only, host-only and not persistent across browser sessions.
@@ -197,7 +197,7 @@ On the customer sign-in page, choose **Forgot password?** and enter an invented 
 Development uses `http://localhost:5173` and a 60-minute example lifetime. Outside development, set `PasswordReset__CustomerOrigin` to the trusted HTTPS origin of the customer site (no path, query, credentials or fragment) and `PasswordReset__TokenLifetimeMinutes` to the approved positive lifetime. All API instances must use the same settings and shared data-protection key ring. The reset URL carries its secret in the fragment, which the customer app removes from the address bar; do not copy reset links into logs or support requests. The existing per-IP and per-account request limits are process-local and need a shared store before scaling.
 ### Vendor account requests
 
-After applying migrations, an active, verified customer can request a vendor account through `POST /api/v1/auth/vendor-role-request` using their customer session and a fresh antiforgery token. The request belongs to the signed-in user and is idempotent. It records a pending request; it does not grant the Vendor role, create a business or permit selling. A registration screen, approval flow and vendor sign-in are not implemented.
+After applying migrations, an active, verified customer can request a vendor account through `POST /api/v1/auth/vendor-role-request` using their customer session and a fresh antiforgery token. The request belongs to the signed-in user and is idempotent. It records a pending request; it does not grant the Vendor role, create a business or permit selling. A vendor registration screen and approval flow are not implemented; vendor sign-in remains disabled by default.
 
 ### Customer profile
 

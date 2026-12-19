@@ -3,19 +3,25 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { AdminApiError, adminUsersQueryKey, changeAdminAccess, getAdminUsers } from './identity-api'
+import { AdminApiError, adminUsersQueryKey, changeAdminAccess, changeAdminRole, getAdminUsers } from './identity-api'
 import type { AdminUser } from './identity-api'
 
 const reasonSchema = z.object({ reason: z.string().trim().min(10, 'Enter at least 10 characters.').max(1000) })
 type Reason = z.infer<typeof reasonSchema>
 
-function ChangeAccessDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
+function ChangeAdminDialog({ user, action, onClose }: { user: AdminUser; action: 'access' | 'role'; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const queryClient = useQueryClient()
   const form = useForm<Reason>({ resolver: zodResolver(reasonSchema) })
   const disable = user.status === 'Active'
+  const newRole = user.role === 'Administrator' ? 'SuperAdministrator' : 'Administrator'
+  const title = action === 'role' ? `Change ${user.firstName} ${user.lastName}'s role?`
+    : `${disable ? 'Disable' : 'Enable'} ${user.firstName} ${user.lastName}?`
+  const change = action === 'role' ? 'role' : 'access'
   const mutation = useMutation({
-    mutationFn: ({ reason }: Reason) => changeAdminAccess(user.id, disable, reason),
+    mutationFn: ({ reason }: Reason) => action === 'role'
+      ? changeAdminRole(user.id, newRole, reason)
+      : changeAdminAccess(user.id, disable, reason),
     retry: false,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: adminUsersQueryKey })
@@ -30,7 +36,8 @@ function ChangeAccessDialog({ user, onClose }: { user: AdminUser; onClose: () =>
 
   return <dialog ref={dialog} className="admin-dialog" aria-labelledby="access-dialog-title"
     onCancel={(event) => { event.preventDefault(); if (!mutation.isPending) { dialog.current?.close(); onClose() } }}>
-    <h2 id="access-dialog-title">{disable ? 'Disable' : 'Enable'} {user.firstName} {user.lastName}?</h2>
+    <h2 id="access-dialog-title">{title}</h2>
+    {action === 'role' && <p>Change role from {user.role} to {newRole}. This signs them out of the admin portal.</p>}
     <form onSubmit={form.handleSubmit((value) => mutation.mutate(value))} noValidate>
       <label className="login-field" htmlFor="reason"><span>Reason</span>
         <textarea id="reason" autoFocus maxLength={1000} aria-invalid={!!form.formState.errors.reason}
@@ -39,13 +46,13 @@ function ChangeAccessDialog({ user, onClose }: { user: AdminUser; onClose: () =>
       </label>
       {mutation.isError && <p className="login-error" role="alert">{
         mutation.error instanceof AdminApiError && mutation.error.status === 409
-          ? 'Access could not be changed. Refresh the list and try again.'
-          : 'We could not change access. Please try again.'
+          ? `${change === 'role' ? 'Role' : 'Access'} could not be changed. Refresh the list and try again.`
+          : `We could not change ${change}. Please try again.`
       }</p>}
       <div className="dialog-actions">
         <button type="button" className="admin-button ghost" onClick={() => { dialog.current?.close(); onClose() }} disabled={mutation.isPending}>Cancel</button>
-        <button type="submit" className={`admin-button${disable ? ' dark' : ''}`} disabled={mutation.isPending}>
-          {mutation.isPending ? 'Saving…' : disable ? 'Disable admin' : 'Enable admin'}
+        <button type="submit" className={`admin-button${action === 'access' && disable ? ' dark' : ''}`} disabled={mutation.isPending}>
+          {mutation.isPending ? 'Saving…' : action === 'role' ? 'Change role' : disable ? 'Disable admin' : 'Enable admin'}
         </button>
       </div>
     </form>
@@ -54,7 +61,7 @@ function ChangeAccessDialog({ user, onClose }: { user: AdminUser; onClose: () =>
 
 export function AdminUsers() {
   const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<AdminUser | null>(null)
+  const [selected, setSelected] = useState<{ user: AdminUser; action: 'access' | 'role' } | null>(null)
   const users = useQuery({
     queryKey: [...adminUsersQueryKey, page],
     queryFn: ({ signal }) => getAdminUsers(page, signal),
@@ -90,7 +97,8 @@ export function AdminUsers() {
               <td>{user.lastSignIn ? new Date(user.lastSignIn).toLocaleString('en-ZA') : 'Never'}</td><td>{user.status}</td>
               <td>{user.isCurrentUser ? 'You' : !users.data.canManage ? <span className="admin-muted">SuperAdministrator only</span>
                 : !user.canChangeAccess ? <span className="admin-muted">Account inactive</span>
-                  : <button className="admin-button ghost small" onClick={() => setSelected(user)}>{user.status === 'Active' ? 'Disable' : 'Enable'}</button>}</td>
+                  : <><button className="admin-button ghost small" onClick={() => setSelected({ user, action: 'access' })}>{user.status === 'Active' ? 'Disable' : 'Enable'}</button>{' '}
+                    <button className="admin-button ghost small" aria-label={`Change role for ${user.firstName} ${user.lastName}`} onClick={() => setSelected({ user, action: 'role' })}>Change role</button></>}</td>
             </tr>)}</tbody>
           </table></div>}
         <div className="admin-pagination">
@@ -101,6 +109,6 @@ export function AdminUsers() {
       </>}
     </div>
     <p className="admin-muted">There is no default administrator. The first SuperAdministrator is created once, during setup, with a strong password and two-step sign-in. Nobody can be given a password by someone else.</p>
-    {selected && <ChangeAccessDialog user={selected} onClose={() => setSelected(null)} />}
+    {selected && <ChangeAdminDialog user={selected.user} action={selected.action} onClose={() => setSelected(null)} />}
   </section>
 }

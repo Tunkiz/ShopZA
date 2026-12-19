@@ -22,12 +22,12 @@ export class AdminApiError extends Error {
 
 const csrfSchema = z.object({ token: z.string().min(1) })
 
-async function post(path: string, data?: Credentials | Code | { reason: string }): Promise<void> {
+async function write(path: string, method: 'POST' | 'PUT', data?: Credentials | Code | { reason: string; role?: AdminUser['role'] }): Promise<void> {
   const csrfResponse = await fetch('/api/v1/admin/auth/antiforgery', { credentials: 'same-origin', cache: 'no-store' })
   if (!csrfResponse.ok) throw new AdminApiError(csrfResponse.status)
   const csrf = csrfSchema.parse(await csrfResponse.json())
   const response = await fetch(path, {
-    method: 'POST',
+    method,
     credentials: 'same-origin',
     headers: {
       ...(data ? { 'Content-Type': 'application/json' } : {}),
@@ -38,9 +38,9 @@ async function post(path: string, data?: Credentials | Code | { reason: string }
   if (response.status !== 204) throw new AdminApiError(response.status)
 }
 
-export const beginAdminSignIn = (data: Credentials) => post('/api/v1/admin/auth/login', data)
-export const verifyAdminSignIn = (data: Code) => post('/api/v1/admin/auth/verify', data)
-export const signOutAdmin = () => post('/api/v1/admin/auth/logout')
+export const beginAdminSignIn = (data: Credentials) => write('/api/v1/admin/auth/login', 'POST', data)
+export const verifyAdminSignIn = (data: Code) => write('/api/v1/admin/auth/verify', 'POST', data)
+export const signOutAdmin = () => write('/api/v1/admin/auth/logout', 'POST')
 
 const adminUsersSchema = z.object({
   users: z.array(z.object({
@@ -71,7 +71,11 @@ export async function getAdminUsers(page: number, signal?: AbortSignal) {
 }
 
 export function changeAdminAccess(id: string, disabled: boolean, reason: string) {
-  return post(`/api/v1/admin/users/${encodeURIComponent(id)}/${disabled ? 'disable' : 'enable'}`, { reason })
+  return write(`/api/v1/admin/users/${encodeURIComponent(id)}/${disabled ? 'disable' : 'enable'}`, 'POST', { reason })
+}
+
+export function changeAdminRole(id: string, role: AdminUser['role'], reason: string) {
+  return write(`/api/v1/admin/users/${encodeURIComponent(id)}/role`, 'PUT', { role, reason })
 }
 
 export async function getAdminSession(signal?: AbortSignal): Promise<boolean> {
