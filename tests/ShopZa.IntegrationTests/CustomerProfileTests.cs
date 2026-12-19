@@ -17,7 +17,7 @@ namespace ShopZa.IntegrationTests;
 public sealed class CustomerProfileTests
 {
     [PostgreSqlFact]
-    public async Task ChangingPasswordRequiresCurrentPasswordAndRevokesAllSessions()
+    public async Task ChangingPasswordRotatesCurrentSessionAndRevokesOtherSessions()
     {
         using var factory = new ShopZaApiFactory(Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!);
         using var scope = factory.Services.CreateScope();
@@ -54,10 +54,23 @@ public sealed class CustomerProfileTests
             Assert.Equal(HttpStatusCode.UnprocessableEntity, (await first.PostAsJsonAsync("/api/v1/auth/change-password",
                 new { currentPassword = "ValidPass1!", newPassword = "weak" })).StatusCode);
             Assert.Equal(HttpStatusCode.NoContent, (await second.GetAsync("/api/v1/auth/session")).StatusCode);
-            Assert.Equal(HttpStatusCode.NoContent, (await first.PostAsJsonAsync("/api/v1/auth/change-password",
-                new { currentPassword = "ValidPass1!", newPassword = "ChangedPass1!" })).StatusCode);
-            Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/api/v1/auth/session")).StatusCode);
+            using var changed = await first.PostAsJsonAsync("/api/v1/auth/change-password",
+                new { currentPassword = "ValidPass1!", newPassword = "ChangedPass1!" });
+            Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+            var renewedCookie = Assert.Single(changed.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith("__Host-ShopZa.Session=", StringComparison.Ordinal)).Split(';')[0];
+            Assert.NotEqual(cookies[0], renewedCookie);
+            cookies.Add(renewedCookie);
+            Assert.Equal(HttpStatusCode.NoContent, (await first.GetAsync("/api/v1/auth/session")).StatusCode);
             Assert.Equal(HttpStatusCode.Unauthorized, (await second.GetAsync("/api/v1/auth/session")).StatusCode);
+            using (var replay = factory.CreateClient(new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost"), HandleCookies = false
+            }))
+            {
+                replay.DefaultRequestHeaders.Add("Cookie", cookies[0]);
+                Assert.Equal(HttpStatusCode.Unauthorized, (await replay.GetAsync("/api/v1/auth/session")).StatusCode);
+            }
             await SetCsrfAsync(anonymous);
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/v1/auth/login",
                 new { email = user.Email, password = "ValidPass1!" })).StatusCode);

@@ -18,7 +18,7 @@ function renderProfile() {
 }
 
 describe('customer profile', () => {
-  it('changes the password with CSRF and shows confirmation after signing out', async () => {
+  it('changes the password with CSRF and keeps the current session', async () => {
     const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
       if (url.endsWith('/session')) return new Response(null, { status: 204 })
       if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
@@ -33,8 +33,10 @@ describe('customer profile', () => {
     await user.type(await screen.findByLabelText('Current password'), 'ValidPass1!')
     await user.type(screen.getByLabelText('New password'), 'ChangedPass1!')
     await user.click(screen.getByRole('button', { name: 'Change password' }))
-    expect(await screen.findByText('Your password has been changed. Please sign in again.')).toBeTruthy()
-    expect(window.location.pathname).toBe('/login')
+    expect(await screen.findByText('Password changed. Other devices were signed out.')).toBeTruthy()
+    expect(window.location.pathname).toBe('/account/security')
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+    expect((screen.getByLabelText('Current password') as HTMLInputElement).value).toBe('')
     const action = fetchMock.mock.calls.find(([url]) => url.endsWith('/change-password'))
     expect(JSON.parse(String(action?.[1]?.body))).toEqual({ currentPassword: 'ValidPass1!', newPassword: 'ChangedPass1!' })
     expect(new Headers(action?.[1]?.headers).get('X-CSRF-TOKEN')).toBe('csrf-token')

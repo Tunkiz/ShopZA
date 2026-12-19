@@ -171,9 +171,13 @@ public sealed class AuthenticationController(
         if (!lease.IsAcquired)
             return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Too many requests");
         var result = await passwordReset.ChangeAsync(userId, request);
+        if (result == PasswordChangeResult.Success)
+        {
+            await sessions.RenewAfterPasswordChangeAsync(userId);
+            return NoContent();
+        }
         return result switch
         {
-            PasswordChangeResult.Success => NoContent(),
             PasswordChangeResult.Forbidden => Problem(statusCode: StatusCodes.Status403Forbidden, title: "Account is not eligible"),
             PasswordChangeResult.InvalidCurrentPassword => Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid current password"),
             PasswordChangeResult.InvalidNewPassword => Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "Password does not meet requirements"),
