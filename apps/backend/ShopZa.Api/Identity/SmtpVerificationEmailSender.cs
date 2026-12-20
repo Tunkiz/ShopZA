@@ -5,7 +5,7 @@ using ShopZa.Application.Identity;
 namespace ShopZa.Api.Identity;
 
 public sealed class SmtpVerificationEmailSender(IConfiguration configuration, IHostEnvironment environment)
-    : IVerificationEmailSender, IPasswordResetEmailSender, IVendorRegistrationEmailSender
+    : IVerificationEmailSender, IPasswordResetEmailSender, IVendorRegistrationEmailSender, IAdminInvitationEmailSender
 {
     public Task SendAsync(string email, string verificationCode, CancellationToken cancellationToken) =>
         SendMessageAsync(email, "Verify your ShopZA email",
@@ -20,6 +20,18 @@ public sealed class SmtpVerificationEmailSender(IConfiguration configuration, IH
     Task IVendorRegistrationEmailSender.SendAsync(string email, string link, CancellationToken cancellationToken) =>
         SendMessageAsync(email, "Confirm your ShopZA vendor email",
             $"Confirm your email to request a vendor account:\n\n{link}\n\nIf you did not request this, ignore this email.",
+            cancellationToken);
+
+    Task IAdminInvitationEmailSender.SendInvitationAsync(string email, string link, string role,
+        CancellationToken cancellationToken) =>
+        SendMessageAsync(email, "Invitation to ShopZA administration",
+            $"A SuperAdministrator invited you to ShopZA as {role}.\n\nUse this one-time link within the configured invitation period to choose your password and set up two-step sign-in:\n\n{link}\n\nIf you were not expecting this invitation, ignore this email.",
+            cancellationToken);
+
+    Task IAdminInvitationEmailSender.SendMfaRecoveryAsync(string email, string link,
+        CancellationToken cancellationToken) =>
+        SendMessageAsync(email, "ShopZA administrator sign-in recovery",
+            $"A SuperAdministrator requested a reset of your administrator authenticator. Your administrator access is temporarily disabled.\n\nUse this one-time link within the configured recovery period, confirm your current password, and set up a new authenticator:\n\n{link}\n\nIf you did not request this, contact another ShopZA SuperAdministrator.",
             cancellationToken);
 
     private async Task SendMessageAsync(string email, string subject, string body, CancellationToken cancellationToken)

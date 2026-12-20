@@ -343,6 +343,79 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid?>("EnrollingUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InvitedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsMfaRecovery")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid?>("TargetUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnrollingUserId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("InvitedBy");
+
+                    b.HasIndex("NormalizedEmail");
+
+                    b.HasIndex("TargetUserId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("AdminInvitations", "identity");
+                });
+
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminMfaChallenge", b =>
                 {
                     b.Property<string>("KeyHash")
@@ -367,6 +440,20 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("AdminMfaChallenges", "identity");
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminMfaRecoveryCode", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("UserId", "CodeHash");
+
+                    b.ToTable("AdminMfaRecoveryCodes", "identity");
                 });
 
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminSecurityEvent", b =>
@@ -739,7 +826,35 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminInvitation", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
+                        .WithMany()
+                        .HasForeignKey("EnrollingUserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
+                        .WithMany()
+                        .HasForeignKey("InvitedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminMfaChallenge", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.AdminMfaRecoveryCode", b =>
                 {
                     b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
                         .WithMany()

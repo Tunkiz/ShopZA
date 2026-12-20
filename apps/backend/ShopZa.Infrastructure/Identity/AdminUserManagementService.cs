@@ -41,6 +41,16 @@ public sealed class AdminUserManagementService(
             .GroupBy(item => item.ActorId)
             .Select(group => new { UserId = group.Key, Last = group.Max(item => item.CreatedAt) })
             .ToDictionaryAsync(item => item.UserId, item => item.Last, cancellationToken);
+        var invitations = canManage
+            ? await db.AdminInvitations.AsNoTracking()
+                .Where(invitation => invitation.AcceptedAt == null && invitation.RevokedAt == null &&
+                    invitation.ExpiresAt > DateTimeOffset.UtcNow && !invitation.IsMfaRecovery)
+                .OrderBy(invitation => invitation.ExpiresAt)
+                .Take(PageSize)
+                .Select(invitation => new AdminInvitationSummary(
+                    invitation.Id, invitation.Email, invitation.Role, invitation.ExpiresAt))
+                .ToListAsync(cancellationToken)
+            : [];
         db.AdminSecurityEvents.Add(new AdminSecurityEvent
         {
             Id = Guid.CreateVersion7(),
@@ -54,7 +64,7 @@ public sealed class AdminUserManagementService(
             user.IsSuper ? "SuperAdministrator" : "Administrator", user.TwoFactorEnabled,
             user.Status != "Active" ? user.Status : user.AdminAccessDisabled ? "Disabled" : "Active",
             lastSignIns.TryGetValue(user.Id, out var last) ? last : null, user.Id == actorId, user.Status == "Active")).ToArray(),
-            page, hasMore, canManage);
+            invitations, page, hasMore, canManage);
     }
 
     public async Task<AdminAccessChangeResult> SetDisabledAsync(Guid actorId, string securityStamp, int accessVersion,

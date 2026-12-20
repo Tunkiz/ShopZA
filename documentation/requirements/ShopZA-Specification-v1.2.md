@@ -1208,6 +1208,32 @@ Store money in ZAR for the initial release, but keep currency explicit in the mo
 - UserId
 - RoleId
 
+### AdminInvitations
+
+- Id
+- Email
+- NormalizedEmail
+- Role
+- InvitedBy
+- TargetUserId, nullable
+- Reason
+- TokenHash
+- CreatedAt
+- ExpiresAt
+- RevokedAt, nullable
+- AcceptedAt, nullable
+- EnrollingUserId, nullable
+- IsMfaRecovery
+
+Invitation and MFA recovery tokens are random, single-use, stored only as hashes, and expire within the configured maximum lifetime. The invitation email contains the protected token only in the URL fragment. New administrator roles are granted only after password selection and authenticator verification. Recovery requests are initiated by another SuperAdministrator, are audited with a reason, invalidate active sessions, and temporarily disable admin access until the target verifies a new authenticator.
+
+### AdminMfaRecoveryCodes
+
+- UserId
+- CodeHash
+
+Recovery codes are random, single-use, stored only as hashes, and shown once after enrollment or initial administrator setup.
+
 ### CustomerAddresses
 
 - Id
@@ -1802,9 +1828,13 @@ Vendors never send a free-form status. Each action endpoint maps to exactly one 
 
 ```text
 GET  /api/v1/admin/users                         (Administrator or SuperAdministrator; paginated)
+POST /api/v1/admin/users/invitations             (SuperAdministrator; CSRF and audit reason required)
+POST /api/v1/admin/users/{id}/mfa-recovery       (SuperAdministrator; CSRF and audit reason required; rejects self-recovery and locking out the last active SuperAdministrator)
 POST /api/v1/admin/users/{id}/disable            (SuperAdministrator; CSRF and audit reason required)
 POST /api/v1/admin/users/{id}/enable             (SuperAdministrator; CSRF and audit reason required)
 PUT  /api/v1/admin/users/{id}/role               (SuperAdministrator; CSRF and audit reason required; Administrator or SuperAdministrator role; rejects self-changes and revokes existing admin sessions)
+POST /api/v1/admin/auth/invitation/enrollment    (Public; CSRF and valid, unexpired single-use invitation token)
+POST /api/v1/admin/auth/invitation/confirm       (Public; CSRF, valid invitation token and authenticator code)
 
 GET  /api/v1/admin/vendors
 POST /api/v1/admin/vendors/{id}/approve

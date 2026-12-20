@@ -33,6 +33,9 @@ builder.Services.AddSingleton(services =>
 builder.Services.AddSingleton(services =>
     AdminAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton(services =>
+    AdminInvitationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>(),
+        services.GetRequiredService<IHostEnvironment>()));
+builder.Services.AddSingleton(services =>
     VendorAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton(services =>
     VendorPasswordResetSettings.FromConfiguration(services.GetRequiredService<IConfiguration>(),
@@ -283,6 +286,7 @@ builder.Services.AddScoped<IVendorRegistrationService, VendorRegistrationService
 builder.Services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
 builder.Services.AddScoped<IAdminUserManagementService, AdminUserManagementService>();
 builder.Services.AddScoped<AdminAuthenticationService>();
+builder.Services.AddScoped<AdminInvitationService>();
 builder.Services.AddScoped<VendorAuthenticationService>();
 builder.Services.AddScoped<VendorMfaService>();
 builder.Services.AddSingleton<NumericVerificationCodes>();
@@ -296,9 +300,11 @@ builder.Services.AddScoped<IVendorRoleRequestService, VendorRoleRequestService>(
 builder.Services.AddScoped<IVerificationEmailSender, SmtpVerificationEmailSender>();
 builder.Services.AddScoped<IPasswordResetEmailSender, SmtpVerificationEmailSender>();
 builder.Services.AddScoped<IVendorRegistrationEmailSender, SmtpVerificationEmailSender>();
+builder.Services.AddScoped<IAdminInvitationEmailSender, SmtpVerificationEmailSender>();
 builder.Services.AddHostedService<VerificationOutboxWorker>();
 builder.Services.AddHostedService<PasswordResetOutboxWorker>();
 builder.Services.AddHostedService<VendorRegistrationOutboxWorker>();
+builder.Services.AddHostedService<AdminInvitationOutboxWorker>();
 healthChecks.AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"]);
 
 static string GetConnectionString(IServiceProvider services)
@@ -340,6 +346,7 @@ static void ConfigureVendorCookie(CookieAuthenticationOptions options)
 var app = builder.Build();
 _ = app.Services.GetRequiredService<NumericVerificationCodes>();
 _ = app.Services.GetRequiredService<AdminAuthenticationSettings>();
+_ = app.Services.GetRequiredService<AdminInvitationSettings>();
 _ = app.Services.GetRequiredService<VendorAuthenticationSettings>();
 _ = app.Services.GetRequiredService<VendorPasswordResetSettings>();
 _ = app.Services.GetRequiredService<VendorRegistrationSettings>();

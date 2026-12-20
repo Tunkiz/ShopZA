@@ -17,6 +17,8 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<AdminSession> AdminSessions => Set<AdminSession>();
     public DbSet<AdminAuthenticationState> AdminAuthenticationStates => Set<AdminAuthenticationState>();
     public DbSet<AdminMfaChallenge> AdminMfaChallenges => Set<AdminMfaChallenge>();
+    public DbSet<AdminInvitation> AdminInvitations => Set<AdminInvitation>();
+    public DbSet<AdminMfaRecoveryCode> AdminMfaRecoveryCodes => Set<AdminMfaRecoveryCode>();
     public DbSet<EmailVerification> EmailVerifications => Set<EmailVerification>();
     public DbSet<VerificationRateLimit> VerificationRateLimits => Set<VerificationRateLimit>();
     public DbSet<VerificationResendCooldown> VerificationResendCooldowns => Set<VerificationResendCooldown>();
@@ -132,6 +134,32 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.Property(challenge => challenge.SecurityStamp).HasMaxLength(256).IsRequired();
             entity.HasIndex(challenge => challenge.ExpiresAt);
             entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(challenge => challenge.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AdminInvitation>(entity =>
+        {
+            entity.ToTable("AdminInvitations", "identity");
+            entity.HasKey(invitation => invitation.Id);
+            entity.Property(invitation => invitation.Email).HasMaxLength(256).IsRequired();
+            entity.Property(invitation => invitation.NormalizedEmail).HasMaxLength(256).IsRequired();
+            entity.Property(invitation => invitation.Role).HasMaxLength(40).IsRequired();
+            entity.Property(invitation => invitation.Reason).HasMaxLength(1000).IsRequired();
+            entity.Property(invitation => invitation.TokenHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(invitation => invitation.TokenHash).IsUnique();
+            entity.HasIndex(invitation => invitation.NormalizedEmail);
+            entity.HasIndex(invitation => invitation.ExpiresAt);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(invitation => invitation.InvitedBy)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(invitation => invitation.TargetUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(invitation => invitation.EnrollingUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AdminMfaRecoveryCode>(entity =>
+        {
+            entity.ToTable("AdminMfaRecoveryCodes", "identity");
+            entity.HasKey(code => new { code.UserId, code.CodeHash });
+            entity.Property(code => code.CodeHash).HasMaxLength(64).IsRequired();
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(code => code.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles", "identity");
         modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims", "identity");

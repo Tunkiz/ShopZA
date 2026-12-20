@@ -21,12 +21,26 @@ erDiagram
     uuid UserId PK,FK
     uuid RoleId PK,FK
   }
+  AdminInvitations {
+    uuid Id PK
+    uuid InvitedBy FK
+    uuid TargetUserId FK
+    uuid EnrollingUserId FK
+  }
+  AdminMfaRecoveryCodes {
+    uuid Id PK
+    uuid UserId FK
+  }
   CustomerAddresses {
     uuid Id PK
     uuid CustomerId FK
   }
   Users ||--o{ UserRoles : "UserId"
   Roles ||--o{ UserRoles : "RoleId"
+  Users ||--o{ AdminInvitations : "InvitedBy"
+  Users ||--o{ AdminInvitations : "TargetUserId"
+  Users ||--o{ AdminInvitations : "EnrollingUserId"
+  Users ||--o{ AdminMfaRecoveryCodes : "UserId"
   Users ||--o{ CustomerAddresses : "CustomerId"
 ```
 
