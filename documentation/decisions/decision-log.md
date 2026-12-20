@@ -36,7 +36,7 @@ Updated: 18 December 2026. Source of the open items: specification section 18.
 | O6 | Vendor acceptance | Payment before or after vendor acceptance (authorise and capture); acceptance window length | Phase 6 | Order lifecycle, checkout | Affects the status table in ADR-0005 |
 | O7 | Stock reservations | Reservation expiry, release rules, per-store safety buffer | Phase 6 | Checkout, inventory | Make them configuration |
 | O8 | Product moderation | Initially require approval for new products in every category; product identity and image edits require re-review, while price and stock changes are immediate. Revisit category exceptions after launch. | Phase 4 | Catalogue | Initial policy |
-| O9 | Customer location and coverage | Location selection, discovery preferences, vendors outside delivery area | Phase 5 | Discovery | |
+| O9 | Customer location and coverage | Manual city/province preference; national discovery stays available; delivery coverage is only confirmed against configured matching service areas. Geo-location and saved-address coverage matching are deferred. | Phase 5 | Discovery | [ADR-0014](0014-customer-location-and-coverage.md) |
 | O10 | Guest shopping | Can customers shop before registering | Phase 6 | Cart, checkout, auth | Guest carts need `GuestToken` and a merge endpoint |
 | O11 | Returns | Return, cancellation and refund policy honouring the 7-day cooling-off right | Phase 6 | Orders, refunds, legal pages | Needs a lawyer |
 | O12 | Product matching | Exact GTIN suggestions reviewed and manually assigned by administrators to curated Product Groups; no fuzzy or automatic grouping. | Phase 4 | Catalogue, compare view | [ADR-0010](0010-product-matching.md) accepted |

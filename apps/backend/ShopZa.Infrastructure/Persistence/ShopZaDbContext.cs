@@ -44,6 +44,7 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("platform");
+        modelBuilder.HasPostgresExtension("pg_trgm");
         modelBuilder.Entity<ShopZaUser>(entity =>
         {
             entity.ToTable("Users", "identity");
@@ -298,6 +299,7 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.Property(store => store.Status).HasMaxLength(40).IsRequired();
             entity.Property(store => store.ReviewReason).HasMaxLength(1000);
             entity.HasIndex(store => store.Slug).IsUnique();
+            entity.HasIndex(store => store.Name).HasMethod("GIN").HasOperators("gin_trgm_ops");
             entity.HasIndex(store => new { store.VendorId, store.Status });
             entity.HasOne<Vendor>().WithMany().HasForeignKey(store => store.VendorId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -346,11 +348,22 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.Property(product => product.CompareAtPrice).HasPrecision(12, 2);
             entity.Property(product => product.VatCategory).HasMaxLength(20).IsRequired();
             entity.Property(product => product.Status).HasMaxLength(40).IsRequired();
+            entity.Property(product => product.SearchVector)
+                .HasColumnType("tsvector")
+                .HasComputedColumnSql(
+                    "setweight(to_tsvector('simple', coalesce(\"Name\", '')), 'A') || " +
+                    "setweight(to_tsvector('simple', coalesce(\"Brand\", '')), 'B') || " +
+                    "setweight(to_tsvector('simple', coalesce(\"Sku\", '')), 'B') || " +
+                    "setweight(to_tsvector('simple', coalesce(\"Description\", '')), 'C')", stored: true);
             entity.Property(product => product.ReviewReason).HasMaxLength(1000);
             entity.HasIndex(product => product.Slug).IsUnique();
             entity.HasIndex(product => new { product.StoreId, product.Sku }).IsUnique();
             entity.HasIndex(product => new { product.Status, product.UpdatedAt });
             entity.HasIndex(product => product.Gtin);
+            entity.HasIndex(product => product.SearchVector).HasMethod("GIN");
+            entity.HasIndex(product => product.Name).HasMethod("GIN").HasOperators("gin_trgm_ops");
+            entity.HasIndex(product => product.Brand).HasMethod("GIN").HasOperators("gin_trgm_ops")
+                .HasFilter("\"Brand\" IS NOT NULL");
             entity.HasAlternateKey(product => new { product.Id, product.StoreId });
             entity.HasOne<Store>().WithMany().HasForeignKey(product => product.StoreId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Category>().WithMany().HasForeignKey(product => product.CategoryId).OnDelete(DeleteBehavior.Restrict);

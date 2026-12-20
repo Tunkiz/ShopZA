@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ShopZa.Application.Catalogue;
 using ShopZa.Contracts.Catalogue;
+using ShopZa.Contracts.Discovery;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
 
@@ -78,6 +79,16 @@ public sealed class CatalogueTests
                     City = "Johannesburg", Province = "Gauteng", PhoneNumber = "+27115550101",
                     MainCategory = "Food", CollectionEnabled = true, OperatingHours = "{}",
                     Status = "Approved", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+                });
+                db.StoreServiceAreas.Add(new StoreServiceArea
+                {
+                    Id = Guid.NewGuid(), StoreId = storeId, AreaType = "Province",
+                    AreaValue = "Gauteng", IsActive = true
+                });
+                db.StoreServiceAreas.Add(new StoreServiceArea
+                {
+                    Id = Guid.NewGuid(), StoreId = secondStoreId, AreaType = "Suburb",
+                    AreaValue = "Johannesburg", IsActive = true
                 });
                 db.VendorUsers.Add(new VendorUser
                 {
@@ -154,6 +165,52 @@ public sealed class CatalogueTests
                     await service.ReviewProductAsync(adminUserId, secondProductId, true, null, CancellationToken.None));
                 Assert.Equal(CatalogueResult.Success,
                     await service.AssignProductGroupAsync(secondProductId, groupId, CancellationToken.None));
+
+                using var descriptionSearch = await client.GetAsync(
+                    "/api/v1/discovery/products?search=sealed%20whole%20milk&pageSize=10");
+                Assert.Equal(HttpStatusCode.OK, descriptionSearch.StatusCode);
+                var descriptionResults = await descriptionSearch.Content.ReadFromJsonAsync<DiscoveryProductPage>();
+                Assert.NotNull(descriptionResults);
+                Assert.Contains(descriptionResults.Items, result => result.Id == productId);
+                Assert.Contains(descriptionResults.Items, result => result.OfferCount == 2);
+
+                using var storeSearch = await client.GetAsync(
+                    "/api/v1/discovery/products?search=Test%20Foods%20Store");
+                Assert.Equal(HttpStatusCode.OK, storeSearch.StatusCode);
+                var storeResults = await storeSearch.Content.ReadFromJsonAsync<DiscoveryProductPage>();
+                Assert.NotNull(storeResults);
+                Assert.Contains(storeResults.Items, result => result.StoreName == "Test Foods Store");
+
+                using var deliverySearch = await client.GetAsync(
+                    "/api/v1/discovery/products?deliveryCity=Johannesburg&deliveryProvince=Gauteng&deliverableOnly=true");
+                Assert.Equal(HttpStatusCode.OK, deliverySearch.StatusCode);
+                var deliveryResults = await deliverySearch.Content.ReadFromJsonAsync<DiscoveryProductPage>();
+                Assert.NotNull(deliveryResults);
+                Assert.Contains(deliveryResults.Items, result =>
+                    result.StoreId == storeId && result.DeliveryAvailability == "Available");
+                Assert.DoesNotContain(deliveryResults.Items, result => result.StoreId == secondStoreId);
+
+                using var locationSearch = await client.GetAsync(
+                    "/api/v1/discovery/products?deliveryCity=Johannesburg&deliveryProvince=Gauteng");
+                Assert.Equal(HttpStatusCode.OK, locationSearch.StatusCode);
+                var locationResults = await locationSearch.Content.ReadFromJsonAsync<DiscoveryProductPage>();
+                Assert.NotNull(locationResults);
+                Assert.Contains(locationResults.Items, result =>
+                    result.StoreId == secondStoreId && result.DeliveryAvailability == "Not confirmed");
+
+                using var invalidDeliveryFilter = await client.GetAsync(
+                    "/api/v1/discovery/products?deliverableOnly=true");
+                Assert.Equal(HttpStatusCode.BadRequest, invalidDeliveryFilter.StatusCode);
+
+                using var directory = await client.GetAsync("/api/v1/discovery/stores?city=Johannesburg");
+                Assert.Equal(HttpStatusCode.OK, directory.StatusCode);
+                var directoryResults = await directory.Content.ReadFromJsonAsync<DiscoveryStorePage>();
+                Assert.NotNull(directoryResults);
+                Assert.Equal(2, directoryResults.TotalCount);
+                using var storePage = await client.GetAsync($"/api/v1/discovery/stores/test-foods-{storeId:N}");
+                Assert.Equal(HttpStatusCode.OK, storePage.StatusCode);
+                using var home = await client.GetAsync("/api/v1/discovery/home");
+                Assert.Equal(HttpStatusCode.OK, home.StatusCode);
 
                 using var published = await client.GetAsync($"/api/v1/products/{productId}");
                 Assert.Equal(HttpStatusCode.OK, published.StatusCode);

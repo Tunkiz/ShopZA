@@ -1,3 +1,5 @@
+using NpgsqlTypes;
+
 namespace ShopZa.Infrastructure.Persistence;
 
 public sealed class Product
@@ -16,6 +18,7 @@ public sealed class Product
     public decimal? CompareAtPrice { get; set; }
     public required string VatCategory { get; set; }
     public required string Status { get; set; }
+    public NpgsqlTsVector SearchVector { get; set; } = null!;
     public string? ReviewReason { get; set; }
     public Guid? ReviewedBy { get; set; }
     public DateTimeOffset? ReviewedAt { get; set; }

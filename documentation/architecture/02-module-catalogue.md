@@ -12,7 +12,7 @@ Status: baseline. Each module owns its tables in its own PostgreSQL schema ([ADR
 | Stores | Stores, operating hours, service areas | `stores`: Stores, StoreServiceAreas | 3 |
 | Catalogue | Categories, products (one store's listing), product groups, images, variants, approval | `catalogue`: Categories, Products, ProductGroups, ProductImages, ProductVariants | 4 |
 | Inventory | Stock per store, reservations, movements | `inventory`: InventoryItems, StockReservations, StockMovements | 4 and 6 |
-| Discovery | Home, search, browse, filters, ranking, compare offers | Read models over Catalogue and Inventory (no tables at first) | 5 |
+| Discovery | Home, search, browse, filters, ranking, compare offers, public store directory and pages | Read models over Catalogue, Inventory and Stores (no tables at first) | 5 |
 | Shopping | Cart, checkout sessions, quotes | `shopping`: Carts, CartItems, CheckoutSessions | 6 |
 | Orders | Parent orders, vendor orders, lines, status lifecycle and history | `orders`: Orders, VendorOrders, OrderItems, OrderStatusHistory | 6 and 8 |
 | Payments | Payments, provider transactions, allocations, refunds, webhooks | `payments`: Payments, PaymentTransactions, PaymentAllocations, Refunds, WebhookEvents | 7 |
