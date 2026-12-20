@@ -490,6 +490,32 @@ public sealed class VendorAuthenticationTests
         }
     }
 
+    [PostgreSqlFact]
+    public async Task VendorApplicantCanSignInAndReadTheirApplicationWithoutVendorMembership()
+    {
+        using var root = new ShopZaApiFactory(Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!);
+        using var factory = Enabled(root);
+        var applicant = await CreateUserAsync(factory, "VendorApplicant");
+        var cookies = new List<string>();
+        try
+        {
+            using var client = Client(factory);
+            await SetCsrfAsync(client);
+            using var login = await client.PostAsJsonAsync("/api/v1/vendors/auth/login",
+                new LoginRequest(applicant.Email!, Password));
+            Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
+            cookies.Add(Assert.Single(login.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith("__Host-ShopZa.VendorSession=", StringComparison.Ordinal)).Split(';')[0]);
+            Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/api/v1/vendors/auth/session")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/v1/vendors/me")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/vendors/me/stores")).StatusCode);
+        }
+        finally
+        {
+            await CleanupAsync(factory, applicant.Id, cookies);
+        }
+    }
+
     private static WebApplicationFactory<Program> Enabled(ShopZaApiFactory root) =>
         root.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?> { ["VendorAuthentication:Mode"] = "PasswordOnly" })));

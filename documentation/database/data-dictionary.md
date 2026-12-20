@@ -140,6 +140,12 @@ Module: **Vendors** · Schema: `vendors` · Specification: section 6.2
 | `Province` |  |  |
 | `Status` |  |  |
 | `VerificationStatus` |  |  |
+| `AgreementVersion` |  |  |
+| `AgreementAcceptedAt` |  |  |
+| `SubmittedAt` |  |  |
+| `ReviewedBy` |  | `identity.Users` (cross-module: id only, no database foreign key) |
+| `ReviewedAt` |  |  |
+| `ReviewReason` |  |  |
 | `CreatedAt` |  |  |
 | `UpdatedAt` |  |  |
 
@@ -165,9 +171,14 @@ Module: **Vendors** · Schema: `vendors` · Specification: section 6.2
 | `VendorId` |  | `vendors.Vendors` |
 | `DocumentType` |  |  |
 | `StorageReference` |  |  |
+| `FileName` |  |  |
+| `ContentType` |  |  |
+| `SizeBytes` |  |  |
 | `VerificationStatus` |  |  |
 | `SubmittedAt` |  |  |
+| `ReviewedBy` |  | `identity.Users` (cross-module: id only, no database foreign key) |
 | `ReviewedAt` |  |  |
+| `ReviewNote` |  |  |
 
 ## Stores
 
@@ -179,17 +190,20 @@ Module: **Stores** · Schema: `stores` · Specification: section 6.2
 | `VendorId` |  | `vendors.Vendors` (cross-module: id only, no database foreign key) |
 | `Name` |  |  |
 | `Slug` |  |  |
-| `Description` |  |  |
-| `LogoUrl` |  |  |
 | `Address` |  |  |
 | `City` |  |  |
 | `Province` |  |  |
 | `PostalCode` |  |  |
-| `Latitude` |  |  |
-| `Longitude` |  |  |
+| `PhoneNumber` |  |  |
+| `MainCategory` |  |  |
+| `CollectionEnabled` |  |  |
 | `OperatingHours` |  |  |
 | `Status` |  |  |
+| `ReviewedBy` |  | `identity.Users` (cross-module: id only, no database foreign key) |
+| `ReviewedAt` |  |  |
+| `ReviewReason` |  |  |
 | `CreatedAt` |  |  |
+| `UpdatedAt` |  |  |
 
 ## StoreServiceAreas
 
@@ -242,6 +256,9 @@ A product is one store's listing. Slug is unique. Price is VAT-inclusive.
 | `CompareAtPrice` |  |  |
 | `VatCategory` | (Standard, ZeroRated, Exempt) |  |
 | `Status` |  |  |
+| `ReviewReason` | nullable |  |
+| `ReviewedBy` | nullable | `identity.Users` (cross-module: id only, no database foreign key) |
+| `ReviewedAt` | nullable |  |
 | `CreatedAt` |  |  |
 | `UpdatedAt` |  |  |
 
@@ -263,11 +280,14 @@ Represents one canonical product so that listings from different stores can be c
 
 Module: **Catalogue** · Schema: `catalogue` · Specification: section 6.3
 
+Image bytes are stored outside the public web root. Accept JPEG, PNG and WebP files up to 5 MB, with at most six images per product. Public access is allowed only for products that pass the publication visibility rules in Section 3.3.
+
 | Column | Notes | References |
 |---|---|---|
 | `Id` |  |  |
 | `ProductId` |  | `catalogue.Products` |
 | `StorageReference` |  |  |
+| `ContentType` |  |  |
 | `DisplayOrder` |  |  |
 | `IsPrimary` |  |  |
 
@@ -330,7 +350,7 @@ Module: **Inventory** · Schema: `inventory` · Specification: section 6.3
 | `Quantity` |  |  |
 | `Reference` |  |  |
 | `CreatedAt` |  |  |
-| `CreatedBy` |  |  |
+| `CreatedBy` |  | `identity.Users` (cross-module: id only, no database foreign key) |
 
 ## Carts
 

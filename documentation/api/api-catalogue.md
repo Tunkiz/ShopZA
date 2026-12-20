@@ -9,7 +9,7 @@ status: generated
 
 Base path `/api/v1`. Errors use RFC 9457 `application/problem+json`. Endpoints marked **Idempotency-Key** require that header. The "Access" column is the planned authorization rule: it is enforced on the backend, never only in the frontend (specification section 10.1). Vendor endpoints are resource-scoped: a vendor user can only reach their own vendor, stores, products and orders.
 
-Total endpoints: **131**.
+Total endpoints: **142**.
 
 
 ## 7.1 Authentication
@@ -60,13 +60,10 @@ Total endpoints: **131**.
 | Method | Path | Module | Access | Notes |
 |---|---|---|---|---|
 | GET | `/api/v1/categories` | Catalogue | Public |  |
-| GET | `/api/v1/categories/{id}` | Catalogue | Public |  |
-| GET | `/api/v1/products` | Catalogue | Public |  |
-| GET | `/api/v1/products/{idOrSlug}` | Catalogue | Public |  |
-| GET | `/api/v1/products/{idOrSlug}/offers` | Catalogue | Public |  |
-| GET | `/api/v1/stores` | Stores | Public |  |
-| GET | `/api/v1/stores/{idOrSlug}` | Stores | Public |  |
-| GET | `/api/v1/stores/{id}/products` | Stores | Public |  |
+| GET | `/api/v1/products?categoryId={id}&search={query}` | Catalogue | Public |  |
+| GET | `/api/v1/products/{productId}` | Catalogue | Public |  |
+| GET | `/api/v1/products/{productId}/offers` | Catalogue | Public |  |
+| GET | `/api/v1/products/{productId}/images/{imageId}` | Catalogue | Public |  |
 
 ## 7.4 Discovery
 
@@ -125,19 +122,24 @@ Total endpoints: **131**.
 | Method | Path | Module | Access | Notes |
 |---|---|---|---|---|
 | POST | `/api/v1/vendors/register` | Vendors | Signed-in user |  |
-| GET | `/api/v1/vendors/me` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
-| PUT | `/api/v1/vendors/me` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
-| GET | `/api/v1/vendors/me/stores` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
+| GET | `/api/v1/vendors/me` | Vendors | VendorApplicant, Vendor, VendorStaff (vendor-scoped) |  |
+| PUT | `/api/v1/vendors/me` | Vendors | VendorApplicant (own application) |  |
+| POST | `/api/v1/vendors/me/submit` | Vendors | VendorApplicant (own application) | accepts the configured vendor-agreement version |
+| GET | `/api/v1/vendors/me/agreement` | Vendors | VendorApplicant (own application) |  |
+| POST | `/api/v1/vendors/me/documents` | Vendors | VendorApplicant (own application) | PDF/JPG/PNG, private storage, maximum 5 MB |
+| GET | `/api/v1/vendors/me/documents/{documentId}` | Vendors | VendorApplicant, Vendor (owner only) | owner only |
+| GET | `/api/v1/vendors/me/stores` | Vendors | VendorApplicant, Vendor, VendorStaff (vendor-scoped) |  |
 | POST | `/api/v1/vendors/me/stores` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
 | PUT | `/api/v1/vendors/me/stores/{id}` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
 | GET | `/api/v1/vendors/me/products` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
 | POST | `/api/v1/vendors/me/products` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
 | PUT | `/api/v1/vendors/me/products/{id}` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
 | DELETE | `/api/v1/vendors/me/products/{id}` | Vendors | Vendor, VendorStaff (vendor-scoped) | archives the product; products with order history are never physically deleted |
-| POST | `/api/v1/vendors/me/products/{id}/images` | Vendors | Vendor, VendorStaff (vendor-scoped) | issues a short-lived upload URL |
+| POST | `/api/v1/vendors/me/products/{id}/submit` | Vendors | Vendor, VendorStaff (vendor-scoped) | submits a complete draft for approval |
+| POST | `/api/v1/vendors/me/products/{id}/images` | Vendors | Vendor, VendorStaff (vendor-scoped) | JPEG/PNG/WebP, up to 5 MB; maximum six images |
+| GET | `/api/v1/vendors/me/products/{id}/images/{imageId}` | Vendors | Vendor, VendorStaff (vendor-scoped) | private image access for the owning vendor |
 | GET | `/api/v1/vendors/me/inventory` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
-| PUT | `/api/v1/vendors/me/inventory/{id}` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
-| POST | `/api/v1/vendors/me/documents` | Vendors | Vendor, VendorStaff (vendor-scoped) | issues a short-lived upload URL for verification documents |
+| PUT | `/api/v1/vendors/me/inventory/{id}` | Vendors | Vendor, VendorStaff (vendor-scoped) | stock and price; stock change reason required; stock changes are recorded |
 | GET | `/api/v1/vendors/me/orders` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
 | GET | `/api/v1/vendors/me/orders/{id}` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
 | POST | `/api/v1/vendors/me/orders/{id}/accept` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
@@ -162,12 +164,23 @@ Total endpoints: **131**.
 | POST | `/api/v1/admin/auth/invitation/enrollment` | Administration | Public (single-use invitation token) | Public; CSRF and valid, unexpired single-use invitation token |
 | POST | `/api/v1/admin/auth/invitation/confirm` | Administration | Public (single-use invitation token) | Public; CSRF, valid invitation token and authenticator code |
 | GET | `/api/v1/admin/vendors` | Administration | Administrator, SuperAdministrator |  |
+| GET | `/api/v1/admin/vendors/{id}` | Administration | Administrator, SuperAdministrator |  |
+| GET | `/api/v1/admin/vendors/{id}/documents/{documentId}` | Administration | Administrator, SuperAdministrator | private document review |
+| POST | `/api/v1/admin/vendors/{id}/documents/{documentId}/verify` | Administration | Administrator, SuperAdministrator |  |
+| POST | `/api/v1/admin/vendors/{id}/documents/{documentId}/reject` | Administration | Administrator, SuperAdministrator | reason required |
 | POST | `/api/v1/admin/vendors/{id}/approve` | Administration | Administrator, SuperAdministrator |  |
 | POST | `/api/v1/admin/vendors/{id}/reject` | Administration | Administrator, SuperAdministrator |  |
 | POST | `/api/v1/admin/vendors/{id}/suspend` | Administration | Administrator, SuperAdministrator |  |
 | GET | `/api/v1/admin/products` | Administration | Administrator, SuperAdministrator |  |
-| POST | `/api/v1/admin/products/{id}/approve` | Administration | Administrator, SuperAdministrator |  |
-| POST | `/api/v1/admin/products/{id}/reject` | Administration | Administrator, SuperAdministrator |  |
+| GET | `/api/v1/admin/products/{id}/images/{imageId}` | Administration | Administrator, SuperAdministrator | private image review |
+| POST | `/api/v1/admin/products/{id}/review` | Administration | Administrator, SuperAdministrator | approve or reject; rejection reason required |
+| GET | `/api/v1/admin/categories` | Administration | Administrator, SuperAdministrator |  |
+| POST | `/api/v1/admin/categories` | Administration | Administrator, SuperAdministrator |  |
+| PUT | `/api/v1/admin/categories/{id}` | Administration | Administrator, SuperAdministrator |  |
+| GET | `/api/v1/admin/product-groups` | Administration | Administrator, SuperAdministrator |  |
+| POST | `/api/v1/admin/product-groups` | Administration | Administrator, SuperAdministrator |  |
+| PUT | `/api/v1/admin/product-groups/{id}` | Administration | Administrator, SuperAdministrator |  |
+| PUT | `/api/v1/admin/products/{id}/group` | Administration | Administrator, SuperAdministrator | manual assignment or removal |
 | GET | `/api/v1/admin/orders` | Administration | Administrator, SuperAdministrator |  |
 | GET | `/api/v1/admin/payments` | Administration | Administrator, SuperAdministrator |  |
 | GET | `/api/v1/admin/refunds` | Administration | Administrator, SuperAdministrator | **Idempotency-Key**. |
@@ -177,8 +190,6 @@ Total endpoints: **131**.
 | POST | `/api/v1/admin/stores/{id}/reject` | Administration | Administrator, SuperAdministrator |  |
 | POST | `/api/v1/admin/stores/{id}/suspend` | Administration | Administrator, SuperAdministrator |  |
 | GET | `/api/v1/admin/customers` | Administration | Administrator, SuperAdministrator |  |
-| GET | `/api/v1/admin/vendors/{id}` | Administration | Administrator, SuperAdministrator |  |
-| POST | `/api/v1/admin/vendors/{id}/documents/{documentId}/verify` | Administration | Administrator, SuperAdministrator |  |
 | GET | `/api/v1/admin/categories` | Administration | Administrator, SuperAdministrator |  |
 | POST | `/api/v1/admin/categories` | Administration | Administrator, SuperAdministrator |  |
 | PUT | `/api/v1/admin/categories/{id}` | Administration | Administrator, SuperAdministrator |  |

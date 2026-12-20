@@ -113,6 +113,8 @@ public sealed class VendorRegistrationService(
         user.UpdatedAt = DateTimeOffset.UtcNow;
         if (!(await users.UpdateAsync(user)).Succeeded)
             throw new InvalidOperationException("The vendor email could not be confirmed.");
+        if (!(await users.AddToRoleAsync(user, "VendorApplicant")).Succeeded)
+            throw new InvalidOperationException("The vendor applicant role could not be assigned.");
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO identity."VendorRoleRequests" ("UserId", "Status", "RequestedAt")
             VALUES ({userId}, {"Pending"}, {user.UpdatedAt})

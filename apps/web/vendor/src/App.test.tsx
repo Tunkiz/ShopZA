@@ -12,6 +12,7 @@ describe('vendor sign-in', () => {
   it('signs in and out using antiforgery tokens', async () => {
     const fetchMock = vi.fn(async (url: string, _options?: RequestInit) => {
       if (url.endsWith('/session')) return new Response(null, { status: 401 })
+      if (url.endsWith('/api/v1/vendors/me')) return new Response(null, { status: 404 })
       if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
       return new Response(null, { status: 204 })
     })
@@ -21,8 +22,8 @@ describe('vendor sign-in', () => {
     await user.type(await screen.findByLabelText('Email'), 'vendor@example.test')
     await user.type(screen.getByLabelText('Password'), 'Password1!')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy()
-    await waitFor(() => expect(document.title).toBe('Dashboard - ShopZA Vendor'))
+    expect(await screen.findByRole('heading', { name: 'Apply to sell' })).toBeTruthy()
+    await waitFor(() => expect(document.title).toBe('Apply to sell - ShopZA Vendor'))
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('heading', { name: 'Vendor sign-in' })).toBeTruthy()
     expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('')
@@ -34,6 +35,7 @@ describe('vendor sign-in', () => {
   it('surfaces disabled sign-in without opening the dashboard', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url.endsWith('/session')) return new Response(null, { status: 401 })
+      if (url.endsWith('/api/v1/vendors/me')) return new Response(null, { status: 404 })
       if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
       return new Response(null, { status: 503 })
     }))
@@ -43,12 +45,13 @@ describe('vendor sign-in', () => {
     await user.type(screen.getByLabelText('Password'), 'Password1!')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Vendor sign-in is unavailable.'))
-    expect(screen.queryByRole('heading', { name: 'Dashboard' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Apply to sell' })).toBeNull()
   })
 
   it('requires a second factor after a password challenge', async () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (url.endsWith('/session')) return new Response(null, { status: 401 })
+      if (url.endsWith('/api/v1/vendors/me')) return new Response(null, { status: 404 })
       if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
       if (url.endsWith('/login')) return new Response(null, { status: 202 })
       return new Response(null, { status: 204 })
@@ -63,12 +66,13 @@ describe('vendor sign-in', () => {
     expect(screen.queryByRole('heading', { name: 'Dashboard' })).toBeNull()
     await user.type(screen.getByLabelText('Verification code'), '123456')
     await user.click(screen.getByRole('button', { name: 'Verify' }))
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Apply to sell' })).toBeTruthy()
   })
 
   it('shows recovery codes once setup is confirmed', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url.endsWith('/session')) return new Response(null, { status: 204 })
+      if (url.endsWith('/api/v1/vendors/me')) return new Response(null, { status: 404 })
       if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
       if (url.endsWith('/mfa')) return Response.json({ enabled: true, enrolled: false })
       if (url.endsWith('/enrollment')) return Response.json({ secret: 'SETUPKEY' })
@@ -77,7 +81,7 @@ describe('vendor sign-in', () => {
     }))
     const user = userEvent.setup()
     render(<App />)
-    await user.click(await screen.findByRole('button', { name: 'Two-step verification settings' }))
+    await user.click(await screen.findByRole('button', { name: 'Two-step verification' }))
     await user.type(await screen.findByLabelText('Current password'), 'Password1!')
     await user.click(screen.getByRole('button', { name: 'Start setup' }))
     expect(await screen.findByText('SETUPKEY')).toBeTruthy()

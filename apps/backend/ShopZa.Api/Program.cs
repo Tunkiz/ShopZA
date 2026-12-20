@@ -12,9 +12,13 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using ShopZa.Api;
 using ShopZa.Api.Controllers;
 using ShopZa.Api.Identity;
+using ShopZa.Application.Catalogue;
 using ShopZa.Application.Identity;
+using ShopZa.Application.Vendors;
+using ShopZa.Infrastructure.Catalogue;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
+using ShopZa.Infrastructure.Vendors;
 
 var bootstrapCommand = args.Length > 0 && args[0] == "bootstrap-admin";
 if (bootstrapCommand && (args.Length != 1 || Console.IsInputRedirected || Console.IsOutputRedirected))
@@ -40,6 +44,8 @@ builder.Services.AddSingleton(services =>
 builder.Services.AddSingleton(services =>
     VendorPasswordResetSettings.FromConfiguration(services.GetRequiredService<IConfiguration>(),
         services.GetRequiredService<IHostEnvironment>()));
+builder.Services.AddSingleton(services => new VendorOnboardingPolicy(
+    services.GetRequiredService<IConfiguration>()["VendorOnboarding:AgreementVersion"]));
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddOpenApi();
@@ -58,6 +64,8 @@ builder.Services.AddProblemDetails();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(VendorAuthenticationService.Policy, policy => policy
         .RequireAuthenticatedUser().RequireRole("Vendor", "VendorStaff"))
+    .AddPolicy(VendorAuthenticationService.PortalPolicy, policy => policy
+        .RequireAuthenticatedUser().RequireRole("Vendor", "VendorStaff", "VendorApplicant"))
     .AddPolicy(AdminAuthorizationPolicies.AdminAccess, policy => policy
         .RequireAuthenticatedUser()
         .RequireAssertion(context => AdminAuthorizationPolicies.HasMfaRole(
@@ -283,6 +291,11 @@ if (!builder.Environment.IsDevelopment())
 }
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
 builder.Services.AddScoped<IVendorRegistrationService, VendorRegistrationService>();
+builder.Services.AddScoped<IVendorOnboardingIdentity, VendorOnboardingIdentity>();
+builder.Services.AddScoped<IVendorOnboardingService, VendorOnboardingService>();
+builder.Services.AddSingleton<VendorDocumentStorage>();
+builder.Services.AddScoped<ICatalogueService, CatalogueService>();
+builder.Services.AddSingleton<ProductImageStorage>();
 builder.Services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
 builder.Services.AddScoped<IAdminUserManagementService, AdminUserManagementService>();
 builder.Services.AddScoped<AdminAuthenticationService>();

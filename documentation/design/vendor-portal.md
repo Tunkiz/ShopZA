@@ -26,7 +26,7 @@ The account menu has a **Preview application as** switch (new applicant, waiting
 - Cancelling after acceptance warns that the customer is refunded and that it is recorded against the store.
 - An order not accepted in time is cancelled and refunded. The 24-hour window is an example only.
 - Delivery prices are set by ShopZA and the courier, not by the vendor. The store form says so.
-- Price and stock changes on an approved product go live at once. Changing name, description, category or photos sends it back for review (proposal, see O8).
+- Price and stock changes on an approved product go live at once. Changing name, description, category or photos sends it back for review (initial O8 policy).
 - Stock can be set only for approved stores.
 - Document uploads accept PDF, JPG or PNG up to 5 MB. A wrong file is rejected with a message.
 - The vendor never sees the customer's full address before the courier booking (shown as city only).
@@ -39,7 +39,7 @@ The account menu has a **Preview application as** switch (new applicant, waiting
 | O3 agreement wording | Onboarding step 4 shows placeholder text |
 | O5 delivery pricing | Store form note, delivery line on orders |
 | O6 acceptance window and when money is taken | Countdown and cancel rules |
-| O8 moderation of products and store changes | Product statuses and which edits need review |
+| O8 moderation of products and store changes | Initial product and edit approval policy is recorded in the [decision log](../decisions/decision-log.md). |
 | O11 returns policy | No vendor returns screen yet |
 | O13 store collection at launch | Collection switch on the store form |
 

@@ -35,11 +35,11 @@ Updated: 18 December 2026. Source of the open items: specification section 18.
 | O5 | Delivery pricing | How fees are calculated, who books and pays the courier, who bears quote differences | Phase 6 | Checkout | A zone or flat-rate table is acceptable first |
 | O6 | Vendor acceptance | Payment before or after vendor acceptance (authorise and capture); acceptance window length | Phase 6 | Order lifecycle, checkout | Affects the status table in ADR-0005 |
 | O7 | Stock reservations | Reservation expiry, release rules, per-store safety buffer | Phase 6 | Checkout, inventory | Make them configuration |
-| O8 | Product moderation | Which categories need approval | Phase 4 | Catalogue | |
+| O8 | Product moderation | Initially require approval for new products in every category; product identity and image edits require re-review, while price and stock changes are immediate. Revisit category exceptions after launch. | Phase 4 | Catalogue | Initial policy |
 | O9 | Customer location and coverage | Location selection, discovery preferences, vendors outside delivery area | Phase 5 | Discovery | |
 | O10 | Guest shopping | Can customers shop before registering | Phase 6 | Cart, checkout, auth | Guest carts need `GuestToken` and a merge endpoint |
 | O11 | Returns | Return, cancellation and refund policy honouring the 7-day cooling-off right | Phase 6 | Orders, refunds, legal pages | Needs a lawyer |
-| O12 | Product matching | Confirm GTIN plus curated Product Groups | Phase 4 | Catalogue, compare view | [ADR-0010](0010-product-matching.md) is Proposed |
+| O12 | Product matching | Exact GTIN suggestions reviewed and manually assigned by administrators to curated Product Groups; no fuzzy or automatic grouping. | Phase 4 | Catalogue, compare view | [ADR-0010](0010-product-matching.md) accepted |
 | O13 | Store collection | First-class option (as in the prototype) or only a fallback | Phase 6 | Checkout, delivery | |
 
 | O14 | Brand colour accessibility | Keep the approved orange as is, or approve a darker orange for button fills and text. White on the approved orange is 2.84 : 1 (WCAG AA needs 4.5 : 1 for normal text); other low-contrast pairs are in [design system section 12](../design/design-system.md) | Phase 1 (before tokens are frozen) | Shared UI package, accessibility | Change the prototype first if approved |

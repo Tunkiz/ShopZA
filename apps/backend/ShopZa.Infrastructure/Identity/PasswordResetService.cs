@@ -33,8 +33,8 @@ public sealed class PasswordResetService(
             !await users.HasPasswordAsync(user))
             return false;
         var roles = await users.GetRolesAsync(user);
-        return (roles.Contains("Vendor") || roles.Contains("VendorStaff")) &&
-            roles.All(role => role is "Customer" or "Vendor" or "VendorStaff");
+        return (roles.Contains("Vendor") || roles.Contains("VendorStaff") || roles.Contains("VendorApplicant")) &&
+            roles.All(role => role is "Customer" or "Vendor" or "VendorStaff" or "VendorApplicant");
     }
 
     private async Task RequestAsync(string email, bool vendor, CancellationToken cancellationToken)
