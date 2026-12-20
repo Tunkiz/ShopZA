@@ -8,36 +8,12 @@ import { CustomerProfile } from './CustomerProfile'
 import { CustomerSecurity } from './CustomerSecurity'
 import { LoginPage } from './Login'
 import { ForgotPasswordPage, PasswordResetDonePage, PasswordResetExpiredPage, PasswordResetPage, PasswordResetSentPage } from './PasswordReset'
-import { ProductCatalogue, ProductDetail } from './ProductCatalogue'
-
-function HomePage() {
-  const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
-
-  useEffect(() => {
-    document.title = 'ShopZA – every shop, one checkout'
-    fetch('/health')
-      .then((response) => {
-        if (!response.ok) throw new Error('Platform is not ready')
-      })
-      .then(() => setApiStatus('online'))
-      .catch(() => setApiStatus('offline'))
-  }, [])
-
-  return (
-    <section className="hero">
-      <div>
-        <p className="eyebrow">South African marketplace</p>
-        <h1>Every shop. <span>One checkout.</span></h1>
-        <p>Discover products from stores across South Africa.</p>
-        <Link className="button" to="/products">Shop now</Link>
-      </div>
-      <div className="status-card">
-        <span>Platform status</span>
-        <strong className={apiStatus}>{apiStatus}</strong>
-      </div>
-    </section>
-  )
-}
+import { ProductCatalogue, ProductDetail, ProductComparePage } from './ProductCatalogue'
+import { MarketplaceHome } from './MarketplaceHome'
+import { StoreDirectory, StorePage } from './StoreCatalogue'
+import { getFilterOptions } from './discovery-api'
+import type { Category } from './discovery-api'
+import { useMarketplaceLocation } from './MarketplaceLocationContext'
 
 function SignedOutPage() {
   const state: unknown = useLocation().state
@@ -61,11 +37,28 @@ function App() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
+  const marketplaceActive = location.pathname === '/' || /^\/(products|stores|compare)(\/|$)/.test(location.pathname)
   const [searchText, setSearchText] = useState('')
+  const [searchCategoryId, setSearchCategoryId] = useState('')
+  const { location: deliveryLocation, storageError, saveLocation } = useMarketplaceLocation()
   const session = useQuery({
     queryKey: customerSessionQueryKey,
     queryFn: ({ signal }) => getCustomerSession(signal),
     retry: false,
+  })
+  const categories = useQuery({
+    queryKey: ['catalogue-categories'],
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/v1/categories', { cache: 'no-store', signal })
+      if (!response.ok) throw new Error('Categories are unavailable')
+      return await response.json() as Category[]
+    },
+    enabled: marketplaceActive,
+  })
+  const filterOptions = useQuery({
+    queryKey: ['discovery-filter-options'],
+    queryFn: ({ signal }) => getFilterOptions(signal),
+    enabled: marketplaceActive,
   })
   async function finishSignOut() {
     await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
@@ -97,18 +90,48 @@ function App() {
 
   return (
     <div className="app-shell">
-      <div className="top-strip"><span>Johannesburg launch</span><span>Help | Track order</span></div>
+      <div className="top-strip"><span>South African marketplace</span><Link to="/stores">Browse stores</Link></div>
       <header className="main-header">
         <Link className="logo" to="/" aria-label="ShopZA home">Shop<b>ZA</b></Link>
         <form className="search" role="search" onSubmit={event => {
           event.preventDefault()
-          const query = searchText.trim()
-          navigate(query ? `/products?search=${encodeURIComponent(query)}` : '/products')
+          const query = new URLSearchParams()
+          if (searchText.trim()) query.set('search', searchText.trim())
+          if (searchCategoryId) query.set('categoryId', searchCategoryId)
+          navigate(`/products${query.size ? `?${query.toString()}` : ''}`)
         }}>
-          <select aria-label="Search category" disabled><option>All categories</option></select>
+          <select aria-label="Search category" value={searchCategoryId} onChange={event => setSearchCategoryId(event.target.value)}>
+            <option value="">All categories</option>
+            {categories.data?.filter(category => category.isActive).map(category =>
+              <option key={category.id} value={category.id}>{category.name}</option>)}
+          </select>
           <input aria-label="Search products" placeholder="Search products, brands or shops" maxLength={100}
             value={searchText} onChange={event => setSearchText(event.target.value)} />
           <button type="submit" aria-label="Search">Search</button>
+        </form>
+        <form className="header-location" aria-label="Delivery location" onSubmit={event => {
+          event.preventDefault()
+          const values = new FormData(event.currentTarget)
+          saveLocation({
+            city: String(values.get('city') ?? ''),
+            province: String(values.get('province') ?? ''),
+          })
+        }}>
+          <label>
+            <span>Delivery city</span>
+            <select name="city" defaultValue={deliveryLocation.city}>
+              <option value="">Choose city</option>
+              {filterOptions.data?.cities.map(city => <option key={city} value={city}>{city}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Province</span>
+            <select name="province" defaultValue={deliveryLocation.province}>
+              <option value="">Choose province</option>
+              {filterOptions.data?.provinces.map(province => <option key={province} value={province}>{province}</option>)}
+            </select>
+          </label>
+          <button type="submit" title="Save your delivery location">Set</button>
         </form>
         <nav className="header-actions" aria-label="Account">
           <Link to={session.data === true ? '/account/profile' : '/login'} title={session.data === true ? 'My account' : 'Sign in'}>Account</Link>
@@ -119,9 +142,17 @@ function App() {
         </nav>
       </header>
       <nav className="category-nav" aria-label="Shop categories">
-        {['Electronics', 'Groceries', 'Home', 'Fashion', 'Health', 'Sports'].map((item) =>
-          <span aria-disabled="true" title="Coming soon" key={item}>{item}</span>)}
+        <Link to="/products">All products</Link>
+        {categories.data?.map(category =>
+          <Link to={`/products?categoryId=${encodeURIComponent(category.id)}`} key={category.id}>{category.name}</Link>)}
+        <Link to="/stores">Stores</Link>
       </nav>
+      {storageError && <p className="location-storage-warning" role="status">
+        Your location could not be saved in this browser; it will be used until you leave this page.
+      </p>}
+      {filterOptions.isError && <p className="location-storage-warning" role="status">
+        Delivery locations are unavailable right now. Product browsing remains available nationwide.
+      </p>}
       {(session.isError || signOut.isError || signOut.isPending) && <div className="auth-page session-feedback">
         <div className="panel">
           {session.isError && <>
@@ -134,9 +165,12 @@ function App() {
       </div>}
       <main>
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<MarketplaceHome />} />
           <Route path="/products" element={<ProductCatalogue />} />
           <Route path="/products/:productId" element={<ProductDetail />} />
+          <Route path="/compare/:productGroupId" element={<ProductComparePage />} />
+          <Route path="/stores" element={<StoreDirectory />} />
+          <Route path="/stores/:slug" element={<StorePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/forgot-password/sent" element={<PasswordResetSentPage />} />
@@ -152,7 +186,7 @@ function App() {
           <Route path="/signed-out" element={<SignedOutPage />} />
           <Route path="/account/profile" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerProfile /> : session.isError || signOut.isPending || signOut.isSuccess || signOutEverywhere.isPending || signOutEverywhere.isSuccess ? null : <Navigate to="/login" replace />} />
           <Route path="/account/security" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerSecurity signOutEverywhere={signOutEverywhere} /> : session.isError || signOut.isPending || signOut.isSuccess || signOutEverywhere.isPending || signOutEverywhere.isSuccess ? null : <Navigate to="/login" replace />} />
-          <Route path="*" element={<HomePage />} />
+          <Route path="*" element={<MarketplaceHome />} />
         </Routes>
       </main>
     </div>

@@ -1754,17 +1754,21 @@ Public product listings and images include only approved products from approved 
 ## 7.4 Discovery
 
 ```text
-GET /api/v1/discovery/home
-GET /api/v1/discovery/search?q={query}
-GET /api/v1/discovery/categories/{id}/products
-GET /api/v1/discovery/featured
-GET /api/v1/discovery/trending
-GET /api/v1/discovery/popular
+GET /api/v1/discovery/home?city={city}&province={province}
+GET /api/v1/discovery/products?search={query}&categoryId={id}&brand={brand}&storeId={id}
+    &storeCity={city}&storeProvince={province}&minPrice={amount}&maxPrice={amount}
+    &inStockOnly={boolean}&deliverableOnly={boolean}&deliveryCity={city}&deliveryProvince={province}
+    &productGroupId={id}&dealsOnly={boolean}&sort={sort}&page={number}&pageSize={number}
+GET /api/v1/discovery/stores?search={query}&city={city}&province={province}&page={number}&pageSize={number}
+GET /api/v1/discovery/stores/{slug}
+GET /api/v1/discovery/filters
 ```
 
-Search should support pagination, sorting and filters.
+Search covers product name, brand, category, SKU, description and store name. It supports pagination, sorting by relevance, price, recent addition and cross-store comparisons, plus category, brand, store, city, province, price, stock and delivery-coverage filters. Store search and public store pages are also available through Discovery.
 
-The initial `/products` endpoint provides a bounded catalogue browse/filter view. Ranked search, location-aware browsing and recommendation endpoints belong to `/discovery`.
+Delivery filters require a manually selected city and province and match configured active province or city service areas only. Suburb-only, postal-code-only, and radius-only coverage cannot be resolved from that selection and is reported as unconfirmed, never deliverable. Discovery remains available without location. The current "popular" rank is a cross-store offer-count proxy until the platform has order activity to measure shopper popularity.
+
+The initial `/products` endpoint remains a bounded catalogue browse/filter view. Ranked search, location-aware browsing and recommendation endpoints belong to `/discovery`.
 
 ## 7.5 Shopping Cart
 

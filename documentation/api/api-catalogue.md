@@ -9,7 +9,7 @@ status: generated
 
 Base path `/api/v1`. Errors use RFC 9457 `application/problem+json`. Endpoints marked **Idempotency-Key** require that header. The "Access" column is the planned authorization rule: it is enforced on the backend, never only in the frontend (specification section 10.1). Vendor endpoints are resource-scoped: a vendor user can only reach their own vendor, stores, products and orders.
 
-Total endpoints: **142**.
+Total endpoints: **141**.
 
 
 ## 7.1 Authentication
@@ -69,12 +69,11 @@ Total endpoints: **142**.
 
 | Method | Path | Module | Access | Notes |
 |---|---|---|---|---|
-| GET | `/api/v1/discovery/home` | Discovery | Public |  |
-| GET | `/api/v1/discovery/search?q={query}` | Discovery | Public |  |
-| GET | `/api/v1/discovery/categories/{id}/products` | Discovery | Public |  |
-| GET | `/api/v1/discovery/featured` | Discovery | Public |  |
-| GET | `/api/v1/discovery/trending` | Discovery | Public |  |
-| GET | `/api/v1/discovery/popular` | Discovery | Public |  |
+| GET | `/api/v1/discovery/home?city={city}&province={province}` | Discovery | Public |  |
+| GET | `/api/v1/discovery/products?search={query}&categoryId={id}&brand={brand}&storeId={id}` | Discovery | Public |  |
+| GET | `/api/v1/discovery/stores?search={query}&city={city}&province={province}&page={number}&pageSize={number}` | Discovery | Public |  |
+| GET | `/api/v1/discovery/stores/{slug}` | Discovery | Public |  |
+| GET | `/api/v1/discovery/filters` | Discovery | Public |  |
 
 ## 7.5 Shopping Cart
 

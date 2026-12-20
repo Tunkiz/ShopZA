@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { MarketplaceLocationProvider } from './MarketplaceLocation'
 
 afterEach(() => {
   cleanup()
@@ -16,7 +17,7 @@ afterEach(() => {
 
 function renderProfile() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/account/profile']}><App /></MemoryRouter></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/account/profile']}><MarketplaceLocationProvider><App /></MarketplaceLocationProvider></MemoryRouter></QueryClientProvider>)
 }
 
 describe('customer profile', () => {
@@ -42,7 +43,7 @@ describe('customer profile', () => {
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/account/security']}><App /></MemoryRouter></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/account/security']}><MarketplaceLocationProvider><App /></MarketplaceLocationProvider></MemoryRouter></QueryClientProvider>)
     expect(await screen.findByText('Chrome on Windows')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Sign out this device' }))
     expect((await screen.findByRole('alert')).textContent).toContain('could not sign out that device')
@@ -71,7 +72,7 @@ describe('customer profile', () => {
     vi.stubGlobal('fetch', fetchMock)
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
     window.history.replaceState(null, '', '/account/security')
-    render(<StrictMode><QueryClientProvider client={client}><BrowserRouter><App /></BrowserRouter></QueryClientProvider></StrictMode>)
+    render(<StrictMode><QueryClientProvider client={client}><BrowserRouter><MarketplaceLocationProvider><App /></MarketplaceLocationProvider></BrowserRouter></QueryClientProvider></StrictMode>)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Sign out everywhere' }))
     let dialog = screen.getByRole('dialog')
@@ -99,7 +100,7 @@ describe('customer profile', () => {
     vi.stubGlobal('fetch', fetchMock)
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
     window.history.replaceState(null, '', '/account/security')
-    render(<StrictMode><QueryClientProvider client={client}><BrowserRouter><App /></BrowserRouter></QueryClientProvider></StrictMode>)
+    render(<StrictMode><QueryClientProvider client={client}><BrowserRouter><MarketplaceLocationProvider><App /></MarketplaceLocationProvider></BrowserRouter></QueryClientProvider></StrictMode>)
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Current password'), 'ValidPass1!')
     await user.type(screen.getByLabelText('New password'), 'ChangedPass1!')
@@ -123,7 +124,7 @@ describe('customer profile', () => {
     }))
     const user = userEvent.setup()
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/account/security']}><App /></MemoryRouter></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/account/security']}><MarketplaceLocationProvider><App /></MarketplaceLocationProvider></MemoryRouter></QueryClientProvider>)
     await user.type(await screen.findByLabelText('Current password'), 'WrongPass1!')
     await user.type(screen.getByLabelText('New password'), 'ChangedPass1!')
     await user.click(screen.getByRole('button', { name: 'Change password' }))

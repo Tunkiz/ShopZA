@@ -6,12 +6,13 @@ import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { customerSessionQueryKey } from './identity-api'
+import { MarketplaceLocationProvider } from './MarketplaceLocation'
 
 function renderApp(path = '/login') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
+      <MemoryRouter initialEntries={[path]}><MarketplaceLocationProvider><App /></MarketplaceLocationProvider></MemoryRouter>
     </QueryClientProvider>,
   )
   return client
@@ -103,7 +104,7 @@ describe('customer session', () => {
     const user = userEvent.setup()
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
     window.history.replaceState(null, '', '/account/profile')
-    render(<StrictMode><QueryClientProvider client={client}><BrowserRouter><App /></BrowserRouter></QueryClientProvider></StrictMode>)
+    render(<StrictMode><QueryClientProvider client={client}><BrowserRouter><MarketplaceLocationProvider><App /></MarketplaceLocationProvider></BrowserRouter></QueryClientProvider></StrictMode>)
     expect(await screen.findByRole('heading', { name: 'Your details' })).toBeTruthy()
     await user.click(await screen.findByRole('button', { name: 'Sign out' }))
     await waitFor(() => expect(window.location.pathname).toBe('/signed-out'))
