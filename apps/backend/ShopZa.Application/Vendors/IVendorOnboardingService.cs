@@ -1,6 +1,6 @@
 using ShopZa.Contracts.Vendors;
 
-namespace ShopZa.Application.Identity;
+namespace ShopZa.Application.Vendors;
 
 public interface IVendorOnboardingService
 {

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ShopZa.Application.Identity;
+using ShopZa.Application.Vendors;
 using ShopZa.Contracts.Identity;
 using ShopZa.Contracts.Vendors;
 using ShopZa.Infrastructure.Identity;

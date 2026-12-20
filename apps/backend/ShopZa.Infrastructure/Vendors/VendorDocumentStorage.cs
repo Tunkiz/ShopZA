@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
-namespace ShopZa.Infrastructure.Identity;
+namespace ShopZa.Infrastructure.Vendors;
 
 public sealed class VendorDocumentStorage
 {

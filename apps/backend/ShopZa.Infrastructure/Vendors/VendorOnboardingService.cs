@@ -1,16 +1,17 @@
 using System.Text;
 using System.Text.Json;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ShopZa.Application.Identity;
+using ShopZa.Application.Vendors;
 using ShopZa.Contracts.Vendors;
 using ShopZa.Infrastructure.Persistence;
+using ShopZa.Infrastructure.Vendors;
 
-namespace ShopZa.Infrastructure.Identity;
+namespace ShopZa.Infrastructure.Vendors;
 
 public sealed class VendorOnboardingService(
     ShopZaDbContext db,
-    UserManager<ShopZaUser> users,
+    IVendorOnboardingIdentity identity,
     VendorDocumentStorage documentStorage,
     VendorOnboardingPolicy policy) : IVendorOnboardingService
 {
@@ -31,16 +32,15 @@ public sealed class VendorOnboardingService(
     public async Task<VendorApplicationResponse?> SaveDraftAsync(
         Guid userId, VendorApplicationDraftRequest request, CancellationToken cancellationToken)
     {
-        var user = await users.FindByIdAsync(userId.ToString());
-        if (user is null || (!await users.IsInRoleAsync(user, "VendorApplicant") &&
-            !await users.IsInRoleAsync(user, "Vendor")))
+        var user = await identity.GetUserAsync(userId);
+        if (user is null || (!user.Value.IsVendorApplicant && !user.Value.IsVendor))
             return null;
 
         var now = DateTimeOffset.UtcNow;
         var vendor = await GetOwnedVendorAsync(userId, cancellationToken);
         if (vendor is null)
         {
-            if (!await users.IsInRoleAsync(user, "VendorApplicant")) return null;
+            if (!user.Value.IsVendorApplicant) return null;
             vendor = new Vendor
             {
                 Id = Guid.NewGuid(),
@@ -49,7 +49,7 @@ public sealed class VendorOnboardingService(
                 RegistrationNumber = string.Empty,
                 BusinessType = string.Empty,
                 ContactPerson = string.Empty,
-                Email = user.Email ?? string.Empty,
+                Email = user.Value.Email,
                 PhoneNumber = string.Empty,
                 City = string.Empty,
                 Province = string.Empty,
@@ -372,17 +372,14 @@ public sealed class VendorOnboardingService(
         var owner = await db.VendorUsers.SingleOrDefaultAsync(member =>
             member.VendorId == vendor.Id && member.Role == "Owner", cancellationToken);
         if (owner is null) return VendorReviewResult.InvalidState;
-        var user = await users.FindByIdAsync(owner.UserId.ToString());
-        if (user is null) return VendorReviewResult.InvalidState;
+        if (await identity.GetUserAsync(owner.UserId) is null) return VendorReviewResult.InvalidState;
         var now = DateTimeOffset.UtcNow;
         if (approved)
         {
-            if (await users.IsInRoleAsync(user, "VendorApplicant") &&
-                !(await users.RemoveFromRoleAsync(user, "VendorApplicant")).Succeeded)
-                throw new InvalidOperationException("The vendor applicant role could not be removed.");
-            if (!await users.IsInRoleAsync(user, "Vendor") &&
-                !(await users.AddToRoleAsync(user, "Vendor")).Succeeded)
-                throw new InvalidOperationException("The vendor role could not be assigned.");
+            var roleUpdate = await identity.PromoteApplicantToVendorAsync(owner.UserId);
+            if (roleUpdate is null) return VendorReviewResult.InvalidState;
+            if (!roleUpdate.Value)
+                throw new InvalidOperationException("The vendor applicant role could not be updated.");
             var request = await db.VendorRoleRequests.SingleOrDefaultAsync(item => item.UserId == owner.UserId,
                 cancellationToken);
             if (request is not null) request.Status = Approved;

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using ShopZa.Api.Identity;
-using ShopZa.Application.Identity;
+using ShopZa.Application.Vendors;
 using ShopZa.Contracts.Vendors;
 
 namespace ShopZa.Api.Controllers;
