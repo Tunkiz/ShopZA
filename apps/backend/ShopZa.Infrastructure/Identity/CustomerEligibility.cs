@@ -9,6 +9,7 @@ public static class CustomerEligibility
         if (!user.EmailConfirmed || user.Status != "Active" || user.TwoFactorEnabled)
             return false;
         var roles = await users.GetRolesAsync(user);
-        return roles.Contains("Customer") && roles.All(role => role is "Customer" or "Vendor" or "VendorStaff");
+        return roles.Contains("Customer") &&
+            roles.All(role => role is "Customer" or "Vendor" or "VendorStaff" or "VendorApplicant");
     }
 }

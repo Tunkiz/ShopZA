@@ -231,7 +231,7 @@ Product statuses:
 
 - Draft.
 - Pending approval.
-- Active.
+- Approved.
 - Rejected.
 - Archived.
 - Suspended.
@@ -245,6 +245,9 @@ Business rules:
 5. Product ownership must always be associated with a store.
 6. Changes to catalogue information must not change historical order details.
 7. Comparing the same product across stores requires a product-matching mechanism (see 3.3.1).
+8. Every new listing requires administrator approval initially. Changes to product identity, category, description, brand, SKU, GTIN, VAT category or images return an approved listing to Pending approval; price, compare-at price and stock changes take effect immediately.
+
+The initial catalogue lifecycle is Draft → Pending approval → Approved or Rejected. Only approved listings in active categories, approved stores and approved vendors are public. A vendor may correct a rejected listing and submit it again. Administrators record the reviewer, review time and rejection reason. Product images are private until the listing is approved.
 
 ### 3.3.1 Product Matching and Comparison
 
@@ -1272,6 +1275,12 @@ Recovery codes are random, single-use, stored only as hashes, and shown once aft
 - Province
 - Status
 - VerificationStatus
+- AgreementVersion
+- AgreementAcceptedAt
+- SubmittedAt
+- ReviewedBy
+- ReviewedAt
+- ReviewReason
 - CreatedAt
 - UpdatedAt
 
@@ -1289,9 +1298,14 @@ Recovery codes are random, single-use, stored only as hashes, and shown once aft
 - VendorId
 - DocumentType
 - StorageReference
+- FileName
+- ContentType
+- SizeBytes
 - VerificationStatus
 - SubmittedAt
+- ReviewedBy
 - ReviewedAt
+- ReviewNote
 
 ### Stores
 
@@ -1299,17 +1313,20 @@ Recovery codes are random, single-use, stored only as hashes, and shown once aft
 - VendorId
 - Name
 - Slug
-- Description
-- LogoUrl
 - Address
 - City
 - Province
 - PostalCode
-- Latitude
-- Longitude
+- PhoneNumber
+- MainCategory
+- CollectionEnabled
 - OperatingHours
 - Status
+- ReviewedBy
+- ReviewedAt
+- ReviewReason
 - CreatedAt
+- UpdatedAt
 
 ### StoreServiceAreas
 
@@ -1352,6 +1369,9 @@ A product is one store's listing. Slug is unique. Price is VAT-inclusive.
 - CompareAtPrice
 - VatCategory (Standard, ZeroRated, Exempt)
 - Status
+- ReviewReason, nullable
+- ReviewedBy, nullable
+- ReviewedAt, nullable
 - CreatedAt
 - UpdatedAt
 
@@ -1370,8 +1390,11 @@ Represents one canonical product so that listings from different stores can be c
 - Id
 - ProductId
 - StorageReference
+- ContentType
 - DisplayOrder
 - IsPrimary
+
+Image bytes are stored outside the public web root. Accept JPEG, PNG and WebP files up to 5 MB, with at most six images per product. Public access is allowed only for products that pass the publication visibility rules in Section 3.3.
 
 ### ProductVariants
 
@@ -1720,14 +1743,13 @@ DELETE /api/v1/customers/addresses/{id}
 
 ```text
 GET    /api/v1/categories
-GET    /api/v1/categories/{id}
-GET    /api/v1/products
-GET    /api/v1/products/{idOrSlug}
-GET    /api/v1/products/{idOrSlug}/offers
-GET    /api/v1/stores
-GET    /api/v1/stores/{idOrSlug}
-GET    /api/v1/stores/{id}/products
+GET    /api/v1/products?categoryId={id}&search={query}
+GET    /api/v1/products/{productId}
+GET    /api/v1/products/{productId}/offers
+GET    /api/v1/products/{productId}/images/{imageId}
 ```
+
+Public product listings and images include only approved products from approved stores and vendors in active categories. Category lists expose active categories only. This initial catalogue browse/search endpoint supports category and text filtering; ranking, pagination and location-aware discovery remain in the Discovery phase.
 
 ## 7.4 Discovery
 
@@ -1742,7 +1764,7 @@ GET /api/v1/discovery/popular
 
 Search should support pagination, sorting and filters.
 
-`/catalogue` style endpoints (`/products`, `/stores`) are plain reads by id or store. Customer-facing listing, search and browsing always go through `/discovery`, so that ranking, filtering and caching live in one place.
+The initial `/products` endpoint provides a bounded catalogue browse/filter view. Ranked search, location-aware browsing and recommendation endpoints belong to `/discovery`.
 
 ## 7.5 Shopping Cart
 
@@ -1799,6 +1821,10 @@ Webhook endpoints must verify provider signatures and protect against duplicate 
 POST   /api/v1/vendors/register
 GET    /api/v1/vendors/me
 PUT    /api/v1/vendors/me
+POST   /api/v1/vendors/me/submit                  (accepts the configured vendor-agreement version)
+GET    /api/v1/vendors/me/agreement
+POST   /api/v1/vendors/me/documents               (PDF/JPG/PNG, private storage, maximum 5 MB)
+GET    /api/v1/vendors/me/documents/{documentId}   (owner only)
 GET    /api/v1/vendors/me/stores
 POST   /api/v1/vendors/me/stores
 PUT    /api/v1/vendors/me/stores/{id}
@@ -1806,10 +1832,11 @@ GET    /api/v1/vendors/me/products
 POST   /api/v1/vendors/me/products
 PUT    /api/v1/vendors/me/products/{id}
 DELETE /api/v1/vendors/me/products/{id}          (archives the product; products with order history are never physically deleted)
-POST   /api/v1/vendors/me/products/{id}/images   (issues a short-lived upload URL)
+POST   /api/v1/vendors/me/products/{id}/submit   (submits a complete draft for approval)
+POST   /api/v1/vendors/me/products/{id}/images   (JPEG/PNG/WebP, up to 5 MB; maximum six images)
+GET    /api/v1/vendors/me/products/{id}/images/{imageId} (private image access for the owning vendor)
 GET    /api/v1/vendors/me/inventory
-PUT    /api/v1/vendors/me/inventory/{id}
-POST   /api/v1/vendors/me/documents              (issues a short-lived upload URL for verification documents)
+PUT    /api/v1/vendors/me/inventory/{id}         (stock and price; stock change reason required; stock changes are recorded)
 GET    /api/v1/vendors/me/orders
 GET    /api/v1/vendors/me/orders/{id}
 POST   /api/v1/vendors/me/orders/{id}/accept
@@ -1821,6 +1848,8 @@ POST   /api/v1/vendors/me/orders/{id}/cancel              (reason required)
 GET    /api/v1/vendors/me/earnings
 GET    /api/v1/vendors/me/payouts
 ```
+
+Applicants may sign in with the `VendorApplicant` role to manage only their own application. Approval replaces that role with `Vendor`; only approved vendors may manage active stores. Document content is stored outside the public web root, served only to the owner or an administrator, and is never exposed through a public URL. The application cannot be submitted until the required documents, first store and delivery area are present and the configured agreement version is accepted.
 
 Vendors never send a free-form status. Each action endpoint maps to exactly one transition, which the backend validates against the lifecycle in Section 3.12 and records in the status history.
 
@@ -1837,13 +1866,24 @@ POST /api/v1/admin/auth/invitation/enrollment    (Public; CSRF and valid, unexpi
 POST /api/v1/admin/auth/invitation/confirm       (Public; CSRF, valid invitation token and authenticator code)
 
 GET  /api/v1/admin/vendors
+GET  /api/v1/admin/vendors/{id}
+GET  /api/v1/admin/vendors/{id}/documents/{documentId} (private document review)
+POST /api/v1/admin/vendors/{id}/documents/{documentId}/verify
+POST /api/v1/admin/vendors/{id}/documents/{documentId}/reject (reason required)
 POST /api/v1/admin/vendors/{id}/approve
 POST /api/v1/admin/vendors/{id}/reject
 POST /api/v1/admin/vendors/{id}/suspend
 
 GET  /api/v1/admin/products
-POST /api/v1/admin/products/{id}/approve
-POST /api/v1/admin/products/{id}/reject
+GET  /api/v1/admin/products/{id}/images/{imageId} (private image review)
+POST /api/v1/admin/products/{id}/review          (approve or reject; rejection reason required)
+GET  /api/v1/admin/categories
+POST /api/v1/admin/categories
+PUT  /api/v1/admin/categories/{id}
+GET  /api/v1/admin/product-groups
+POST /api/v1/admin/product-groups
+PUT  /api/v1/admin/product-groups/{id}
+PUT  /api/v1/admin/products/{id}/group           (manual assignment or removal)
 
 GET  /api/v1/admin/orders
 GET  /api/v1/admin/payments
@@ -1856,9 +1896,6 @@ POST /api/v1/admin/stores/{id}/reject
 POST /api/v1/admin/stores/{id}/suspend
 
 GET  /api/v1/admin/customers
-GET  /api/v1/admin/vendors/{id}
-POST /api/v1/admin/vendors/{id}/documents/{documentId}/verify
-
 GET  /api/v1/admin/categories
 POST /api/v1/admin/categories
 PUT  /api/v1/admin/categories/{id}

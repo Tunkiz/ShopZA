@@ -104,6 +104,7 @@ public sealed class VendorRegistrationTests
             user = (await users.FindByIdAsync(user.Id.ToString()))!;
             Assert.True(user.EmailConfirmed);
             Assert.False(await users.IsInRoleAsync(user, "Vendor"));
+            Assert.True(await users.IsInRoleAsync(user, "VendorApplicant"));
             Assert.Equal("Pending", (await db.VendorRoleRequests.SingleAsync(item => item.UserId == user.Id)).Status);
         }
         finally

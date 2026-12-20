@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 const devCertificate = process.env.SHOPZA_DEV_CERT_PATH
 const apiProxy = {
-  target: 'https://localhost:7213',
+  target: process.env.SHOPZA_API_TARGET ?? 'https://localhost:7213',
   agent: new Agent({ ca: devCertificate ? readFileSync(devCertificate) : undefined }),
   secure: true,
 }

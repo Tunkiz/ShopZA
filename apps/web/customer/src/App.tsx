@@ -8,6 +8,7 @@ import { CustomerProfile } from './CustomerProfile'
 import { CustomerSecurity } from './CustomerSecurity'
 import { LoginPage } from './Login'
 import { ForgotPasswordPage, PasswordResetDonePage, PasswordResetExpiredPage, PasswordResetPage, PasswordResetSentPage } from './PasswordReset'
+import { ProductCatalogue, ProductDetail } from './ProductCatalogue'
 
 function HomePage() {
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
@@ -28,7 +29,7 @@ function HomePage() {
         <p className="eyebrow">South African marketplace</p>
         <h1>Every shop. <span>One checkout.</span></h1>
         <p>Discover products from stores across South Africa.</p>
-        <button type="button" className="button" disabled>Shop now</button>
+        <Link className="button" to="/products">Shop now</Link>
       </div>
       <div className="status-card">
         <span>Platform status</span>
@@ -60,6 +61,7 @@ function App() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchText, setSearchText] = useState('')
   const session = useQuery({
     queryKey: customerSessionQueryKey,
     queryFn: ({ signal }) => getCustomerSession(signal),
@@ -98,10 +100,15 @@ function App() {
       <div className="top-strip"><span>Johannesburg launch</span><span>Help | Track order</span></div>
       <header className="main-header">
         <Link className="logo" to="/" aria-label="ShopZA home">Shop<b>ZA</b></Link>
-        <form className="search" role="search">
+        <form className="search" role="search" onSubmit={event => {
+          event.preventDefault()
+          const query = searchText.trim()
+          navigate(query ? `/products?search=${encodeURIComponent(query)}` : '/products')
+        }}>
           <select aria-label="Search category" disabled><option>All categories</option></select>
-          <input aria-label="Search products" placeholder="Search products, brands or shops" disabled />
-          <button type="submit" aria-label="Search" disabled>Search</button>
+          <input aria-label="Search products" placeholder="Search products, brands or shops" maxLength={100}
+            value={searchText} onChange={event => setSearchText(event.target.value)} />
+          <button type="submit" aria-label="Search">Search</button>
         </form>
         <nav className="header-actions" aria-label="Account">
           <Link to={session.data === true ? '/account/profile' : '/login'} title={session.data === true ? 'My account' : 'Sign in'}>Account</Link>
@@ -128,6 +135,8 @@ function App() {
       <main>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/products" element={<ProductCatalogue />} />
+          <Route path="/products/:productId" element={<ProductDetail />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/forgot-password/sent" element={<PasswordResetSentPage />} />

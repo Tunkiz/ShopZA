@@ -53,6 +53,7 @@ erDiagram
   }
   Vendors {
     uuid Id PK
+    uuid ReviewedBy FK
   }
   VendorUsers {
     uuid Id PK
@@ -62,19 +63,24 @@ erDiagram
   VendorDocuments {
     uuid Id PK
     uuid VendorId FK
+    uuid ReviewedBy FK
   }
   Stores {
     uuid Id PK
     uuid VendorId FK
+    uuid ReviewedBy FK
   }
   StoreServiceAreas {
     uuid Id PK
     uuid StoreId FK
   }
+  Users ||--o{ Vendors : "ReviewedBy"
   Vendors ||--o{ VendorUsers : "VendorId"
   Users ||--o{ VendorUsers : "UserId"
   Vendors ||--o{ VendorDocuments : "VendorId"
+  Users ||--o{ VendorDocuments : "ReviewedBy"
   Vendors ||--o{ Stores : "VendorId"
+  Users ||--o{ Stores : "ReviewedBy"
   Stores ||--o{ StoreServiceAreas : "StoreId"
 ```
 
@@ -85,6 +91,7 @@ erDiagram
   Stores {
     uuid Id PK
     uuid VendorId FK
+    uuid ReviewedBy FK
   }
   Categories {
     uuid Id PK
@@ -95,6 +102,7 @@ erDiagram
     uuid StoreId FK
     uuid CategoryId FK
     uuid ProductGroupId FK
+    uuid ReviewedBy FK
   }
   ProductGroups {
     uuid Id PK
@@ -123,6 +131,7 @@ erDiagram
   StockMovements {
     uuid Id PK
     uuid InventoryItemId FK
+    uuid CreatedBy FK
   }
   Categories ||--o{ Categories : "ParentCategoryId"
   Stores ||--o{ Products : "StoreId"
@@ -148,12 +157,14 @@ erDiagram
   Stores {
     uuid Id PK
     uuid VendorId FK
+    uuid ReviewedBy FK
   }
   Products {
     uuid Id PK
     uuid StoreId FK
     uuid CategoryId FK
     uuid ProductGroupId FK
+    uuid ReviewedBy FK
   }
   StockReservations {
     uuid Id PK
@@ -182,7 +193,9 @@ erDiagram
     uuid StoreId FK
     uuid DeliveryProviderId FK
   }
+  Users ||--o{ Stores : "ReviewedBy"
   Stores ||--o{ Products : "StoreId"
+  Users ||--o{ Products : "ReviewedBy"
   CheckoutSessions ||--o{ StockReservations : "CheckoutSessionId"
   Users ||--o{ Carts : "CustomerId"
   Carts ||--o{ CartItems : "CartId"

@@ -69,7 +69,7 @@ public sealed class VendorAuthenticationController(
     }
 
     [HttpGet("mfa")]
-    [Authorize(Policy = VendorAuthenticationService.Policy)]
+    [Authorize(Policy = VendorAuthenticationService.PortalPolicy)]
     public async Task<IActionResult> MfaStatus(CancellationToken cancellationToken)
     {
         Response.Headers.CacheControl = "no-store";
@@ -77,7 +77,7 @@ public sealed class VendorAuthenticationController(
     }
 
     [HttpPost("mfa/enrollment")]
-    [Authorize(Policy = VendorAuthenticationService.Policy)]
+    [Authorize(Policy = VendorAuthenticationService.PortalPolicy)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> BeginMfaEnrollment(VendorMfaPasswordRequest request, CancellationToken cancellationToken)
     {
@@ -91,7 +91,7 @@ public sealed class VendorAuthenticationController(
     }
 
     [HttpPost("mfa/enrollment/confirm")]
-    [Authorize(Policy = VendorAuthenticationService.Policy)]
+    [Authorize(Policy = VendorAuthenticationService.PortalPolicy)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ConfirmMfaEnrollment(VendorMfaCodeRequest request, CancellationToken cancellationToken)
     {
@@ -149,7 +149,7 @@ public sealed class VendorAuthenticationController(
     }
 
     [HttpGet("session")]
-    [Authorize(Policy = VendorAuthenticationService.Policy)]
+    [Authorize(Policy = VendorAuthenticationService.PortalPolicy)]
     public IActionResult Session()
     {
         Response.Headers.CacheControl = "no-store";
@@ -157,7 +157,7 @@ public sealed class VendorAuthenticationController(
     }
 
     [HttpPost("logout")]
-    [Authorize(Policy = VendorAuthenticationService.Policy)]
+    [Authorize(Policy = VendorAuthenticationService.PortalPolicy)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()
     {

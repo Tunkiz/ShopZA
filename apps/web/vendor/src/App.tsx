@@ -4,6 +4,8 @@ import { ApiError, post } from './identity-api'
 import { PasswordRecovery } from './PasswordRecovery'
 import { VendorRegistration } from './VendorRegistration'
 import { VendorMfaSetup } from './VendorMfaSetup'
+import { VendorOnboarding } from './VendorOnboarding'
+import { VendorCatalogue } from './VendorCatalogue'
 
 function App() {
   if (window.location.pathname === '/forgot-password' || window.location.pathname === '/reset-password')
@@ -129,31 +131,26 @@ function VendorApp() {
     setSetup(false); setSession('signed-out'); setError('')
   }} />
 
-  return (
-    <div className="portal-shell">
-      <aside>
-        <a className="logo" href="/">Shop<b>ZA</b></a>
-        <nav aria-label="Vendor navigation">
-          <a className="active" href="/">Dashboard</a>
-          <span aria-disabled="true" title="Coming soon">Stores</span>
-          <span aria-disabled="true" title="Coming soon">Products</span>
-          <span aria-disabled="true" title="Coming soon">Orders</span>
-        </nav>
-      </aside>
-      <main>
-        <header><div><p>Vendor portal</p><h1>Dashboard</h1></div>
-          <button type="button" disabled={pending} onClick={() => { void signOut() }}>{pending ? 'Signing out...' : 'Sign out'}</button>
-        </header>
-        {error && <p className="login-error" role="alert">{error}</p>}
-        <button type="button" onClick={() => setSetup(true)}>Two-step verification settings</button>
-        <section className="content">
-          <article><span>Orders</span><strong>--</strong></article>
-          <article><span>Products</span><strong>--</strong></article>
-          <article><span>Stores</span><strong>--</strong></article>
-        </section>
-      </main>
-    </div>
-  )
+  return <div className="portal-shell">
+    <aside>
+      <a className="logo" href="/">Shop<b>ZA</b></a>
+      <nav aria-label="Vendor navigation">
+        <a className={window.location.pathname === '/' ? 'active' : ''} href="/">Application and stores</a>
+        <a className={window.location.pathname === '/products' ? 'active' : ''} href="/products">Products and inventory</a>
+        <span aria-disabled="true" title="Available after onboarding">Orders</span>
+      </nav>
+    </aside>
+    <main>
+      {window.location.pathname === '/products'
+        ? <VendorCatalogue onSignOut={() => { void signOut() }} onMfaSetup={() => setSetup(true)}
+          pending={pending} signOutError={error} />
+        : <VendorOnboarding onSignOut={() => { void signOut() }} onMfaSetup={() => setSetup(true)}
+          pending={pending} signOutError={error} />}
+      {setup && <VendorMfaSetup onCancel={() => setSetup(false)} onComplete={() => {
+        setSetup(false); setSession('signed-out'); setError('')
+      }} />}
+    </main>
+  </div>
 }
 
 export default App

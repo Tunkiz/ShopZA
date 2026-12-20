@@ -16,6 +16,7 @@ public sealed class VendorAuthenticationService(
     public const string SessionScheme = "ShopZa.VendorSession";
     public const string IssuanceScheme = "ShopZa.VendorSessionIssuance";
     public const string Policy = "VendorAccess";
+    public const string PortalPolicy = "VendorPortalAccess";
     private static readonly ShopZaUser DummyUser = new();
     private static readonly string DummyHash = new PasswordHasher<ShopZaUser>()
         .HashPassword(DummyUser, Guid.NewGuid().ToString());
@@ -113,7 +114,7 @@ public sealed class VendorAuthenticationService(
         if (user.Status != "Active" || !user.EmailConfirmed || user.TwoFactorEnabled)
             return false;
         var roles = await users.GetRolesAsync(user);
-        return (roles.Contains("Vendor") || roles.Contains("VendorStaff")) &&
+        return (roles.Contains("Vendor") || roles.Contains("VendorStaff") || roles.Contains("VendorApplicant")) &&
             !roles.Contains("Administrator") && !roles.Contains("SuperAdministrator");
     }
 }
