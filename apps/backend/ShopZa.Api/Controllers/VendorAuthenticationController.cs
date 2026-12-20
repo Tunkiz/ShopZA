@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using ShopZa.Api.Identity;
 using ShopZa.Application.Identity;
 using ShopZa.Contracts.Identity;
+using ShopZa.Infrastructure.Identity;
 
 namespace ShopZa.Api.Controllers;
 
@@ -16,6 +18,9 @@ namespace ShopZa.Api.Controllers;
 public sealed class VendorAuthenticationController(
     VendorAuthenticationService authentication,
     VendorAuthenticationSettings settings,
+    VendorMfaService mfa,
+    VendorMfaSettings mfaSettings,
+    UserManager<ShopZaUser> users,
     VendorPasswordResetSettings passwordResetSettings,
     IPasswordResetService passwordReset,
     AccountRateLimiter accountRateLimiter,
@@ -41,10 +46,67 @@ public sealed class VendorAuthenticationController(
         using var lease = await accountRateLimiter.AcquireAsync($"vendor:{account}", cancellationToken);
         if (!lease.IsAcquired)
             return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Too many requests");
-        return await authentication.SignInAsync(request.Email, request.Password)
-            ? NoContent()
-            : Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid email or password");
+        return await authentication.SignInAsync(request.Email, request.Password, cancellationToken) switch
+        {
+            VendorSignInResult.Success => NoContent(),
+            VendorSignInResult.Challenge => Accepted(),
+            VendorSignInResult.Invalid => Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid email or password"),
+            VendorSignInResult.Unavailable => Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Vendor sign-in is unavailable"),
+            _ => throw new InvalidOperationException("Unknown vendor sign-in result.")
+        };
     }
+
+    [HttpPost("mfa/verify")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> VerifyMfa(VendorMfaCodeRequest request, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!settings.PasswordOnlyEnabled || !mfaSettings.Enabled)
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Vendor sign-in is unavailable");
+        return await authentication.CompleteAsync(request.Code, cancellationToken)
+            ? NoContent()
+            : Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid or expired verification");
+    }
+
+    [HttpGet("mfa")]
+    [Authorize(Policy = VendorAuthenticationService.Policy)]
+    public async Task<IActionResult> MfaStatus(CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(new { enabled = mfaSettings.Enabled, enrolled = await mfa.IsEnrolledAsync(UserId(), cancellationToken) });
+    }
+
+    [HttpPost("mfa/enrollment")]
+    [Authorize(Policy = VendorAuthenticationService.Policy)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BeginMfaEnrollment(VendorMfaPasswordRequest request, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!mfaSettings.Enabled)
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Vendor MFA is unavailable");
+        var secret = await mfa.BeginEnrollmentAsync(UserId(), request.Password, cancellationToken);
+        return secret is null
+            ? Problem(statusCode: StatusCodes.Status400BadRequest, title: "Unable to start MFA enrollment")
+            : Ok(new { secret });
+    }
+
+    [HttpPost("mfa/enrollment/confirm")]
+    [Authorize(Policy = VendorAuthenticationService.Policy)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmMfaEnrollment(VendorMfaCodeRequest request, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        if (!mfaSettings.Enabled)
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Vendor MFA is unavailable");
+        var recoveryCodes = await mfa.ConfirmEnrollmentAsync(UserId(), request.Code, cancellationToken);
+        if (recoveryCodes is null)
+            return Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid or expired verification");
+        await HttpContext.SignOutAsync(VendorAuthenticationService.SessionScheme);
+        return Ok(new { recoveryCodes });
+    }
+
+    private Guid UserId() => Guid.TryParse(users.GetUserId(User), out var id)
+        ? id : throw new InvalidOperationException("The vendor session has no valid user ID.");
 
     [HttpPost("forgot-password")]
     [ValidateAntiForgeryToken]
@@ -103,4 +165,7 @@ public sealed class VendorAuthenticationController(
         await HttpContext.SignOutAsync(VendorAuthenticationService.SessionScheme);
         return NoContent();
     }
+
+    public sealed record VendorMfaCodeRequest([Required, StringLength(26, MinimumLength = 6)] string Code);
+    public sealed record VendorMfaPasswordRequest([Required, StringLength(128, MinimumLength = 1)] string Password);
 }

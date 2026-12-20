@@ -22,6 +22,9 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<VerificationResendCooldown> VerificationResendCooldowns => Set<VerificationResendCooldown>();
     public DbSet<VendorRoleRequest> VendorRoleRequests => Set<VendorRoleRequest>();
     public DbSet<VendorRegistration> VendorRegistrations => Set<VendorRegistration>();
+    public DbSet<VendorMfaState> VendorMfaStates => Set<VendorMfaState>();
+    public DbSet<VendorMfaChallenge> VendorMfaChallenges => Set<VendorMfaChallenge>();
+    public DbSet<VendorMfaRecoveryCode> VendorMfaRecoveryCodes => Set<VendorMfaRecoveryCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -98,6 +101,28 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.ToTable("AdminAuthenticationStates", "identity");
             entity.HasKey(state => state.UserId);
             entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(state => state.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<VendorMfaState>(entity =>
+        {
+            entity.ToTable("VendorMfaStates", "identity");
+            entity.HasKey(state => state.UserId);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(state => state.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<VendorMfaChallenge>(entity =>
+        {
+            entity.ToTable("VendorMfaChallenges", "identity");
+            entity.HasKey(challenge => challenge.KeyHash);
+            entity.Property(challenge => challenge.KeyHash).HasMaxLength(64);
+            entity.Property(challenge => challenge.SecurityStamp).HasMaxLength(256).IsRequired();
+            entity.HasIndex(challenge => challenge.ExpiresAt);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(challenge => challenge.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<VendorMfaRecoveryCode>(entity =>
+        {
+            entity.ToTable("VendorMfaRecoveryCodes", "identity");
+            entity.HasKey(code => new { code.UserId, code.CodeHash });
+            entity.Property(code => code.CodeHash).HasMaxLength(64);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(code => code.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<AdminMfaChallenge>(entity =>
         {

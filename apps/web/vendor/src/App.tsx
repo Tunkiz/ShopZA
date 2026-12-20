@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { ApiError, post } from './identity-api'
 import { PasswordRecovery } from './PasswordRecovery'
 import { VendorRegistration } from './VendorRegistration'
+import { VendorMfaSetup } from './VendorMfaSetup'
 
 function App() {
   if (window.location.pathname === '/forgot-password' || window.location.pathname === '/reset-password')
@@ -19,6 +20,9 @@ function VendorApp() {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [challenge, setChallenge] = useState(false)
+  const [code, setCode] = useState('')
+  const [setup, setSetup] = useState(false)
 
   useEffect(() => {
     document.title = session === 'signed-in' ? 'Dashboard - ShopZA Vendor' : 'Sign in - ShopZA Vendor'
@@ -41,9 +45,10 @@ function VendorApp() {
     setPending(true)
     setError('')
     try {
-      await post('login', { email: email.trim(), password })
+      const response = await post('login', { email: email.trim(), password }, [202, 204])
       setPassword('')
-      setSession('signed-in')
+      if (response.status === 202) setChallenge(true)
+      else setSession('signed-in')
     } catch (failure) {
       setError(failure instanceof ApiError && failure.status === 401 ? 'Invalid email or password.' :
         failure instanceof ApiError && failure.status === 429 ? 'Too many requests. Please try again later.' :
@@ -52,6 +57,21 @@ function VendorApp() {
     } finally {
       setPending(false)
     }
+  }
+
+  async function verify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setPending(true)
+    setError('')
+    try {
+      await post('mfa/verify', { code: code.trim() })
+      setCode('')
+      setChallenge(false)
+      setSession('signed-in')
+    } catch (failure) {
+      setError(failure instanceof ApiError && failure.status === 429
+        ? 'Too many requests. Please try again later.' : 'Invalid or expired verification. Please try again.')
+    } finally { setPending(false) }
   }
 
   async function signOut() {
@@ -71,6 +91,19 @@ function VendorApp() {
   if (session === 'error') return <div className="login"><div className="login-card">
     <p className="login-error" role="alert">We could not check your session. Please try again.</p>
     <button className="login-button" onClick={() => { setSession('loading'); setAttempt(value => value + 1) }}>Retry</button>
+  </div></div>
+  if (session === 'signed-out' && challenge) return <div className="login"><div className="login-card">
+    <h1>Two-step verification</h1>
+    <p>Enter your authenticator code or an unused recovery code.</p>
+    <form onSubmit={verify}>
+      <label className="login-field" htmlFor="mfa-code"><span>Verification code</span>
+        <input id="mfa-code" autoComplete="one-time-code" maxLength={26} required value={code}
+          onChange={event => setCode(event.target.value)} />
+      </label>
+      {error && <p className="login-error" role="alert">{error}</p>}
+      <button className="login-button" disabled={pending}>{pending ? 'Verifying...' : 'Verify'}</button>
+    </form>
+    <button type="button" disabled={pending} onClick={() => { setChallenge(false); setCode(''); setError('') }}>Back to sign-in</button>
   </div></div>
   if (session === 'signed-out') return <div className="login"><div className="login-card">
     <div className="login-logo">Shop<b>ZA</b><span className="envtag">VENDOR</span></div>
@@ -92,6 +125,10 @@ function VendorApp() {
     <p className="login-recovery">New to ShopZA? <a href="/register">Create a seller account</a></p>
   </div></div>
 
+  if (setup) return <VendorMfaSetup onCancel={() => setSetup(false)} onComplete={() => {
+    setSetup(false); setSession('signed-out'); setError('')
+  }} />
+
   return (
     <div className="portal-shell">
       <aside>
@@ -108,6 +145,7 @@ function VendorApp() {
           <button type="button" disabled={pending} onClick={() => { void signOut() }}>{pending ? 'Signing out...' : 'Sign out'}</button>
         </header>
         {error && <p className="login-error" role="alert">{error}</p>}
+        <button type="button" onClick={() => setSetup(true)}>Two-step verification settings</button>
         <section className="content">
           <article><span>Orders</span><strong>--</strong></article>
           <article><span>Products</span><strong>--</strong></article>

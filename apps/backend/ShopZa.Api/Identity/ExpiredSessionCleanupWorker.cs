@@ -21,6 +21,7 @@ public sealed class ExpiredSessionCleanupWorker(
                 await db.CustomerSessions.Where(session => session.ExpiresAt <= now).ExecuteDeleteAsync(stoppingToken);
                 await db.AdminSessions.Where(session => session.ExpiresAt <= now).ExecuteDeleteAsync(stoppingToken);
                 await db.AdminMfaChallenges.Where(challenge => challenge.ExpiresAt <= now).ExecuteDeleteAsync(stoppingToken);
+                await db.VendorMfaChallenges.Where(challenge => challenge.ExpiresAt <= now).ExecuteDeleteAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

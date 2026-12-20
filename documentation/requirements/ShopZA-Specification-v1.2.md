@@ -1665,6 +1665,10 @@ POST   /api/v1/auth/refresh
 GET    /api/v1/auth/me
 GET    /api/v1/vendors/auth/antiforgery        (Public; CSRF token for vendor authentication)
 POST   /api/v1/vendors/auth/login              (Public; CSRF required; password-only mode must be explicitly enabled)
+POST   /api/v1/vendors/auth/mfa/verify         (Public; CSRF and password challenge required)
+GET    /api/v1/vendors/auth/mfa                (Vendor or VendorStaff; enrollment status)
+POST   /api/v1/vendors/auth/mfa/enrollment     (Vendor or VendorStaff; CSRF and current password required)
+POST   /api/v1/vendors/auth/mfa/enrollment/confirm (Vendor or VendorStaff; CSRF and authenticator code required)
 POST   /api/v1/vendors/auth/forgot-password    (Public; CSRF required; vendor recovery must be explicitly enabled)
 POST   /api/v1/vendors/auth/reset-password     (Public; CSRF required; vendor recovery must be explicitly enabled)
 GET    /api/v1/vendors/auth/session            (Vendor or VendorStaff; dedicated vendor session)
