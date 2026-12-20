@@ -202,6 +202,14 @@ public sealed class CatalogueTests
                     "/api/v1/discovery/products?deliverableOnly=true");
                 Assert.Equal(HttpStatusCode.BadRequest, invalidDeliveryFilter.StatusCode);
 
+                using var negativePriceFilter = await client.GetAsync(
+                    "/api/v1/discovery/products?minPrice=-0.01");
+                Assert.Equal(HttpStatusCode.BadRequest, negativePriceFilter.StatusCode);
+
+                using var oversizedPriceFilter = await client.GetAsync(
+                    "/api/v1/discovery/products?maxPrice=10000000000");
+                Assert.Equal(HttpStatusCode.BadRequest, oversizedPriceFilter.StatusCode);
+
                 using var directory = await client.GetAsync("/api/v1/discovery/stores?city=Johannesburg");
                 Assert.Equal(HttpStatusCode.OK, directory.StatusCode);
                 var directoryResults = await directory.Content.ReadFromJsonAsync<DiscoveryStorePage>();

@@ -10,6 +10,8 @@ namespace ShopZa.Api.Controllers;
 [Route("api/v1/discovery")]
 public sealed class DiscoveryController(IDiscoveryService discovery) : ControllerBase
 {
+    private const decimal MaximumPrice = 9_999_999_999.99m;
+
     [HttpGet("home")]
     public async Task<IActionResult> Home(
         [FromQuery] string? city, [FromQuery] string? province, CancellationToken cancellationToken)
@@ -22,6 +24,13 @@ public sealed class DiscoveryController(IDiscoveryService discovery) : Controlle
     public async Task<IActionResult> Products(
         [FromQuery] DiscoverySearchRequest request, CancellationToken cancellationToken)
     {
+        if (request.MinPrice is < 0 or > MaximumPrice ||
+            request.MaxPrice is < 0 or > MaximumPrice)
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Prices must be between 0 and 9999999999.99.",
+                Status = 400
+            });
         if (request.MinPrice is { } min && request.MaxPrice is { } max && min > max)
             return BadRequest(new ProblemDetails { Title = "Minimum price must not exceed maximum price.", Status = 400 });
         if (request.Sort is not null &&

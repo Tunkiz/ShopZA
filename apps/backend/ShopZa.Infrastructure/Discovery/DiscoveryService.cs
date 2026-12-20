@@ -23,9 +23,8 @@ public sealed class DiscoveryService(ShopZaDbContext db, ICatalogueService catal
 
         if (search is not null)
         {
-            var fullTextQuery = EF.Functions.PlainToTsQuery("simple", search);
             query = query.Where(row =>
-                row.Product.SearchVector.Matches(fullTextQuery) ||
+                row.Product.SearchVector.Matches(EF.Functions.PlainToTsQuery("simple", search)) ||
                 EF.Functions.ILike(row.Store.Name, pattern!) ||
                 EF.Functions.ILike(row.Category.Name, pattern!) ||
                 EF.Functions.TrigramsAreSimilar(row.Product.Name, search) ||
@@ -163,7 +162,7 @@ public sealed class DiscoveryService(ShopZaDbContext db, ICatalogueService catal
         join category in db.Categories.AsNoTracking() on product.CategoryId equals category.Id
         where product.Status == Approved && category.IsActive &&
               db.Vendors.Any(vendor => vendor.Id == store.VendorId && vendor.Status == Approved)
-        select new DiscoveryProductRow(product, store, category);
+        select new DiscoveryProductRow { Product = product, Store = store, Category = category };
 
     private IQueryable<Store> PublicStores() =>
         from store in db.Stores.AsNoTracking()
@@ -273,5 +272,10 @@ public sealed class DiscoveryService(ShopZaDbContext db, ICatalogueService catal
     private static string? Clean(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private sealed record DiscoveryProductRow(Product Product, Store Store, Category Category);
+    private sealed class DiscoveryProductRow
+    {
+        public required Product Product { get; init; }
+        public required Store Store { get; init; }
+        public required Category Category { get; init; }
+    }
 }

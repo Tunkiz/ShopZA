@@ -14,9 +14,7 @@ public sealed record DiscoverySearchRequest(
     string? StoreProvince = null,
     [StringLength(100)]
     string? StoreCity = null,
-    [Range(typeof(decimal), "0", "9999999999.99")]
     decimal? MinPrice = null,
-    [Range(typeof(decimal), "0", "9999999999.99")]
     decimal? MaxPrice = null,
     bool InStockOnly = false,
     bool DeliverableOnly = false,
