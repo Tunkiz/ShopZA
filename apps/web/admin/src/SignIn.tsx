@@ -51,10 +51,10 @@ export function SignIn() {
         <div className="login-logo">Shop<b>ZA</b><span className="envtag">ADMIN</span></div>
         {twoStep ? <>
           <h1 ref={heading} tabIndex={-1}>Two-step sign-in</h1>
-          <p className="login-intro">Enter the 6-digit code from your authenticator app.</p>
+          <p className="login-intro">Enter a 6-digit authenticator code or an unused recovery code.</p>
           <form key="mfa" onSubmit={code.handleSubmit(submitCode)} noValidate>
-            <label className="login-field" htmlFor="code"><span>Authentication code</span>
-              <input id="code" className="login-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000"
+            <label className="login-field" htmlFor="code"><span>Authenticator or recovery code</span>
+              <input id="code" className="login-code" autoComplete="one-time-code" maxLength={26} placeholder="6-digit code or recovery code"
                 aria-invalid={!!code.formState.errors.code} aria-describedby={code.formState.errors.code ? 'code-error' : undefined} {...code.register('code')} />
               {code.formState.errors.code && <em id="code-error">{code.formState.errors.code.message}</em>}
             </label>

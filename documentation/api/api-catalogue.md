@@ -9,7 +9,7 @@ status: generated
 
 Base path `/api/v1`. Errors use RFC 9457 `application/problem+json`. Endpoints marked **Idempotency-Key** require that header. The "Access" column is the planned authorization rule: it is enforced on the backend, never only in the frontend (specification section 10.1). Vendor endpoints are resource-scoped: a vendor user can only reach their own vendor, stores, products and orders.
 
-Total endpoints: **127**.
+Total endpoints: **131**.
 
 
 ## 7.1 Authentication
@@ -154,9 +154,13 @@ Total endpoints: **127**.
 | Method | Path | Module | Access | Notes |
 |---|---|---|---|---|
 | GET | `/api/v1/admin/users` | Administration | Administrator, SuperAdministrator | Administrator or SuperAdministrator; paginated |
+| POST | `/api/v1/admin/users/invitations` | Administration | SuperAdministrator | SuperAdministrator; CSRF and audit reason required |
+| POST | `/api/v1/admin/users/{id}/mfa-recovery` | Administration | SuperAdministrator | SuperAdministrator; CSRF and audit reason required; rejects self-recovery and locking out the last active SuperAdministrator |
 | POST | `/api/v1/admin/users/{id}/disable` | Administration | SuperAdministrator | SuperAdministrator; CSRF and audit reason required |
 | POST | `/api/v1/admin/users/{id}/enable` | Administration | SuperAdministrator | SuperAdministrator; CSRF and audit reason required |
 | PUT | `/api/v1/admin/users/{id}/role` | Administration | SuperAdministrator | SuperAdministrator; CSRF and audit reason required; Administrator or SuperAdministrator role; rejects self-changes and revokes existing admin sessions |
+| POST | `/api/v1/admin/auth/invitation/enrollment` | Administration | Public (single-use invitation token) | Public; CSRF and valid, unexpired single-use invitation token |
+| POST | `/api/v1/admin/auth/invitation/confirm` | Administration | Public (single-use invitation token) | Public; CSRF, valid invitation token and authenticator code |
 | GET | `/api/v1/admin/vendors` | Administration | Administrator, SuperAdministrator |  |
 | POST | `/api/v1/admin/vendors/{id}/approve` | Administration | Administrator, SuperAdministrator |  |
 | POST | `/api/v1/admin/vendors/{id}/reject` | Administration | Administrator, SuperAdministrator |  |

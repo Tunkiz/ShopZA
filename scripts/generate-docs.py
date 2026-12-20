@@ -34,6 +34,7 @@ MOD={'Users':'Identity','Roles':'Identity','UserRoles':'Identity','CustomerAddre
 'InventoryItems':'Inventory','StockReservations':'Inventory','StockMovements':'Inventory',
 'Carts':'Shopping','CartItems':'Shopping','CheckoutSessions':'Shopping',
 'Orders':'Orders','VendorOrders':'Orders','OrderItems':'Orders','OrderStatusHistory':'Orders',
+'AdminInvitations':'Identity','AdminMfaRecoveryCodes':'Identity',
 'Payments':'Payments','PaymentTransactions':'Payments','PaymentAllocations':'Payments','Refunds':'Payments','WebhookEvents':'Payments',
 'DeliveryProviders':'Deliveries','DeliveryQuotes':'Deliveries','Deliveries':'Deliveries','DeliveryEvents':'Deliveries',
 'OutboxMessages':'Platform'}
@@ -41,7 +42,7 @@ SCHEMA={m:m.lower() for m in set(MOD.values())}
 REF={'CustomerId':'Users','UserId':'Users','RoleId':'Roles','VendorId':'Vendors','StoreId':'Stores','ProductId':'Products',
 'ProductGroupId':'ProductGroups','CategoryId':'Categories','ParentCategoryId':'Categories','VariantId':'ProductVariants',
 'InventoryItemId':'InventoryItems','CheckoutSessionId':'CheckoutSessions','OrderId':'Orders','VendorOrderId':'VendorOrders',
-'OrderItemId':'OrderItems','PaymentId':'Payments','DeliveryId':'Deliveries','DeliveryProviderId':'DeliveryProviders','CartId':'Carts'}
+'OrderItemId':'OrderItems','PaymentId':'Payments','DeliveryId':'Deliveries','DeliveryProviderId':'DeliveryProviders','CartId':'Carts','InvitedBy':'Users','TargetUserId':'Users','EnrollingUserId':'Users'}
 assert all(t['name'] in MOD for t in tables), [t['name'] for t in tables if t['name'] not in MOD]
 def colname(f): return re.split(r'[ ,(]',f,maxsplit=1)[0]
 def colnote(f):
@@ -105,7 +106,7 @@ def erd(names, title):
         if a in names and b in names and (a,b,c) not in seen:
             seen.add((a,b,c)); lines.append(f"  {b} ||--o{{ {a} : \"{c}\"")
     lines.append('```'); return '\n'.join(lines)
-groups=[('Identity and customers',['Users','Roles','UserRoles','CustomerAddresses']),
+groups=[('Identity and customers',['Users','Roles','UserRoles','AdminInvitations','AdminMfaRecoveryCodes','CustomerAddresses']),
 ('Vendors and stores',['Users','Vendors','VendorUsers','VendorDocuments','Stores','StoreServiceAreas']),
 ('Catalogue and inventory',['Stores','Categories','Products','ProductGroups','ProductImages','ProductVariants','InventoryItems','StockReservations','StockMovements']),
 ('Shopping and checkout',['Users','Products','Stores','Carts','CartItems','CheckoutSessions','StockReservations','DeliveryQuotes']),
@@ -129,6 +130,8 @@ def auth(path,sec):
     if p.startswith(('/categories','/products','/stores','/discovery')): return 'Public'
     if p.startswith('/payments/webhooks') or p.startswith('/deliveries/webhooks'): return 'Provider signature'
     if p=='/vendors/register': return 'Signed-in user'
+    if p.startswith('/admin/auth/invitation/'): return 'Public (single-use invitation token)'
+    if p == '/admin/users/invitations' or re.fullmatch(r'/admin/users/\{id\}/mfa-recovery', p): return 'SuperAdministrator'
     if p in ('/vendors/auth/antiforgery', '/vendors/auth/login', '/vendors/auth/mfa/verify', '/vendors/auth/forgot-password', '/vendors/auth/reset-password'): return 'Public'
     if p == '/vendors/registration' or p.startswith('/vendors/registration/'): return 'Public'
     if p.startswith('/vendors/auth/'): return 'Vendor, VendorStaff'

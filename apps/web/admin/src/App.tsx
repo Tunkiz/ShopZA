@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { adminSessionQueryKey, adminUsersQueryKey, getAdminSession, signOutAdmin } from './identity-api'
 import { AdminUsers } from './AdminUsers'
+import { AdminEnrollment } from './AdminEnrollment'
 import { SignIn } from './SignIn'
 
 function App() {
@@ -23,6 +24,7 @@ function App() {
     },
   })
 
+  if (location.pathname === '/admin/enroll') return <AdminEnrollment />
   if (session.isPending) return <div className="login"><p className="login-status" role="status">Checking your session…</p></div>
   if (session.isError) return <div className="login"><div className="login-card">
     <p className="login-error" role="alert">We could not check your session. Please try again.</p>

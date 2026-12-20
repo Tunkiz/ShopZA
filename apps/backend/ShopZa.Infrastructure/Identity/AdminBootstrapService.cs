@@ -15,7 +15,7 @@ public sealed class AdminBootstrapService(
     IConfiguration configuration,
     ILogger<AdminBootstrapService> logger) : IAdminBootstrapService
 {
-    public async Task CreateAsync(AdminBootstrapRequest request, string oneTimeSecret,
+    public async Task<string[]> CreateAsync(AdminBootstrapRequest request, string oneTimeSecret,
         Func<string, Task<string>> readAuthenticatorCode, CancellationToken cancellationToken)
     {
         VerifySecret(oneTimeSecret, configuration["AdminBootstrap:SecretHash"]);
@@ -63,6 +63,12 @@ public sealed class AdminBootstrapService(
             throw new InvalidOperationException("The authenticator code was not valid; setup was not completed.");
         EnsureSucceeded(await users.SetTwoFactorEnabledAsync(user, true));
 
+        var recoveryCodes = Enumerable.Range(0, 10).Select(_ => NewRecoveryCode()).ToArray();
+        db.AdminMfaRecoveryCodes.AddRange(recoveryCodes.Select(recoveryCode => new AdminMfaRecoveryCode
+        {
+            UserId = user.Id,
+            CodeHash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(recoveryCode)))
+        }));
         db.AdminBootstraps.Add(new AdminBootstrap { Id = 1, UserId = user.Id, CreatedAt = now });
         db.AdminSecurityEvents.Add(new AdminSecurityEvent
         {
@@ -74,6 +80,7 @@ public sealed class AdminBootstrapService(
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         logger.LogInformation("Initial administrator {UserId} created with MFA", user.Id);
+        return recoveryCodes;
     }
 
     private static void VerifySecret(string supplied, string? configuredHash)
@@ -105,5 +112,28 @@ public sealed class AdminBootstrapService(
     {
         if (!result.Succeeded)
             throw new InvalidOperationException(string.Join(" ", result.Errors.Select(error => error.Description)));
+    }
+
+    private static string NewRecoveryCode()
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        var bytes = RandomNumberGenerator.GetBytes(16);
+        var code = new char[26];
+        var bitBuffer = 0;
+        var bitsAvailable = 0;
+        var index = 0;
+        foreach (var value in bytes)
+        {
+            bitBuffer = (bitBuffer << 8) | value;
+            bitsAvailable += 8;
+            while (bitsAvailable >= 5)
+            {
+                bitsAvailable -= 5;
+                code[index++] = alphabet[(bitBuffer >> bitsAvailable) & 31];
+            }
+        }
+        if (bitsAvailable > 0) code[index] = alphabet[(bitBuffer << (5 - bitsAvailable)) & 31];
+        CryptographicOperations.ZeroMemory(bytes);
+        return new string(code);
     }
 }

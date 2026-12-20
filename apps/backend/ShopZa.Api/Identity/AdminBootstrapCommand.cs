@@ -23,13 +23,15 @@ public static class AdminBootstrapCommand
 
         await using var scope = services.CreateAsyncScope();
         var bootstrap = scope.ServiceProvider.GetRequiredService<IAdminBootstrapService>();
-        await bootstrap.CreateAsync(new AdminBootstrapRequest(email, firstName, lastName, password), secret, key =>
+        var recoveryCodes = await bootstrap.CreateAsync(new AdminBootstrapRequest(email, firstName, lastName, password), secret, key =>
         {
             Console.WriteLine("Add this key to your authenticator app. Keep it private:");
             Console.WriteLine(key);
             return Task.FromResult(ReadSecret("Authenticator code: "));
         }, cancellationToken);
         Console.WriteLine("The initial administrator was created with two-step sign-in.");
+        Console.WriteLine("Store these one-time recovery codes somewhere safe; each can be used once:");
+        foreach (var recoveryCode in recoveryCodes) Console.WriteLine(recoveryCode);
     }
 
     private static string ReadSecret(string prompt)

@@ -11,7 +11,7 @@ Conventions that apply to every table (specification section 6 and [ADR-0011](..
 
 | Module | Schema | Tables |
 |---|---|---|
-| Identity | `identity` | Users, Roles, UserRoles |
+| Identity | `identity` | Users, Roles, UserRoles, AdminInvitations, AdminMfaRecoveryCodes |
 | Customers | `customers` | CustomerAddresses |
 | Vendors | `vendors` | Vendors, VendorUsers, VendorDocuments |
 | Stores | `stores` | Stores, StoreServiceAreas |
@@ -61,6 +61,40 @@ Module: **Identity** · Schema: `identity` · Specification: section 6.1
 |---|---|---|
 | `UserId` |  | `identity.Users` |
 | `RoleId` |  | `identity.Roles` |
+
+## AdminInvitations
+
+Module: **Identity** · Schema: `identity` · Specification: section 6.1
+
+Invitation and MFA recovery tokens are random, single-use, stored only as hashes, and expire within the configured maximum lifetime. The invitation email contains the protected token only in the URL fragment. New administrator roles are granted only after password selection and authenticator verification. Recovery requests are initiated by another SuperAdministrator, are audited with a reason, invalidate active sessions, and temporarily disable admin access until the target verifies a new authenticator.
+
+| Column | Notes | References |
+|---|---|---|
+| `Id` |  |  |
+| `Email` |  |  |
+| `NormalizedEmail` |  |  |
+| `Role` |  |  |
+| `InvitedBy` |  | `identity.Users` |
+| `TargetUserId` | nullable | `identity.Users` |
+| `Reason` |  |  |
+| `TokenHash` |  |  |
+| `CreatedAt` |  |  |
+| `ExpiresAt` |  |  |
+| `RevokedAt` | nullable |  |
+| `AcceptedAt` | nullable |  |
+| `EnrollingUserId` | nullable | `identity.Users` |
+| `IsMfaRecovery` |  |  |
+
+## AdminMfaRecoveryCodes
+
+Module: **Identity** · Schema: `identity` · Specification: section 6.1
+
+Recovery codes are random, single-use, stored only as hashes, and shown once after enrollment or initial administrator setup.
+
+| Column | Notes | References |
+|---|---|---|
+| `UserId` |  | `identity.Users` |
+| `CodeHash` |  |  |
 
 ## CustomerAddresses
 
