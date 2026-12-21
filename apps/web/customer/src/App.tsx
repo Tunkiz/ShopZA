@@ -14,6 +14,8 @@ import { StoreDirectory, StorePage } from './StoreCatalogue'
 import { getFilterOptions } from './discovery-api'
 import type { Category } from './discovery-api'
 import { useMarketplaceLocation } from './MarketplaceLocationContext'
+import { CartPage } from './Cart'
+import { mergeGuestCart } from './cart-api'
 
 function SignedOutPage() {
   const state: unknown = useLocation().state
@@ -46,6 +48,15 @@ function App() {
     queryFn: ({ signal }) => getCustomerSession(signal),
     retry: false,
   })
+  const cartMerge = useQuery({
+    queryKey: ['cart-merge'],
+    queryFn: ({ signal }) => mergeGuestCart(signal),
+    enabled: session.data === true,
+    retry: false,
+  })
+  useEffect(() => {
+    if (cartMerge.data) void queryClient.invalidateQueries({ queryKey: ['cart'] })
+  }, [cartMerge.data, queryClient])
   const categories = useQuery({
     queryKey: ['catalogue-categories'],
     queryFn: async ({ signal }) => {
@@ -64,8 +75,12 @@ function App() {
     await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
     await queryClient.cancelQueries({ queryKey: customerProfileQueryKey })
     await queryClient.cancelQueries({ queryKey: customerDevicesQueryKey })
+    await queryClient.cancelQueries({ queryKey: ['cart'] })
+    await queryClient.cancelQueries({ queryKey: ['cart-merge'] })
     queryClient.removeQueries({ queryKey: customerProfileQueryKey })
     queryClient.removeQueries({ queryKey: customerDevicesQueryKey })
+    queryClient.removeQueries({ queryKey: ['cart'] })
+    queryClient.removeQueries({ queryKey: ['cart-merge'] })
     queryClient.setQueryData(customerSessionQueryKey, false)
     navigate('/signed-out', { replace: true, state: { signedOut: true } })
   }
@@ -138,7 +153,7 @@ function App() {
           {session.data === true && <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending || signOutEverywhere.isPending}>
             {signOut.isPending ? 'Signing out…' : 'Sign out'}
           </button>}
-          <span aria-disabled="true" title="Coming soon">Cart</span>
+          <Link to="/cart">Cart</Link>
         </nav>
       </header>
       <nav className="category-nav" aria-label="Shop categories">
@@ -153,8 +168,12 @@ function App() {
       {filterOptions.isError && <p className="location-storage-warning" role="status">
         Delivery locations are unavailable right now. Product browsing remains available nationwide.
       </p>}
-      {(session.isError || signOut.isError || signOut.isPending) && <div className="auth-page session-feedback">
+      {(session.isError || signOut.isError || signOut.isPending || cartMerge.isError) && <div className="auth-page session-feedback">
         <div className="panel">
+          {cartMerge.isError && <>
+            <p className="form-error" role="alert">We could not add your guest cart to your account.</p>
+            <button type="button" className="button ghost" onClick={() => { void cartMerge.refetch() }} disabled={cartMerge.isFetching}>Retry</button>
+          </>}
           {session.isError && <>
             <p className="form-error" role="alert">We could not check your session. Please try again.</p>
             <button type="button" className="button ghost" onClick={() => { void session.refetch() }} disabled={session.isFetching}>Retry</button>
@@ -184,6 +203,7 @@ function App() {
           <Route path="/resend-verification-sent" element={<ResendVerificationSentPage />} />
           <Route path="/email-verified" element={<EmailVerifiedPage />} />
           <Route path="/signed-out" element={<SignedOutPage />} />
+          <Route path="/cart" element={<CartPage />} />
           <Route path="/account/profile" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerProfile /> : session.isError || signOut.isPending || signOut.isSuccess || signOutEverywhere.isPending || signOutEverywhere.isSuccess ? null : <Navigate to="/login" replace />} />
           <Route path="/account/security" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerSecurity signOutEverywhere={signOutEverywhere} /> : session.isError || signOut.isPending || signOut.isSuccess || signOutEverywhere.isPending || signOutEverywhere.isSuccess ? null : <Navigate to="/login" replace />} />
           <Route path="*" element={<MarketplaceHome />} />

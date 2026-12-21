@@ -17,11 +17,13 @@ using ShopZa.Api.Identity;
 using ShopZa.Application.Catalogue;
 using ShopZa.Application.Discovery;
 using ShopZa.Application.Identity;
+using ShopZa.Application.Shopping;
 using ShopZa.Application.Vendors;
 using ShopZa.Infrastructure.Catalogue;
 using ShopZa.Infrastructure.Discovery;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
+using ShopZa.Infrastructure.Shopping;
 using ShopZa.Infrastructure.Vendors;
 
 var bootstrapCommand = args.Length > 0 && args[0] == "bootstrap-admin";
@@ -312,6 +314,7 @@ if (!builder.Environment.IsDevelopment())
     dataProtection.ProtectKeysWithCertificate(certificate);
 }
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
+builder.Services.AddScoped<ICartService, CartService>();
 builder.Services.AddScoped<IVendorRegistrationService, VendorRegistrationService>();
 builder.Services.AddScoped<IVendorOnboardingIdentity, VendorOnboardingIdentity>();
 builder.Services.AddScoped<IVendorOnboardingService, VendorOnboardingService>();

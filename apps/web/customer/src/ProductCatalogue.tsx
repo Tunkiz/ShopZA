@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { getFilterOptions, getPublicProduct, searchDiscoveryProducts, searchStores } from './discovery-api'
 import type { Category, DiscoveryProduct, ProductSearch, PublicProduct } from './discovery-api'
 import { useMarketplaceLocation } from './MarketplaceLocationContext'
 import { ProductGrid } from './MarketplaceComponents'
+import { addCartItem } from './cart-api'
 
 function useCategories() {
   return useQuery({
@@ -268,6 +269,12 @@ function ProductDetailContent({
   offersPending: boolean
   offersError: boolean
 }) {
+  const queryClient = useQueryClient()
+  const addToCart = useMutation({
+    mutationFn: () => addCartItem(product.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cart'] }),
+  })
+
   return <section className="product-detail-page">
     <Link className="product-back" to="/products">← Back to products</Link>
     <article className="product-detail-card">
@@ -287,7 +294,13 @@ function ProductDetailContent({
         <p className="product-card-stock">{product.availableQuantity > 0
           ? `${product.availableQuantity} available` : 'Currently out of stock'}</p>
         <p className="product-delivery-note">Delivery availability is confirmed at checkout.</p>
-        {product.productGroupId && <Link className="button" to={`/compare/${product.productGroupId}`}>
+        <button className="button" type="button" disabled={product.availableQuantity <= 0 || addToCart.isPending}
+          onClick={() => addToCart.mutate()}>
+          {addToCart.isPending ? 'Adding…' : 'Add to cart'}
+        </button>
+        {addToCart.isSuccess && <p role="status">Added to cart. <Link to="/cart">View cart</Link></p>}
+        {addToCart.isError && <p className="form-error" role="alert">{addToCart.error.message}</p>}
+        {product.productGroupId && <Link className="button ghost" to={`/compare/${product.productGroupId}`}>
           Compare stores
         </Link>}
       </div>

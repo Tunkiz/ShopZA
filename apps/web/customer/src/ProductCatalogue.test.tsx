@@ -41,6 +41,7 @@ function renderCatalogue() {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -120,5 +121,40 @@ describe('product detail offers', () => {
     expect(await screen.findByRole('heading', { name: 'Long Life Milk' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Compare store offers' })).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('adds an in-stock product to the guest cart', async () => {
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/v1/products/milk-product') return Response.json({ ...product, productGroupId: null })
+      if (url === '/api/v1/auth/antiforgery') return Response.json({ token: 'csrf-token' })
+      if (url === '/api/v1/carts/me/items') {
+        expect(JSON.parse(String(init?.body))).toEqual({ productId: product.id, variantId: null, quantity: 1 })
+        expect(new Headers(init?.headers).get('X-CSRF-TOKEN')).toBe('csrf-token')
+        return Response.json({ id: 'cart', guestCartToken: 'guest-token', stores: [], subtotal: 20, itemCount: 1 })
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderProductDetail()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to cart' }))
+    expect(await screen.findByRole('link', { name: 'View cart' })).toBeTruthy()
+    expect(localStorage.getItem('shopza.guestCartToken')).toBe('guest-token')
+  })
+
+  it('shows cart errors and prevents adding out-of-stock products', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url === '/api/v1/products/milk-product') return Response.json({ ...product, productGroupId: null })
+      if (url === '/api/v1/auth/antiforgery') return Response.json({ token: 'csrf-token' })
+      return Response.json({ title: 'Insufficient stock' }, { status: 409 })
+    }))
+    renderProductDetail()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add to cart' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Insufficient stock')
+    cleanup()
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ...product, productGroupId: null, availableQuantity: 0 })))
+    renderProductDetail()
+    expect((await screen.findByRole('button', { name: 'Add to cart' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

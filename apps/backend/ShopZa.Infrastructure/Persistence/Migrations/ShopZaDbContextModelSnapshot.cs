@@ -516,6 +516,75 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.ToTable("AdminSessions", "identity");
                 });
 
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.Cart", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("GuestTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique()
+                        .HasFilter("\"CustomerId\" IS NOT NULL");
+
+                    b.HasIndex("GuestTokenHash")
+                        .IsUnique()
+                        .HasFilter("\"GuestTokenHash\" IS NOT NULL");
+
+                    b.ToTable("Carts", "shopping");
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.CartItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CartId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("VariantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CartId", "ProductId", "VariantId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("CartId", "ProductId", "VariantId"), false);
+
+                    b.ToTable("CartItems", "shopping", t =>
+                        {
+                            t.HasCheckConstraint("CK_CartItems_PositiveQuantity", "\"Quantity\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1540,6 +1609,17 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.CartItem", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Persistence.Cart", "Cart")
+                        .WithMany("Items")
+                        .HasForeignKey("CartId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cart");
+                });
+
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.Category", b =>
                 {
                     b.HasOne("ShopZa.Infrastructure.Persistence.Category", null)
@@ -1731,6 +1811,11 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .HasForeignKey("VendorId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.Cart", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

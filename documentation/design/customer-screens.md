@@ -19,6 +19,7 @@ The customer sign-in, registration and email-verification screens already exist 
 
 ## 2. Rules the design shows
 
+- **Prices** on product listings and in the cart include VAT; do not show a separate VAT amount there. VAT is still calculated and stored for order records.
 - **Password reset** gives the same answer whether or not the email has an account. A link works once and for a short time (60 minutes is an example). Changing the password signs out other devices.
 - **Account** email changes only after the customer clicks a link sent to the new address. Order, payment and security emails cannot be switched off. Offers are off until chosen. Deleting an account needs the password and a tick box, and explains that order and payment records are kept as the law requires.
 - **Checkout messages** sit at the top of checkout, next to what they describe, with the action to fix them. Pay is disabled until a blocking problem is fixed. They are never shown only as a short pop-up.

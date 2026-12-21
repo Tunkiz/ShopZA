@@ -23,6 +23,8 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<VerificationRateLimit> VerificationRateLimits => Set<VerificationRateLimit>();
     public DbSet<VerificationResendCooldown> VerificationResendCooldowns => Set<VerificationResendCooldown>();
     public DbSet<VendorRoleRequest> VendorRoleRequests => Set<VendorRoleRequest>();
+    public DbSet<Cart> Carts => Set<Cart>();
+    public DbSet<CartItem> CartItems => Set<CartItem>();
     public DbSet<VendorRegistration> VendorRegistrations => Set<VendorRegistration>();
     public DbSet<Vendor> Vendors => Set<Vendor>();
     public DbSet<VendorUser> VendorUsers => Set<VendorUser>();
@@ -435,6 +437,23 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.Property(message => message.Payload).HasColumnType("jsonb").IsRequired();
             entity.HasIndex(message => message.CreatedAt)
                 .HasFilter("\"ProcessedAt\" IS NULL");
+        });
+        modelBuilder.Entity<Cart>(entity =>
+        {
+            entity.ToTable("Carts", "shopping");
+            entity.HasKey(cart => cart.Id);
+            entity.Property(cart => cart.GuestTokenHash).HasMaxLength(64);
+            entity.HasIndex(cart => cart.CustomerId).IsUnique().HasFilter("\"CustomerId\" IS NOT NULL");
+            entity.HasIndex(cart => cart.GuestTokenHash).IsUnique().HasFilter("\"GuestTokenHash\" IS NOT NULL");
+        });
+        modelBuilder.Entity<CartItem>(entity =>
+        {
+            entity.ToTable("CartItems", "shopping", table =>
+                table.HasCheckConstraint("CK_CartItems_PositiveQuantity", "\"Quantity\" > 0"));
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Quantity).IsRequired();
+            entity.HasIndex(item => new { item.CartId, item.ProductId, item.VariantId }).IsUnique().AreNullsDistinct(false);
+            entity.HasOne(item => item.Cart).WithMany(cart => cart.Items).HasForeignKey(item => item.CartId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

@@ -24,11 +24,42 @@ function csrfResponse() {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
 })
 
 describe('customer session', () => {
+  it('retries a failed guest-cart merge and clears cart caches on sign out', async () => {
+    localStorage.setItem('shopza.guestCartToken', 'guest-token')
+    let attempts = 0
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/v1/auth/session') return new Response(null, { status: 204 })
+      if (url === '/api/v1/auth/antiforgery') return csrfResponse()
+      if (url === '/api/v1/carts/me/merge') {
+        attempts++
+        return attempts === 1
+          ? Response.json({ title: 'Merge failed' }, { status: 409 })
+          : Response.json({ id: 'cart', guestCartToken: null, stores: [], subtotal: 0, itemCount: 0 })
+      }
+      if (url === '/api/v1/auth/logout') return new Response(null, { status: 204 })
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const client = renderApp()
+    const user = userEvent.setup()
+    expect((await screen.findByRole('alert')).textContent).toContain('could not add your guest cart')
+    expect(localStorage.getItem('shopza.guestCartToken')).toBe('guest-token')
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(localStorage.getItem('shopza.guestCartToken')).toBeNull())
+    expect(attempts).toBe(2)
+    client.setQueryData(['cart'], { id: 'account-cart' })
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Signed out' })).toBeTruthy()
+    expect(client.getQueryData(['cart'])).toBeUndefined()
+    expect(client.getQueryData(['cart-merge'])).toBeUndefined()
+  })
+
   it('does not show sign out to an anonymous customer', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })))
     const client = renderApp()
