@@ -18,14 +18,16 @@ type Props = {
 
 type ProductDraft = {
   storeId: string; categoryId: string; name: string; description: string; sku: string;
-  gtin: string; brand: string; price: string; compareAtPrice: string; vatCategory: VendorProductRequest['vatCategory']
+  gtin: string; brand: string; price: string; compareAtPrice: string; vatCategory: VendorProductRequest['vatCategory'];
+  weightKg: string; packedLengthCm: string; packedWidthCm: string; packedHeightCm: string; collectionOnly: boolean
 }
 
 type InventoryDraft = { physicalQuantity: string; price: string; reason: string }
 
 const emptyDraft = (): ProductDraft => ({
   storeId: '', categoryId: '', name: '', description: '', sku: '', gtin: '', brand: '',
-  price: '', compareAtPrice: '', vatCategory: 'Standard',
+  price: '', compareAtPrice: '', vatCategory: 'Standard', weightKg: '',
+  packedLengthCm: '', packedWidthCm: '', packedHeightCm: '', collectionOnly: false,
 })
 
 const money = (value: number) => `R ${value.toFixed(2)}`
@@ -87,6 +89,11 @@ export function VendorCatalogue({ onSignOut, onMfaSetup, pending, signOutError }
       brand: product.brand ?? '', price: String(product.price),
       compareAtPrice: product.compareAtPrice === null ? '' : String(product.compareAtPrice),
       vatCategory: product.vatCategory as ProductDraft['vatCategory'],
+      weightKg: product.weightKg === null ? '' : String(product.weightKg),
+      packedLengthCm: product.packedLengthCm === null ? '' : String(product.packedLengthCm),
+      packedWidthCm: product.packedWidthCm === null ? '' : String(product.packedWidthCm),
+      packedHeightCm: product.packedHeightCm === null ? '' : String(product.packedHeightCm),
+      collectionOnly: product.collectionOnly,
     })
     setError('')
     setNotice('')
@@ -105,6 +112,11 @@ export function VendorCatalogue({ onSignOut, onMfaSetup, pending, signOutError }
         gtin: draft.gtin.trim() || null, brand: draft.brand.trim() || null,
         price: Number(draft.price), compareAtPrice: draft.compareAtPrice ? Number(draft.compareAtPrice) : null,
         vatCategory: draft.vatCategory,
+        weightKg: draft.weightKg ? Number(draft.weightKg) : null,
+        packedLengthCm: draft.packedLengthCm ? Number(draft.packedLengthCm) : null,
+        packedWidthCm: draft.packedWidthCm ? Number(draft.packedWidthCm) : null,
+        packedHeightCm: draft.packedHeightCm ? Number(draft.packedHeightCm) : null,
+        collectionOnly: draft.collectionOnly,
       }
       if (editingId) await updateVendorProduct(editingId, request)
       else await createVendorProduct(request)
@@ -143,6 +155,12 @@ export function VendorCatalogue({ onSignOut, onMfaSetup, pending, signOutError }
   }
 
   async function submitProduct(product: VendorProduct) {
+    setError('')
+    setNotice('')
+    if (!product.collectionOnly && !product.hasParcelDetails) {
+      setError('Enter packed weight and length, width and height (up to 30 kg and 120 cm), or select Collection only.')
+      return
+    }
     setSaving(true)
     setError('')
     setNotice('')
@@ -269,6 +287,33 @@ export function VendorCatalogue({ onSignOut, onMfaSetup, pending, signOutError }
               onChange={event => updateDraft('description', event.target.value)} />
           </label>
         </div>
+        <fieldset className="parcel-details">
+          <legend>Parcel for delivery</legend>
+          <p className="form-hint">Enter packed measurements for delivery pricing. Example limits: 30 kg and 120 cm per side.</p>
+          <div className="form-grid">
+            <label className="portal-field"><span>Weight packed (kg)</span>
+              <input type="number" min="0.001" max="30" step="0.001" value={draft.weightKg}
+                onChange={event => updateDraft('weightKg', event.target.value)} />
+            </label>
+            <label className="portal-field"><span>Packed length (cm)</span>
+              <input type="number" min="0.01" max="120" step="0.01" value={draft.packedLengthCm}
+                onChange={event => updateDraft('packedLengthCm', event.target.value)} />
+            </label>
+            <label className="portal-field"><span>Packed width (cm)</span>
+              <input type="number" min="0.01" max="120" step="0.01" value={draft.packedWidthCm}
+                onChange={event => updateDraft('packedWidthCm', event.target.value)} />
+            </label>
+            <label className="portal-field"><span>Packed height (cm)</span>
+              <input type="number" min="0.01" max="120" step="0.01" value={draft.packedHeightCm}
+                onChange={event => updateDraft('packedHeightCm', event.target.value)} />
+            </label>
+          </div>
+          <label className="portal-field parcel-collection-only">
+            <input type="checkbox" checked={draft.collectionOnly}
+              onChange={event => updateDraft('collectionOnly', event.target.checked)} />
+            <span>Collection only (too large or fragile to send)</span>
+          </label>
+        </fieldset>
         <div className="form-actions">
           <button className="primary-button" disabled={saving || approvedStores.length === 0}>
             {saving ? 'Saving…' : editingId ? 'Save product' : 'Create draft'}
@@ -291,6 +336,9 @@ export function VendorCatalogue({ onSignOut, onMfaSetup, pending, signOutError }
                 <h3>{product.name}</h3>
                 <p>{product.storeName} · {product.categoryName} · SKU {product.sku}</p>
                 <strong>{money(product.price)}</strong>
+                <p>{product.collectionOnly ? 'Collection only' : product.hasParcelDetails
+                  ? `${product.weightKg} kg · ${product.packedLengthCm} × ${product.packedWidthCm} × ${product.packedHeightCm} cm`
+                  : 'Parcel details needed'}</p>
                 {product.reviewReason && <p className="review-note">Review note: {product.reviewReason}</p>}
                 {product.suggestedProductGroupName &&
                   <p>Possible matching product: {product.suggestedProductGroupName} (admin review required)</p>}

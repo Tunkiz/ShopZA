@@ -16,6 +16,11 @@ public sealed class Product
     public string? Brand { get; set; }
     public decimal Price { get; set; }
     public decimal? CompareAtPrice { get; set; }
+    public decimal? WeightKg { get; set; }
+    public decimal? PackedLengthCm { get; set; }
+    public decimal? PackedWidthCm { get; set; }
+    public decimal? PackedHeightCm { get; set; }
+    public bool CollectionOnly { get; set; }
     public required string VatCategory { get; set; }
     public required string Status { get; set; }
     public NpgsqlTsVector SearchVector { get; set; } = null!;

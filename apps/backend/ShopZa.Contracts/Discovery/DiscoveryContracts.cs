@@ -49,7 +49,9 @@ public sealed record DiscoveryListingProduct(
     decimal? CompareAtPrice,
     int AvailableQuantity,
     string DeliveryAvailability,
-    IReadOnlyList<ProductImageResponse> Images);
+    IReadOnlyList<ProductImageResponse> Images,
+    bool CollectionOnly,
+    bool HasParcelDetails);
 
 public sealed record DiscoveryProductPage(
     IReadOnlyList<DiscoveryListingProduct> Items,

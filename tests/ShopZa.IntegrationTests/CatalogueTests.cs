@@ -101,10 +101,21 @@ public sealed class CatalogueTests
             var request = new ProductSaveRequest(storeId, categoryId, "Long Life Milk",
                 "Shelf-stable whole milk in a sealed one-litre carton.", "MILK-1L",
                 "06012345678901", "Test Dairy", 19.99m, null, "Standard");
+            var requestWithParcel = request with
+            {
+                WeightKg = 0.5m,
+                PackedLengthCm = 20m,
+                PackedWidthCm = 10m,
+                PackedHeightCm = 8m
+            };
             Guid imageId;
             await using (var scope = factory.Services.CreateAsyncScope())
             {
                 var service = scope.ServiceProvider.GetRequiredService<ICatalogueService>();
+                Assert.Null(await service.CreateProductAsync(vendorUserId,
+                    request with { Sku = "INVALID-PARCEL", WeightKg = 30.001m }, CancellationToken.None));
+                Assert.Null(await service.CreateProductAsync(vendorUserId,
+                    request with { Sku = "INVALID-PRECISION", WeightKg = 0.1234m }, CancellationToken.None));
                 var group = await service.CreateProductGroupAsync(
                     new ProductGroupRequest("Long Life Milk 1L", request.Gtin, categoryId), CancellationToken.None);
                 Assert.NotNull(group);
@@ -137,6 +148,13 @@ public sealed class CatalogueTests
                     "milk.png", "image/png", pngSignature.Length, imageStream, CancellationToken.None);
                 Assert.NotNull(image);
                 imageId = image.Id;
+                Assert.Equal(CatalogueResult.ParcelDetailsIncomplete,
+                    await service.SubmitProductAsync(vendorUserId, productId, CancellationToken.None));
+                var parcelSaved = await service.UpdateProductAsync(
+                    vendorUserId, productId, requestWithParcel, CancellationToken.None);
+                Assert.NotNull(parcelSaved);
+                Assert.True(parcelSaved.HasParcelDetails);
+                Assert.Equal(0.5m, parcelSaved.WeightKg);
                 Assert.Equal(CatalogueResult.Success,
                     await service.SubmitProductAsync(vendorUserId, productId, CancellationToken.None));
                 Assert.Null(await service.GetPublicProductAsync(productId, CancellationToken.None));
@@ -152,9 +170,15 @@ public sealed class CatalogueTests
                 Assert.Equal(CatalogueResult.Success,
                     await service.AssignProductGroupAsync(productId, groupId, CancellationToken.None));
 
-                var secondRequest = request with { StoreId = secondStoreId, Sku = "MILK-1L-SECOND" };
+                var secondRequest = requestWithParcel with
+                {
+                    StoreId = secondStoreId, Sku = "MILK-1L-SECOND", CollectionOnly = true,
+                    WeightKg = null, PackedLengthCm = null, PackedWidthCm = null, PackedHeightCm = null
+                };
                 var secondProduct = await service.CreateProductAsync(vendorUserId, secondRequest, CancellationToken.None);
                 Assert.NotNull(secondProduct);
+                Assert.True(secondProduct.CollectionOnly);
+                Assert.False(secondProduct.HasParcelDetails);
                 secondProductId = secondProduct.Id;
                 await using (var secondImage = new MemoryStream(pngSignature))
                     Assert.NotNull(await service.UploadProductImageAsync(vendorUserId, secondProductId,
@@ -196,7 +220,7 @@ public sealed class CatalogueTests
                 var locationResults = await locationSearch.Content.ReadFromJsonAsync<DiscoveryProductPage>();
                 Assert.NotNull(locationResults);
                 Assert.Contains(locationResults.Items, result =>
-                    result.StoreId == secondStoreId && result.DeliveryAvailability == "Not confirmed");
+                    result.StoreId == secondStoreId && result.DeliveryAvailability == "Collection only");
 
                 using var invalidDeliveryFilter = await client.GetAsync(
                     "/api/v1/discovery/products?deliverableOnly=true");
@@ -226,6 +250,8 @@ public sealed class CatalogueTests
                 Assert.NotNull(publishedProduct);
                 Assert.Equal(groupId, publishedProduct.ProductGroupId);
                 Assert.Equal(0, publishedProduct.AvailableQuantity);
+                Assert.True(publishedProduct.HasParcelDetails);
+                Assert.False(publishedProduct.CollectionOnly);
 
                 using var browse = await client.GetAsync(
                     $"/api/v1/products?categoryId={categoryId}&search=milk");
@@ -240,7 +266,7 @@ public sealed class CatalogueTests
                 Assert.NotNull(offers);
                 var offer = Assert.Single(offers);
                 Assert.Equal(secondProductId, offer.ProductId);
-                Assert.Equal("Not yet confirmed", offer.DeliveryAvailability);
+                Assert.Equal("Collection only", offer.DeliveryAvailability);
 
                 using var publicImage = await client.GetAsync($"/api/v1/products/{productId}/images/{imageId}");
                 Assert.Equal(HttpStatusCode.OK, publicImage.StatusCode);
@@ -261,14 +287,40 @@ public sealed class CatalogueTests
                 Assert.Equal(25m, inStock.Price);
                 Assert.Equal(8, inStock.AvailableQuantity);
 
-                var priceOnlyUpdate = request with { Price = 22m };
+                var priceOnlyUpdate = requestWithParcel with { Price = 22m };
                 var immediatePriceUpdate = await service.UpdateProductAsync(
                     vendorUserId, productId, priceOnlyUpdate, CancellationToken.None);
                 Assert.NotNull(immediatePriceUpdate);
                 Assert.Equal("Approved", immediatePriceUpdate.Status);
                 Assert.Equal(22m, immediatePriceUpdate.Price);
+                var parcelOnlyUpdate = requestWithParcel with { WeightKg = 0.75m };
+                var immediateParcelUpdate = await service.UpdateProductAsync(
+                    vendorUserId, productId, parcelOnlyUpdate, CancellationToken.None);
+                Assert.NotNull(immediateParcelUpdate);
+                Assert.Equal("Approved", immediateParcelUpdate.Status);
+                Assert.Equal(0.75m, immediateParcelUpdate.WeightKg);
+                var productWithoutParcel = await db.Products.SingleAsync(item => item.Id == productId);
+                productWithoutParcel.WeightKg = null;
+                await db.SaveChangesAsync();
+                Assert.Equal(1, await service.CountApprovedProductsMissingParcelDetailsAsync(CancellationToken.None));
+                var noParcelResponse = await service.GetPublicProductAsync(productId, CancellationToken.None);
+                Assert.NotNull(noParcelResponse);
+                Assert.False(noParcelResponse.HasParcelDetails);
+                var legacyListing = await client.GetAsync(
+                    "/api/v1/discovery/products?deliveryCity=Johannesburg&deliveryProvince=Gauteng");
+                var legacyProducts = await legacyListing.Content.ReadFromJsonAsync<DiscoveryProductPage>();
+                Assert.NotNull(legacyProducts);
+                Assert.Contains(legacyProducts.Items, item =>
+                    item.Id == productId && item.DeliveryAvailability == "Parcel details needed");
+                productWithoutParcel.Status = "Pending approval";
+                await db.SaveChangesAsync();
+                Assert.Equal(CatalogueResult.InvalidState, await service.ReviewProductAsync(
+                    adminUserId, productId, true, null, CancellationToken.None));
+                productWithoutParcel.Status = "Approved";
+                productWithoutParcel.WeightKg = 0.75m;
+                await db.SaveChangesAsync();
 
-                var sensitiveUpdate = request with { Name = "Long Life Milk Revised", Price = 22m };
+                var sensitiveUpdate = requestWithParcel with { Name = "Long Life Milk Revised", Price = 22m };
                 var needsReview = await service.UpdateProductAsync(
                     vendorUserId, productId, sensitiveUpdate, CancellationToken.None);
                 Assert.NotNull(needsReview);

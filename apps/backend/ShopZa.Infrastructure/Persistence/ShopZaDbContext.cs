@@ -338,7 +338,17 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
         });
         modelBuilder.Entity<Product>(entity =>
         {
-            entity.ToTable("Products", "catalogue");
+            entity.ToTable("Products", "catalogue", table =>
+            {
+                table.HasCheckConstraint("CK_Products_WeightKg",
+                    "\"WeightKg\" IS NULL OR (\"WeightKg\" >= 0.001 AND \"WeightKg\" <= 30)");
+                table.HasCheckConstraint("CK_Products_PackedLengthCm",
+                    "\"PackedLengthCm\" IS NULL OR (\"PackedLengthCm\" >= 0.01 AND \"PackedLengthCm\" <= 120)");
+                table.HasCheckConstraint("CK_Products_PackedWidthCm",
+                    "\"PackedWidthCm\" IS NULL OR (\"PackedWidthCm\" >= 0.01 AND \"PackedWidthCm\" <= 120)");
+                table.HasCheckConstraint("CK_Products_PackedHeightCm",
+                    "\"PackedHeightCm\" IS NULL OR (\"PackedHeightCm\" >= 0.01 AND \"PackedHeightCm\" <= 120)");
+            });
             entity.HasKey(product => product.Id);
             entity.Property(product => product.Name).HasMaxLength(120).IsRequired();
             entity.Property(product => product.Slug).HasMaxLength(180).IsRequired();
@@ -348,6 +358,10 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.Property(product => product.Brand).HasMaxLength(100);
             entity.Property(product => product.Price).HasPrecision(12, 2);
             entity.Property(product => product.CompareAtPrice).HasPrecision(12, 2);
+            entity.Property(product => product.WeightKg).HasPrecision(8, 3);
+            entity.Property(product => product.PackedLengthCm).HasPrecision(8, 2);
+            entity.Property(product => product.PackedWidthCm).HasPrecision(8, 2);
+            entity.Property(product => product.PackedHeightCm).HasPrecision(8, 2);
             entity.Property(product => product.VatCategory).HasMaxLength(20).IsRequired();
             entity.Property(product => product.Status).HasMaxLength(40).IsRequired();
             entity.Property(product => product.SearchVector)

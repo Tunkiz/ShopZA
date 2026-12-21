@@ -64,7 +64,10 @@ public sealed class DiscoveryService(ShopZaDbContext db, ICatalogueService catal
             query = query.Where(row => db.StoreServiceAreas.Any(area =>
                 area.StoreId == row.Store.Id && area.IsActive &&
                 ((area.AreaType == "Province" && EF.Functions.ILike(area.AreaValue, province)) ||
-                 (area.AreaType == "City" && EF.Functions.ILike(area.AreaValue, city)))));
+                 (area.AreaType == "City" && EF.Functions.ILike(area.AreaValue, city)))) &&
+                !row.Product.CollectionOnly && row.Product.WeightKg != null &&
+                row.Product.PackedLengthCm != null && row.Product.PackedWidthCm != null &&
+                row.Product.PackedHeightCm != null);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -239,7 +242,11 @@ public sealed class DiscoveryService(ShopZaDbContext db, ICatalogueService catal
                     $"/api/v1/products/{row.Product.Id}/images/{image.Id}",
                     image.DisplayOrder, image.IsPrimary)).ToArray();
             var areas = serviceAreas.Where(area => area.StoreId == row.Store.Id).ToArray();
-            var delivery = ResolveDeliveryAvailability(areas, deliveryCity, deliveryProvince);
+            var delivery = row.Product.CollectionOnly ? "Collection only" :
+                row.Product.WeightKg is null || row.Product.PackedLengthCm is null ||
+                row.Product.PackedWidthCm is null || row.Product.PackedHeightCm is null
+                    ? "Parcel details needed"
+                    : ResolveDeliveryAvailability(areas, deliveryCity, deliveryProvince);
             var offerCount = row.Product.ProductGroupId is { } id && offers.TryGetValue(id, out var count)
                 ? count
                 : 1;
@@ -249,7 +256,9 @@ public sealed class DiscoveryService(ShopZaDbContext db, ICatalogueService catal
                 row.Product.Name, row.Product.Slug, row.Product.Description, row.Product.Sku,
                 row.Product.Brand, row.Product.Price, row.Product.CompareAtPrice,
                 stock is null ? 0 : stock.PhysicalQuantity - stock.ReservedQuantity,
-                delivery, productImages);
+                delivery, productImages, row.Product.CollectionOnly,
+                row.Product.WeightKg.HasValue && row.Product.PackedLengthCm.HasValue &&
+                row.Product.PackedWidthCm.HasValue && row.Product.PackedHeightCm.HasValue);
         }).ToArray();
     }
 

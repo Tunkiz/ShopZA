@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AdminApiError, assignAdminProductGroup, createAdminCategory, createAdminProductGroup,
-  getAdminCategories, getAdminCatalogueProducts, getAdminProductGroups, reviewAdminProduct,
+  getAdminCategories, getAdminCatalogueProducts, getAdminProductsMissingParcelDetails,
+  getAdminProductGroups, reviewAdminProduct,
   updateAdminCategory, updateAdminProductGroup,
 } from './identity-api'
 import type {
@@ -35,6 +36,11 @@ export function AdminCatalogue() {
   const products = useQuery({
     queryKey: ['admin-catalogue-products', status],
     queryFn: ({ signal }) => getAdminCatalogueProducts(status, signal),
+    enabled: tab === 'products',
+  })
+  const parcelDetailsNeeded = useQuery({
+    queryKey: ['admin-products-missing-parcel-details'],
+    queryFn: ({ signal }) => getAdminProductsMissingParcelDetails(signal),
     enabled: tab === 'products',
   })
 
@@ -107,6 +113,13 @@ export function AdminCatalogue() {
     {message && <p className="admin-message" role="status">{message}</p>}
 
     {tab === 'products' && <section>
+      {parcelDetailsNeeded.data?.count ? <p className="admin-message" role="status">
+        {parcelDetailsNeeded.data.count} approved {parcelDetailsNeeded.data.count === 1 ? 'listing is' : 'listings are'}
+        {' '}missing parcel details. Vendors can add them to enable delivery.
+      </p> : null}
+      {parcelDetailsNeeded.isError && <p className="admin-message login-error" role="alert">
+        The parcel details count is unavailable.
+      </p>}
       <div className="admin-table-tools vendor-review-tools">
         <label>Product status
           <select value={status} onChange={event => setStatus(event.target.value)}>
@@ -210,6 +223,9 @@ function ProductReviewCard({
       <div><span className={`status-pill ${product.status === 'Rejected' ? 'status-rejected' : ''}`}>{product.status}</span>
         <h2>{product.name}</h2><p>{product.vendorName} · {product.storeName} · {product.categoryName}</p>
         <p>SKU {product.sku}{product.gtin ? ` · GTIN ${product.gtin}` : ''} · R {product.price.toFixed(2)}</p>
+        <p>Parcel: {product.collectionOnly ? 'Collection only' : product.hasParcelDetails
+          ? `${product.weightKg} kg · ${product.packedLengthCm} × ${product.packedWidthCm} × ${product.packedHeightCm} cm`
+          : 'Missing'}</p>
       </div>
     </div>
     <div className="admin-product-images">

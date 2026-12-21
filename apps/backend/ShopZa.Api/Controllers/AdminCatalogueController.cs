@@ -52,6 +52,13 @@ public sealed class AdminCatalogueController(ICatalogueService catalogue) : Cont
         return Ok(await catalogue.ListAdminProductsAsync(status, cancellationToken));
     }
 
+    [HttpGet("products/parcel-details-needed-count")]
+    public async Task<IActionResult> ParcelDetailsNeededCount(CancellationToken cancellationToken)
+    {
+        NoStore();
+        return Ok(new { count = await catalogue.CountApprovedProductsMissingParcelDetailsAsync(cancellationToken) });
+    }
+
     [HttpGet("products/{productId:guid}/images/{imageId:guid}")]
     public async Task<IActionResult> ProductImage(
         Guid productId, Guid imageId, CancellationToken cancellationToken)

@@ -11,6 +11,7 @@ const product = {
   categoryName: 'Groceries', productGroupId: 'milk-group', name: 'Long Life Milk', slug: 'long-life-milk',
   description: 'Long-life whole milk.', sku: 'MILK-1L', gtin: '6000000000000', brand: 'Farm',
   price: 20, compareAtPrice: null, vatCategory: 'Standard', availableQuantity: 4, images: [],
+  collectionOnly: false, hasParcelDetails: true,
 }
 
 function renderProductDetail() {
@@ -63,7 +64,7 @@ describe('product detail offers', () => {
           categoryId: 'groceries', categoryName: 'Groceries', productGroupId: null, offerCount: 1,
           name: 'Long Life Milk', slug: 'long-life-milk', description: 'Long-life milk.',
           sku: 'MILK-1L', brand: 'Farm', price: 20, compareAtPrice: null, availableQuantity: 4,
-          deliveryAvailability: 'Not selected', images: [],
+          deliveryAvailability: 'Not selected', collectionOnly: false, hasParcelDetails: true, images: [],
         }],
         page: 1, pageSize: 24, totalCount: 1,
       })
@@ -95,7 +96,7 @@ describe('product detail offers', () => {
           categoryId: 'groceries', categoryName: 'Groceries', productGroupId: 'milk-group',
           offerCount: 2, name: 'Long Life Milk', slug: 'long-life-milk', description: 'Long-life milk.',
           sku: 'MILK-1L', brand: 'Farm', price: 18.5, compareAtPrice: null, availableQuantity: 7,
-          deliveryAvailability: 'Not selected', images: [],
+          deliveryAvailability: 'Not selected', collectionOnly: false, hasParcelDetails: true, images: [],
         }],
         page: 1, pageSize: 48, totalCount: 1,
       })
@@ -121,6 +122,25 @@ describe('product detail offers', () => {
     expect(await screen.findByRole('heading', { name: 'Long Life Milk' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Compare store offers' })).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('explains delivery limits for collection-only products', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      ...product, productGroupId: null, collectionOnly: true, hasParcelDetails: false,
+    })))
+    renderProductDetail()
+    expect(await screen.findByText('Collection only.')).toBeTruthy()
+    expect(screen.queryByText(/Parcel details needed/)).toBeNull()
+  })
+
+  it('explains when parcel details are missing from an approved product', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      ...product, productGroupId: null, collectionOnly: false, hasParcelDetails: false,
+    })))
+    renderProductDetail()
+    expect(await screen.findByText(
+      'Parcel details needed — delivery is unavailable; check whether store collection is available.',
+    )).toBeTruthy()
   })
 
   it('adds an in-stock product to the guest cart', async () => {

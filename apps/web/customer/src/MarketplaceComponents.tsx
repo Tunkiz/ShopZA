@@ -25,6 +25,8 @@ export function ProductCard({ product }: { product: DiscoveryProduct }) {
       <p className="product-card-stock">{product.availableQuantity > 0
         ? `${product.availableQuantity} available` : 'Currently out of stock'}</p>
       <p className="product-card-coverage">Delivery: {product.deliveryAvailability.toLowerCase()}</p>
+      {(product.collectionOnly || !product.hasParcelDetails) &&
+        <p className="product-card-coverage">{product.collectionOnly ? 'Collection only' : 'Parcel details needed'}</p>}
       {product.offerCount > 1 && <span className="product-card-offers">Compare {product.offerCount} stores</span>}
     </div>
   </Link>
