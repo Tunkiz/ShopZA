@@ -315,6 +315,9 @@ if (!builder.Environment.IsDevelopment())
 }
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
 builder.Services.AddScoped<ICartService, CartService>();
+builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+builder.Services.AddScoped<ICheckoutService, CheckoutService>();
+builder.Services.AddScoped<IDeliveryQuoteProvider, StubDeliveryQuoteProvider>();
 builder.Services.AddScoped<IVendorRegistrationService, VendorRegistrationService>();
 builder.Services.AddScoped<IVendorOnboardingIdentity, VendorOnboardingIdentity>();
 builder.Services.AddScoped<IVendorOnboardingService, VendorOnboardingService>();

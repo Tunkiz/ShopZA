@@ -91,9 +91,9 @@ Total endpoints: **141**.
 | Method | Path | Module | Access | Notes |
 |---|---|---|---|---|
 | POST | `/api/v1/checkout/validate` | Shopping | Customer (own data only) |  |
-| POST | `/api/v1/checkout/quote` | Shopping | Customer (own data only) |  |
+| POST | `/api/v1/checkout/quote` | Shopping | Customer or guest cart token | CSRF required; creates a 15-minute quote. Delivery quotes use the unavailable stub pending Bob Go access; collection is supported when every store enables it. |
 | POST | `/api/v1/checkout/confirm` | Shopping | Customer (own data only) | **Idempotency-Key**. |
-| GET | `/api/v1/checkout/{id}` | Shopping | Customer (own data only) |  |
+| GET | `/api/v1/checkout/{id}` | Shopping | Customer or owning guest cart token | Returns 410 after quote expiry; other carts receive 404. |
 
 ## 7.7 Orders
 

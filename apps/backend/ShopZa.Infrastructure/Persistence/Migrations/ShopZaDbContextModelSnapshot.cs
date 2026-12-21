@@ -624,6 +624,55 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.ToTable("Categories", "catalogue");
                 });
 
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.CheckoutSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CartId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CartSnapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DeliveryAddressSnapshot")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("GuestTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("QuoteExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("QuoteTotals")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuestTokenHash");
+
+                    b.HasIndex("QuoteExpiresAt");
+
+                    b.HasIndex("CustomerId", "CreatedAt");
+
+                    b.ToTable("CheckoutSessions", "shopping");
+                });
+
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.CustomerSession", b =>
                 {
                     b.Property<string>("KeyHash")
@@ -654,6 +703,61 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "Portal");
 
                     b.ToTable("CustomerSessions", "identity");
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.DeliveryQuote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("CheckoutSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProviderCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ProviderQuoteReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UnavailableReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("CheckoutSessionId", "StoreId")
+                        .IsUnique();
+
+                    b.ToTable("DeliveryQuotes", "deliveries", t =>
+                        {
+                            t.HasCheckConstraint("CK_DeliveryQuotes_Amount", "\"Amount\" IS NULL OR \"Amount\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.EmailVerification", b =>
@@ -1654,6 +1758,15 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ParentCategoryId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.DeliveryQuote", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Persistence.CheckoutSession", null)
+                        .WithMany()
+                        .HasForeignKey("CheckoutSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.EmailVerification", b =>

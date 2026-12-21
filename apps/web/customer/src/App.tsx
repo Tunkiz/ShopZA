@@ -15,6 +15,7 @@ import { getFilterOptions } from './discovery-api'
 import type { Category } from './discovery-api'
 import { useMarketplaceLocation } from './MarketplaceLocationContext'
 import { CartPage } from './Cart'
+import { CheckoutPage } from './Checkout'
 import { mergeGuestCart } from './cart-api'
 
 function SignedOutPage() {
@@ -204,6 +205,7 @@ function App() {
           <Route path="/email-verified" element={<EmailVerifiedPage />} />
           <Route path="/signed-out" element={<SignedOutPage />} />
           <Route path="/cart" element={<CartPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/account/profile" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerProfile /> : session.isError || signOut.isPending || signOut.isSuccess || signOutEverywhere.isPending || signOutEverywhere.isSuccess ? null : <Navigate to="/login" replace />} />
           <Route path="/account/security" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerSecurity signOutEverywhere={signOutEverywhere} /> : session.isError || signOut.isPending || signOut.isSuccess || signOutEverywhere.isPending || signOutEverywhere.isSuccess ? null : <Navigate to="/login" replace />} />
           <Route path="*" element={<MarketplaceHome />} />

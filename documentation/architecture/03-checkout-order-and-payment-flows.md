@@ -35,6 +35,8 @@ sequenceDiagram
 
 If any step fails (price changed, stock gone, quote expired), nothing is committed and the customer gets a specific problem response so the cart can be corrected. Step 9 onward in specification section 3.7 happens in the single transaction shown.
 
+The quote endpoint snapshots the current available cart lines and VAT categories. Customer-facing item prices remain VAT-inclusive with no separate VAT amount shown. Quotes are scoped to the signed-in customer or guest cart token and expire after 15 minutes. `IDeliveryQuoteProvider` is currently backed by an unavailable stub until Bob Go quote access is confirmed; click-and-collect can be quoted when every store supports it. Order confirmation is a later Phase 6 slice.
+
 ## 2. Payment
 
 The payment provider is Paystack with provider-native splits ([ADR-0012](../decisions/0012-payment-model-and-provider.md)); the flow below is provider-neutral so it does not change if the provider does. The browser redirect never marks an order paid; only a verified provider notification, or reconciliation, does.

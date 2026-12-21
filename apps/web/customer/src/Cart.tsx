@@ -20,6 +20,8 @@ export function CartPage() {
     },
   })
   const hasItems = cart.data?.stores.some(store => store.items.length > 0) ?? false
+  const hasUnavailableItems = cart.data?.stores.some(store =>
+    store.items.some(item => !item.available)) ?? false
 
   return (
     <section className="cart-page">
@@ -62,7 +64,9 @@ export function CartPage() {
         <aside className="cart-summary">
           <h2>Summary</h2>
           <div><span>Items</span><strong>{money.format(cart.data.subtotal)}</strong></div>
-          <button type="button" className="button block" disabled title="Checkout is not available yet">Continue to checkout</button>
+          {hasUnavailableItems
+            ? <button type="button" className="button block" disabled>Continue to checkout</button>
+            : <Link className="button block" to="/checkout">Continue to checkout</Link>}
         </aside>
       </div>}
       {(update.isError || remove.isError) && <p className="form-error" role="alert">{update.error?.message ?? remove.error?.message}</p>}

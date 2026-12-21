@@ -25,6 +25,8 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<VendorRoleRequest> VendorRoleRequests => Set<VendorRoleRequest>();
     public DbSet<Cart> Carts => Set<Cart>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<CheckoutSession> CheckoutSessions => Set<CheckoutSession>();
+    public DbSet<DeliveryQuote> DeliveryQuotes => Set<DeliveryQuote>();
     public DbSet<VendorRegistration> VendorRegistrations => Set<VendorRegistration>();
     public DbSet<Vendor> Vendors => Set<Vendor>();
     public DbSet<VendorUser> VendorUsers => Set<VendorUser>();
@@ -468,6 +470,35 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.Property(item => item.Quantity).IsRequired();
             entity.HasIndex(item => new { item.CartId, item.ProductId, item.VariantId }).IsUnique().AreNullsDistinct(false);
             entity.HasOne(item => item.Cart).WithMany(cart => cart.Items).HasForeignKey(item => item.CartId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<CheckoutSession>(entity =>
+        {
+            entity.ToTable("CheckoutSessions", "shopping");
+            entity.HasKey(session => session.Id);
+            entity.Property(session => session.GuestTokenHash).HasMaxLength(64);
+            entity.Property(session => session.CartSnapshot).HasColumnType("jsonb").IsRequired();
+            entity.Property(session => session.DeliveryAddressSnapshot).HasColumnType("jsonb");
+            entity.Property(session => session.QuoteTotals).HasColumnType("jsonb").IsRequired();
+            entity.Property(session => session.Status).HasMaxLength(40).IsRequired();
+            entity.HasIndex(session => session.QuoteExpiresAt);
+            entity.HasIndex(session => new { session.CustomerId, session.CreatedAt });
+            entity.HasIndex(session => session.GuestTokenHash);
+        });
+        modelBuilder.Entity<DeliveryQuote>(entity =>
+        {
+            entity.ToTable("DeliveryQuotes", "deliveries", table =>
+                table.HasCheckConstraint("CK_DeliveryQuotes_Amount", "\"Amount\" IS NULL OR \"Amount\" >= 0"));
+            entity.HasKey(quote => quote.Id);
+            entity.Property(quote => quote.ProviderCode).HasMaxLength(40).IsRequired();
+            entity.Property(quote => quote.Amount).HasPrecision(12, 2);
+            entity.Property(quote => quote.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(quote => quote.Status).HasMaxLength(40).IsRequired();
+            entity.Property(quote => quote.UnavailableReason).HasMaxLength(300);
+            entity.Property(quote => quote.ProviderQuoteReference).HasMaxLength(200);
+            entity.HasIndex(quote => new { quote.CheckoutSessionId, quote.StoreId }).IsUnique();
+            entity.HasIndex(quote => quote.ExpiresAt);
+            entity.HasOne<CheckoutSession>().WithMany()
+                .HasForeignKey(quote => quote.CheckoutSessionId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
