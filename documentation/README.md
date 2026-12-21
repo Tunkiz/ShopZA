@@ -43,6 +43,7 @@ Everything about ShopZA that is not code. Updated 18 December 2026.
 - [Implementation roadmap](process/implementation-roadmap.md)
 - [Readiness checklist](process/readiness-checklist.md)
 - [Compliance register](process/compliance-register.md)
+- [Security review, 20 December 2026](process/security-review-2026-12-20.md)
 - [Glossary](process/glossary.md)
 
 ## Rules for keeping this accurate

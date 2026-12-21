@@ -32,7 +32,7 @@ flowchart LR
   WK --> EM[Email provider]
 ```
 
-External parties: a payment provider (not yet chosen, [ADR-0012](../decisions/0012-payment-model-and-provider.md)), delivery providers (candidates only), and an email provider. Each sits behind an interface so that it can be replaced.
+External parties: a payment provider (Paystack, Model B, [ADR-0012](../decisions/0012-payment-model-and-provider.md)), a delivery provider (Bob Go, [ADR-0016](../decisions/0016-delivery-through-bob-go.md)), and an email provider. Each sits behind an interface so that it can be replaced.
 
 ## Runtime view (first release)
 

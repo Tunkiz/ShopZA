@@ -15,6 +15,8 @@ What Afrihost's product pages show (checked December 2026): cloud servers (self-
 - Host the first environments on Afrihost Linux servers that ShopZA administers.
 - Run everything as Docker containers described by Docker Compose: reverse proxy, API, the three web frontends (static files), PostgreSQL, and optionally Redis and a separate worker.
 - A reverse proxy (Caddy or Nginx) terminates TLS (Let's Encrypt certificates) and routes `/`, `/vendor`, `/admin` and `/api` ([ADR-0003](0003-monorepo-and-frontend-packaging.md)).
+- The API trusts `X-Forwarded-For` and `X-Forwarded-Proto` only from the networks listed in the setting `ReverseProxy:TrustedNetworks` (CIDR, for example the Docker network; as an environment variable `ReverseProxy__TrustedNetworks__0`). Without it the headers are ignored. This keeps per-IP rate limits and the HTTPS redirect correct behind the proxy.
+- The API container runs as the non-root user of the .NET base image.
 - Provisioning and deployment are code: Ansible playbooks (server hardening, Docker, firewall, users, backups) and deployment scripts triggered from GitHub Actions over SSH, kept in `infrastructure/`. Bicep and Terraform are not used.
 - Replace the Azure services with provider-neutral equivalents behind abstractions:
 

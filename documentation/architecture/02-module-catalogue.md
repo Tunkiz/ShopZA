@@ -18,7 +18,7 @@ Status: baseline. Each module owns its tables in its own PostgreSQL schema ([ADR
 | Payments | Payments, provider transactions, allocations, refunds, webhooks | `payments`: Payments, PaymentTransactions, PaymentAllocations, Refunds, WebhookEvents | 7 |
 | Deliveries | Provider abstraction, quotes, bookings, tracking, events | `deliveries`: DeliveryProviders, DeliveryQuotes, Deliveries, DeliveryEvents | 9 |
 | Notifications | Email and in-app notifications, device tokens | `notifications` (planned) | 6 to 8 |
-| Finance | Commission rules, ledger, vendor payouts, earnings | `finance` (planned): LedgerEntries, VendorPayouts, CommissionRules | 7 and 10 |
+| Finance | Commission rules, ledger, vendor payout accounts (bank and last four digits, status, Paystack reference), settlement records read from Paystack, refund recovery, earnings | `finance` (planned): LedgerEntries, VendorPayouts, CommissionRules | 7 and 10 |
 | Reviews | Product and store reviews and ratings (specification section 3.15) | `reviews` (planned) | Not in the roadmap yet; schedule it |
 | Administration | Admin workflows across modules, audit log, disputes, analytics | `administration` (planned): AuditLogs, disputes | 3 and 10 |
 | Platform (shared kernel) | Outbox, idempotency, clock, id generation, file storage abstraction | `platform`: OutboxMessages | 1 |
@@ -32,20 +32,22 @@ A module may call another only through that module's public interface. This tabl
 | Caller | May call |
 |---|---|
 | Customers | Identity |
-| Vendors | Identity, Administration (audit) |
+| Vendors | Identity (Administration records audit entries from Vendors events) |
 | Stores | Vendors |
 | Catalogue | Stores, Vendors (is the vendor approved?) |
 | Inventory | Catalogue, Stores |
 | Discovery | Catalogue, Inventory, Stores (read only) |
 | Shopping | Catalogue, Inventory, Stores, Deliveries (quotes), Customers |
 | Orders | Shopping (confirmed checkout), Inventory, Payments (status), Deliveries |
-| Payments | Orders |
-| Deliveries | Orders |
+| Payments | none (reacts to `OrderCreated` and similar events) |
+| Deliveries | none (reacts to vendor order events) |
 | Finance | Orders, Payments |
 | Notifications | Reacts to events from all modules; calls none |
 | Administration | Any module's admin interface |
 
 Where two modules would call each other (Orders and Payments), one direction uses an integration event instead of a call. The rule is: **Payments reports facts, Orders decides consequences.** Payments publishes `PaymentConfirmed` or `PaymentFailed`; Orders reacts.
+
+Integration events that cross a would-be cycle live in `ShopZa.Contracts.Events`, which is not a module, so both sides can use them. An architecture test also fails if the allowed-dependency table contains a cycle.
 
 Architecture tests check this table using namespaces of the form `ShopZa.<Layer>.<Module>` and their subnamespaces. Cross-module dependencies on allowed modules must use public interfaces; shared contracts live in `ShopZa.Contracts`. New modules and dependencies need corresponding catalogue and test updates.
 

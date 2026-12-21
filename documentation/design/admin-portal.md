@@ -16,6 +16,7 @@ Source: specification [section 8.4](../requirements/ShopZA-Specification-v1.2.md
 | Screen | Route | What the administrator does |
 |---|---|---|
 | Sign-in | `/admin/login` | Email and password, then a two-step code |
+| Enrollment (invitation link) | `#/enroll`, `#/enroll/app`, `#/enroll/codes`, `#/enroll/done`, `#/enroll/expired` | **Approved 20 December 2026 (D17).** A new administrator opens the emailed link, enters their name and chooses a password (12 characters, not leaked, not containing their email name), scans a QR code or types a key into an authenticator app and proves it with a 6-digit code, then saves 10 one-time recovery codes and confirms they saved them. The link works once and expires (48 hours is an example). The sign-in page links to a preview of these screens |
 | Dashboard | `/admin/dashboard` | Sees the nine KPIs from the specification, a "Needs attention" queue, daily sales for 14 days, orders by status, top stores, recent orders |
 | Vendors | `/admin/vendors` | Searches and filters applications and accounts |
 | Vendor detail | `/admin/vendors/:id` | Tabs: Overview, Documents, Stores, Orders, Activity. Verifies or rejects each document; approves, rejects or suspends the vendor |
@@ -30,16 +31,16 @@ Source: specification [section 8.4](../requirements/ShopZA-Specification-v1.2.md
 | Refunds | `/admin/refunds` | Lists refunds and starts a new one |
 | Deliveries | `/admin/deliveries` | Tracks courier deliveries; decides on failed ones (re-attempt or refund) |
 | Disputes | `/admin/disputes` | Reviews and resolves customer complaints with an outcome and a reason |
-| Commissions | `/admin/commissions` | Views and changes commission rules |
-| Payouts | `/admin/payouts` | Views weekly payout batches and approves one |
+| Commissions | `/admin/commissions` | Views and changes commission rules. Also compares who pays the payment provider fee (ShopZA or the vendor) in an example, to help decision O2. **Changed and approved 20 December 2026 (D19)** |
+| Settlements | `/admin/settlements` | **Approved 20 December 2026 (D19).** Replaces Payouts, because with Paystack Model B (D18) Paystack pays vendors directly and ShopZA no longer approves payout batches. Shows each approved vendor's payout account (bank and last four digits, status), the settlements Paystack made, and refunds with how each is taken back from the vendor. A SuperAdministrator can hold or release a vendor's settlements with a written reason. "Check with Paystack now" runs a reconciliation. The old `/admin/payouts` address redirects here |
 | Reports | `/admin/reports` | Sales, commission, sales by category and by store; CSV export |
 | Settings | `/admin/settings` | Tabs: Admin users, Roles and permissions, Security, Audit log |
 
-Added beyond the specification's route list: Product groups (the specification has the endpoints and the matching decision O12 but no route), Audit log, and Roles and permissions, all under Settings or the Marketplace group.
+Added beyond the specification's route list: Product groups (the specification has the endpoints and the matching decision D29 but no route), Audit log, and Roles and permissions, all under Settings or the Marketplace group.
 
 ## 3. Rules every admin screen follows
 
-1. **Sensitive actions need a written reason** of at least 10 characters: reject, suspend, refund, change a commission rate, approve a payout, resolve a dispute, disable an admin. The reason goes into the audit log with who did it and when.
+1. **Sensitive actions need a written reason** of at least 10 characters: reject, suspend, refund, change a commission rate, hold or release a vendor's settlements, resolve a dispute, disable an admin. The reason goes into the audit log with who did it and when.
 2. **Nothing is silent.** A disabled button says why (a note or a tooltip). A blocked action explains what to do first, for example "Every document must be verified before the vendor can be approved".
 3. **History cannot be edited.** Order status history and the audit log are append-only. Categories are switched off, never deleted.
 4. **Status is never typed in.** Statuses change only through named actions (approve, refund, re-attempt), matching the vendor-action rule in the specification.
@@ -61,11 +62,19 @@ The specification names two roles, Administrator and SuperAdministrator, and giv
 | Resolve disputes, issue refunds, re-attempt deliveries | Yes | Yes |
 | Read the audit log | Yes | Yes |
 | Edit commission rules | No | Yes |
-| Approve payout batches | No | Yes |
+| Hold or release a vendor's settlements (approved, D19) | No | Yes |
 | Invite, disable or change admin users | No | Yes |
 | Change platform settings | No | Yes |
 
 Money-moving and access-granting actions sit with the SuperAdministrator on the principle of least privilege. The prototype lets you switch role from the account menu to see the difference. Changing the table later needs an owner decision and a change to the prototype first.
+
+## 4a. Parcel column on Products (approved 21 December 2026, D27)
+
+The Products list shows each listing's weight and packed size, "Collection only", or "Missing". A banner counts approved listings with no parcel details; those can be collected in store but not delivered until the vendor adds them. Moderators do not edit parcel details; the vendor does.
+
+## 4b. Commission screen changes still to design
+
+The fee comparison table and the "still to be decided" warning on Commissions are out of date now that ShopZA pays the payment fee (D34). A time-limited offer (for example the early-vendor programme) needs a rule "until" date, and possibly a vendor-level rule and a minimum commission per order (O17). These come back to you as a prototype change before they are built.
 
 ## 5. Security notes for the build
 
@@ -75,15 +84,19 @@ Money-moving and access-granting actions sit with the SuperAdministrator on the 
 - Admin endpoints get stricter rate limits and are logged.
 - Content shown from vendors and customers (names, reasons, notes) is always output-encoded.
 
+### First SuperAdministrator (approved 20 December 2026)
+
+There is no web page that creates the first administrator, because such a page would be open to anyone who finds it. Instead, a one-time command run on the server at setup (spec Phase 2, "admin seeding with MFA") creates the SuperAdministrator record with no password and prints a single enrollment link. The person then goes through the same enrollment screens above. The command refuses to run once a SuperAdministrator exists. Confirmed by the owner (D17); the `bootstrap-admin` command in the API already does this.
+
 ## 6. Dependencies on open decisions
 
 | Screen | Depends on | Effect |
 |---|---|---|
-| Commissions | O2 settlements, O1 payment model | The rate model and how it is settled are not decided; the screen carries a visible warning. Rates are examples |
-| Payouts | O1 payment model and provider | PayFast Split Payments cannot pay several vendors from one payment, so how vendors get paid is open. The screen shows how a weekly batch could look |
-| Deliveries | O4 delivery providers | The prototype shows a "Sandbox courier" with tracking numbers |
-| Orders and refunds | O6 vendor acceptance and payment timing, O11 returns | "Past acceptance window" assumes a 24-hour window as an example |
-| Products and groups | O8 moderation, O12 product matching | Barcode matching and manual grouping as in the proposed design |
+| Commissions | D33 and D34 decided (items only; ShopZA pays the payment fee); O17 rates, O2 VAT | The rates are not final; the screen carries a visible warning and an example that compares who pays the provider fee. Rates and the fee (2.9% plus R1) are examples, not Paystack's price list |
+| Settlements | D18 Paystack Model B, C2 Paystack answers | Redesigned for Model B and approved 20 December 2026 (D19). Settlement dates, hold and refund-recovery behaviour depend on what Paystack confirms in C2 |
+| Deliveries | D16 Bob Go (C7 terms), D23 live quote, D32 details | The prototype shows a "Sandbox courier" with tracking numbers |
+| Orders and refunds | D20 payment timing and acceptance, D25 returns | The 24-hour acceptance window is now decided (D20) and is configuration |
+| Products and groups | D28 moderation, D29 product matching | Decided: every new product is reviewed; barcode matching and manual grouping as designed |
 | Dashboard | none | Nine KPIs follow the specification |
 
 ## 7. Additions the API will need
@@ -96,7 +109,7 @@ The specification's admin endpoints (section 7.10) do not cover everything the p
 | Turn a category on or off, rename | Create and update exist; confirm the update covers the active flag |
 | Remove a listing from a product group | Only add exists |
 | Create or disable a commission rule | Only update (`PUT`) exists |
-| Approve a payout batch | Only `GET payouts` exists |
+| Hold or release a vendor's settlements, list settlements, run a reconciliation | None of these exist yet. Settlements come from Paystack and are read from our own records |
 | Re-attempt a failed delivery | No admin delivery action |
 | Admin invitations | No endpoint; the invitation acceptance and authenticator setup screens also need a design |
 | Audit log list | No endpoint |
@@ -109,7 +122,7 @@ The specification's admin endpoints (section 7.10) do not cover everything the p
 - Layout switches at 1000 px (sidebar becomes a drawer, two columns stack) and 700 px (single-column forms and details), as in the rest of the design.
 - Keyboard: table rows that open a page can be reached with Tab and opened with Enter or Space; Escape closes menus and dialogs. Focus moves into a dialog when it opens.
 - Colour is never the only signal: statuses carry text, the permission table uses ✓ and a dash with accessible labels.
-- The known contrast issue on the approved orange ([O14](../decisions/decision-log.md)) applies to this portal too. The prototype keeps the approved colours.
+- The known contrast issue on the approved orange ([O14, now D31](../decisions/decision-log.md)) is fixed in this portal too (D31): darker orange for buttons and orange text. Awaiting owner approval of the changed prototype.
 - Charts have a text label for screen readers and every bar has the value in its tooltip. The reports page also lists sales by store in a table.
 
 ## 9. How to review it
@@ -118,6 +131,6 @@ The specification's admin endpoints (section 7.10) do not cover everything the p
 2. Dashboard: do the nine KPIs and the attention queue give the right morning overview?
 3. Vendors, open "Maboneng Makers", verify the documents, approve. Then try to reject someone without a reason.
 4. Orders, open `SZ-10050`, start a refund on one vendor order and see the other stay unaffected.
-5. Switch to Administrator in the account menu and open Commissions and Payouts.
+5. Switch to Administrator in the account menu and open Commissions and Settlements. Try "Hold settlements" as each role.
 6. Shrink the window to phone width and open the menu.
 7. Write down what is missing or wrong. Then approve, or ask for changes to the prototype first.
