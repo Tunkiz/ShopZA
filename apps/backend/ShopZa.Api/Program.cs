@@ -15,8 +15,10 @@ using ShopZa.Api;
 using ShopZa.Api.Controllers;
 using ShopZa.Api.Identity;
 using ShopZa.Application.Identity;
+using ShopZa.Application.Shopping;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
+using ShopZa.Infrastructure.Shopping;
 
 var bootstrapCommand = args.Length > 0 && args[0] == "bootstrap-admin";
 if (bootstrapCommand && (args.Length != 1 || Console.IsInputRedirected || Console.IsOutputRedirected))
@@ -30,7 +32,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(services =>
     AdminAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
 
-builder.Services.AddControllers();
+builder.Services.AddControllersWithViews();
 // Behind the reverse proxy the real client address and scheme arrive in X-Forwarded-* headers.
 // They are trusted only from the networks listed in ReverseProxy:TrustedNetworks (CIDR, for example
 // "172.18.0.0/16" for the Docker network). With no setting, the headers are ignored, which is the safe default.
@@ -240,6 +242,7 @@ if (!builder.Environment.IsDevelopment())
     dataProtection.ProtectKeysWithCertificate(certificate);
 }
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
+builder.Services.AddScoped<ICartService, CartService>();
 builder.Services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
 builder.Services.AddScoped<IAdminUserManagementService, AdminUserManagementService>();
 builder.Services.AddScoped<AdminAuthenticationService>();

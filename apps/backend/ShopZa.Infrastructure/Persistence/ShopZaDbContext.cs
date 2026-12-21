@@ -21,6 +21,11 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<VerificationRateLimit> VerificationRateLimits => Set<VerificationRateLimit>();
     public DbSet<VerificationResendCooldown> VerificationResendCooldowns => Set<VerificationResendCooldown>();
     public DbSet<VendorRoleRequest> VendorRoleRequests => Set<VendorRoleRequest>();
+    public DbSet<Cart> Carts => Set<Cart>();
+    public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<CatalogueProduct> CatalogueProducts => Set<CatalogueProduct>();
+    public DbSet<Store> Stores => Set<Store>();
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -150,6 +155,49 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.Property(message => message.Payload).HasColumnType("jsonb").IsRequired();
             entity.HasIndex(message => message.CreatedAt)
                 .HasFilter("\"ProcessedAt\" IS NULL");
+        });
+        modelBuilder.Entity<Cart>(entity =>
+        {
+            entity.ToTable("Carts", "shopping");
+            entity.HasKey(cart => cart.Id);
+            entity.Property(cart => cart.GuestTokenHash).HasMaxLength(64);
+            entity.HasIndex(cart => cart.CustomerId).IsUnique().HasFilter("\"CustomerId\" IS NOT NULL");
+            entity.HasIndex(cart => cart.GuestTokenHash).IsUnique().HasFilter("\"GuestTokenHash\" IS NOT NULL");
+        });
+        modelBuilder.Entity<CartItem>(entity =>
+        {
+            entity.ToTable("CartItems", "shopping", table =>
+                table.HasCheckConstraint("CK_CartItems_PositiveQuantity", "\"Quantity\" > 0"));
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Quantity).IsRequired();
+            entity.HasIndex(item => new { item.CartId, item.ProductId, item.VariantId }).IsUnique();
+            entity.HasOne(item => item.Cart).WithMany(cart => cart.Items).HasForeignKey(item => item.CartId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<CatalogueProduct>(entity =>
+        {
+            entity.ToTable("Products", "catalogue");
+            entity.HasKey(product => product.Id);
+            entity.Property(product => product.Sku).HasMaxLength(100).IsRequired();
+            entity.Property(product => product.Name).HasMaxLength(300).IsRequired();
+            entity.Property(product => product.UnitPrice).HasPrecision(18, 2);
+            entity.Property(product => product.VatRate).HasPrecision(9, 6);
+            entity.Property(product => product.WeightKg).HasPrecision(12, 3);
+            entity.Property(product => product.LengthCm).HasPrecision(12, 2);
+            entity.Property(product => product.WidthCm).HasPrecision(12, 2);
+            entity.Property(product => product.HeightCm).HasPrecision(12, 2);
+        });
+        modelBuilder.Entity<Store>(entity =>
+        {
+            entity.ToTable("Stores", "stores");
+            entity.HasKey(store => store.Id);
+            entity.Property(store => store.Name).HasMaxLength(200).IsRequired();
+        });
+        modelBuilder.Entity<InventoryItem>(entity =>
+        {
+            entity.ToTable("InventoryItems", "inventory", table =>
+                table.HasCheckConstraint("CK_InventoryItems_Stock", "\"PhysicalQuantity\" >= 0 AND \"ReservedQuantity\" >= 0 AND \"PhysicalQuantity\" >= \"ReservedQuantity\""));
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.ProductId, item.StoreId, item.VariantId }).IsUnique();
         });
     }
 }

@@ -7,6 +7,8 @@ import { customerProfileQueryKey, customerSessionQueryKey, getCustomerSession, l
 import { CustomerProfile } from './CustomerProfile'
 import { LoginPage } from './Login'
 import { ForgotPasswordPage, PasswordResetDonePage, PasswordResetExpiredPage, PasswordResetPage, PasswordResetSentPage } from './PasswordReset'
+import { CartPage } from './Cart'
+import { mergeGuestCart } from './cart-api'
 
 function HomePage() {
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
@@ -63,6 +65,14 @@ function App() {
     queryFn: ({ signal }) => getCustomerSession(signal),
     retry: false,
   })
+  useEffect(() => {
+    if (session.data !== true) return
+    void mergeGuestCart()
+      .then(cart => {
+        if (cart) void queryClient.invalidateQueries({ queryKey: ['cart'] })
+      })
+      .catch(() => undefined)
+  }, [session.data, queryClient])
   const signOut = useMutation({
     mutationFn: logoutCustomer,
     retry: false,
@@ -93,7 +103,7 @@ function App() {
           {session.data === true && <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
             {signOut.isPending ? 'Signing out…' : 'Sign out'}
           </button>}
-          <span aria-disabled="true" title="Coming soon">Cart</span>
+          <Link to="/cart">Cart</Link>
         </nav>
       </header>
       <nav className="category-nav" aria-label="Shop categories">
@@ -126,6 +136,7 @@ function App() {
           <Route path="/resend-verification-sent" element={<ResendVerificationSentPage />} />
           <Route path="/email-verified" element={<EmailVerifiedPage />} />
           <Route path="/signed-out" element={<SignedOutPage />} />
+          <Route path="/cart" element={<CartPage />} />
           <Route path="/account/profile" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerProfile /> : session.isError ? null : <Navigate to="/login" replace />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
