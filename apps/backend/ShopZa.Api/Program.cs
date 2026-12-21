@@ -1,9 +1,9 @@
 using Asp.Versioning;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
+using System.Net;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
-using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
@@ -63,14 +63,11 @@ if (trustedProxyNetworks.Length > 0)
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
         options.ForwardLimit = 1;
         options.KnownProxies.Clear();
-#pragma warning disable CS0618
-        options.KnownNetworks.Clear();
+        options.KnownIPNetworks.Clear();
         foreach (var network in trustedProxyNetworks)
         {
-            var parts = network.Split('/');
-            options.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(IPAddress.Parse(parts[0]), int.Parse(parts[1])));
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
         }
-#pragma warning restore CS0618
     });
 }
 builder.Services.AddOpenApi();
