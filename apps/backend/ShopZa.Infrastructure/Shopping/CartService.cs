@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using ShopZa.Application.Shopping;
 using ShopZa.Contracts.Shopping;
@@ -128,7 +126,7 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
         if (string.IsNullOrWhiteSpace(guestCartToken))
             return new CartResult(null, CartFailure.GuestCartNotFound);
 
-        var guestHash = HashToken(guestCartToken);
+        var guestHash = CartToken.Hash(guestCartToken);
         var guestCart = await db.Carts.Include(cart => cart.Items)
             .SingleOrDefaultAsync(cart => cart.GuestTokenHash == guestHash, cancellationToken);
         if (guestCart is null)
@@ -204,7 +202,7 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
         if (string.IsNullOrWhiteSpace(guestCartToken))
             return null;
 
-        var guestHash = HashToken(guestCartToken);
+        var guestHash = CartToken.Hash(guestCartToken);
         return await db.Carts.Include(cart => cart.Items)
             .SingleOrDefaultAsync(cart => cart.GuestTokenHash == guestHash, cancellationToken);
     }
@@ -216,10 +214,8 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
         string? hash = null;
         if (!customerId.HasValue)
         {
-            token = string.IsNullOrWhiteSpace(guestCartToken)
-                ? Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant()
-                : guestCartToken;
-            hash = HashToken(token);
+            token = string.IsNullOrWhiteSpace(guestCartToken) ? CartToken.Create() : guestCartToken;
+            hash = CartToken.Hash(token);
         }
 
         var cart = new Cart
@@ -319,9 +315,4 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
             null);
     }
 
-    private static string HashToken(string token)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
-        return Convert.ToHexString(bytes).ToLowerInvariant();
-    }
 }

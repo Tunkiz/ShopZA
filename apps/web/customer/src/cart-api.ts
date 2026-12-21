@@ -36,7 +36,7 @@ function rememberToken(cart: Cart) {
   if (cart.guestCartToken) localStorage.setItem(tokenKey, cart.guestCartToken)
 }
 
-async function cartRequest(path: string, init: RequestInit = {}) {
+export async function requestWithCartToken<T>(path: string, init: RequestInit = {}) {
   const csrf = await fetch('/api/v1/auth/antiforgery', { credentials: 'same-origin', signal: init.signal })
   if (!csrf.ok) throw new Error('Could not prepare the cart request')
   const csrfBody = await csrf.json() as { token: string }
@@ -53,7 +53,11 @@ async function cartRequest(path: string, init: RequestInit = {}) {
     const problem = await response.json().catch(() => null) as { title?: string } | null
     throw new Error(problem?.title ?? 'The cart could not be updated')
   }
-  const cart = await response.json() as Cart
+  return await response.json() as T
+}
+
+async function cartRequest(path: string, init: RequestInit = {}) {
+  const cart = await requestWithCartToken<Cart>(path, init)
   rememberToken(cart)
   return cart
 }
