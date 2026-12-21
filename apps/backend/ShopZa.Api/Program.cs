@@ -13,15 +13,18 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using ShopZa.Api;
 using ShopZa.Api.Controllers;
+using ShopZa.Api.Inventory;
 using ShopZa.Api.Identity;
 using ShopZa.Application.Catalogue;
 using ShopZa.Application.Discovery;
 using ShopZa.Application.Identity;
+using ShopZa.Application.Inventory;
 using ShopZa.Application.Shopping;
 using ShopZa.Application.Vendors;
 using ShopZa.Infrastructure.Catalogue;
 using ShopZa.Infrastructure.Discovery;
 using ShopZa.Infrastructure.Identity;
+using ShopZa.Infrastructure.Inventory;
 using ShopZa.Infrastructure.Persistence;
 using ShopZa.Infrastructure.Shopping;
 using ShopZa.Infrastructure.Vendors;
@@ -35,6 +38,10 @@ if (bootstrapCommand && (args.Length != 1 || Console.IsInputRedirected || Consol
 }
 
 var builder = WebApplication.CreateBuilder(args);
+var reservationLifetimeMinutes = builder.Configuration.GetValue<int?>("Inventory:ReservationLifetimeMinutes");
+if (reservationLifetimeMinutes is null or <= 0)
+    throw new InvalidOperationException("Inventory:ReservationLifetimeMinutes must be positive.");
+builder.Services.AddSingleton(new StockReservationPolicy(TimeSpan.FromMinutes(reservationLifetimeMinutes.Value)));
 builder.Services.AddSingleton(services =>
     VendorMfaSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton(services =>
@@ -318,6 +325,7 @@ builder.Services.AddScoped<ICartService, CartService>();
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddScoped<ICheckoutService, CheckoutService>();
 builder.Services.AddScoped<IDeliveryQuoteProvider, StubDeliveryQuoteProvider>();
+builder.Services.AddScoped<IStockReservationService, StockReservationService>();
 builder.Services.AddScoped<IVendorRegistrationService, VendorRegistrationService>();
 builder.Services.AddScoped<IVendorOnboardingIdentity, VendorOnboardingIdentity>();
 builder.Services.AddScoped<IVendorOnboardingService, VendorOnboardingService>();
@@ -347,6 +355,7 @@ builder.Services.AddHostedService<VerificationOutboxWorker>();
 builder.Services.AddHostedService<PasswordResetOutboxWorker>();
 builder.Services.AddHostedService<VendorRegistrationOutboxWorker>();
 builder.Services.AddHostedService<AdminInvitationOutboxWorker>();
+builder.Services.AddHostedService<StockReservationExpiryWorker>();
 healthChecks.AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"]);
 
 static string GetConnectionString(IServiceProvider services)

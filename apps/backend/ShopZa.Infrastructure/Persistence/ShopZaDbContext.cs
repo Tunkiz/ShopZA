@@ -39,6 +39,7 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public DbSet<StockReservation> StockReservations => Set<StockReservation>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<VendorMfaState> VendorMfaStates => Set<VendorMfaState>();
     public DbSet<VendorMfaChallenge> VendorMfaChallenges => Set<VendorMfaChallenge>();
@@ -432,6 +433,24 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.HasOne<ProductVariant>().WithMany()
                 .HasForeignKey(item => new { item.VariantId, item.ProductId })
                 .HasPrincipalKey(variant => new { variant.Id, variant.ProductId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<StockReservation>(entity =>
+        {
+            entity.ToTable("StockReservations", "inventory", table =>
+            {
+                table.HasCheckConstraint("CK_StockReservations_Quantity", "\"Quantity\" > 0");
+                table.HasCheckConstraint("CK_StockReservations_Status",
+                    "\"Status\" IN ('Active', 'Converted', 'Released', 'Expired')");
+            });
+            entity.HasKey(reservation => reservation.Id);
+            entity.Property(reservation => reservation.Status).HasMaxLength(40).IsRequired();
+            entity.HasIndex(reservation => new { reservation.Status, reservation.ExpiresAt });
+            entity.HasIndex(reservation => new { reservation.CheckoutSessionId, reservation.InventoryItemId })
+                .IsUnique();
+            entity.HasIndex(reservation => reservation.OrderId);
+            entity.HasOne<InventoryItem>().WithMany()
+                .HasForeignKey(reservation => reservation.InventoryItemId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<StockMovement>(entity =>
