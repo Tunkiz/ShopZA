@@ -369,6 +369,8 @@ public sealed class AdminSignInTests
         }
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+        await db.AdminInvitations.Where(invitation => invitation.InvitedBy == id ||
+            invitation.TargetUserId == id || invitation.EnrollingUserId == id).ExecuteDeleteAsync();
         await db.AdminSecurityEvents.Where(audit => audit.ActorId == id).ExecuteDeleteAsync();
         await db.Users.Where(user => user.Id == id).ExecuteDeleteAsync();
     }

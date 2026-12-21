@@ -9,8 +9,8 @@ The marketplace promise is comparing the same product across stores. Each store 
 
 ## Decision
 - `ProductGroups` represent one canonical product. A listing links to a group through `Products.ProductGroupId`.
-- Matching is by GTIN (barcode) where a vendor supplies one, with a suggested match shown to the vendor.
-- Administrators can curate groups and merge or split them (`/admin/product-groups`).
+- Exact GTIN (barcode) matches generate suggestions for vendors. Administrators review suggestions, manually assign listings, and curate groups, including merging or splitting them (`/admin/product-groups`).
+- No fuzzy matching or automatic group assignment is used.
 - Listings without a GTIN are not matched automatically.
 - The product page "compare stores" view reads offers from the group.
 

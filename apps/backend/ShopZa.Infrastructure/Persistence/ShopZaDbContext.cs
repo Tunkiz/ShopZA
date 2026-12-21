@@ -17,15 +17,34 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<AdminSession> AdminSessions => Set<AdminSession>();
     public DbSet<AdminAuthenticationState> AdminAuthenticationStates => Set<AdminAuthenticationState>();
     public DbSet<AdminMfaChallenge> AdminMfaChallenges => Set<AdminMfaChallenge>();
+    public DbSet<AdminInvitation> AdminInvitations => Set<AdminInvitation>();
+    public DbSet<AdminMfaRecoveryCode> AdminMfaRecoveryCodes => Set<AdminMfaRecoveryCode>();
     public DbSet<EmailVerification> EmailVerifications => Set<EmailVerification>();
     public DbSet<VerificationRateLimit> VerificationRateLimits => Set<VerificationRateLimit>();
     public DbSet<VerificationResendCooldown> VerificationResendCooldowns => Set<VerificationResendCooldown>();
     public DbSet<VendorRoleRequest> VendorRoleRequests => Set<VendorRoleRequest>();
+    public DbSet<VendorRegistration> VendorRegistrations => Set<VendorRegistration>();
+    public DbSet<Vendor> Vendors => Set<Vendor>();
+    public DbSet<VendorUser> VendorUsers => Set<VendorUser>();
+    public DbSet<VendorDocument> VendorDocuments => Set<VendorDocument>();
+    public DbSet<Store> Stores => Set<Store>();
+    public DbSet<StoreServiceArea> StoreServiceAreas => Set<StoreServiceArea>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductGroup> ProductGroups => Set<ProductGroup>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+    public DbSet<ProductVariant> ProductVariants => Set<ProductVariant>();
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<VendorMfaState> VendorMfaStates => Set<VendorMfaState>();
+    public DbSet<VendorMfaChallenge> VendorMfaChallenges => Set<VendorMfaChallenge>();
+    public DbSet<VendorMfaRecoveryCode> VendorMfaRecoveryCodes => Set<VendorMfaRecoveryCode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("platform");
+        modelBuilder.HasPostgresExtension("pg_trgm");
         modelBuilder.Entity<ShopZaUser>(entity =>
         {
             entity.ToTable("Users", "identity");
@@ -61,6 +80,18 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
                 Name = "SuperAdministrator",
                 NormalizedName = "SUPERADMINISTRATOR",
                 ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000008"
+            }, new IdentityRole<Guid>
+            {
+                Id = Guid.Parse("019b3f00-0000-7000-8000-000000000009"),
+                Name = "VendorStaff",
+                NormalizedName = "VENDORSTAFF",
+                ConcurrencyStamp = "019b3f00-0000-7000-8000-00000000000a"
+            }, new IdentityRole<Guid>
+            {
+                Id = Guid.Parse("019b3f00-0000-7000-8000-00000000000b"),
+                Name = "VendorApplicant",
+                NormalizedName = "VENDORAPPLICANT",
+                ConcurrencyStamp = "019b3f00-0000-7000-8000-00000000000c"
             });
         });
         modelBuilder.Entity<AdminBootstrap>(entity =>
@@ -92,6 +123,28 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.HasKey(state => state.UserId);
             entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(state => state.UserId).OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<VendorMfaState>(entity =>
+        {
+            entity.ToTable("VendorMfaStates", "identity");
+            entity.HasKey(state => state.UserId);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(state => state.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<VendorMfaChallenge>(entity =>
+        {
+            entity.ToTable("VendorMfaChallenges", "identity");
+            entity.HasKey(challenge => challenge.KeyHash);
+            entity.Property(challenge => challenge.KeyHash).HasMaxLength(64);
+            entity.Property(challenge => challenge.SecurityStamp).HasMaxLength(256).IsRequired();
+            entity.HasIndex(challenge => challenge.ExpiresAt);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(challenge => challenge.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<VendorMfaRecoveryCode>(entity =>
+        {
+            entity.ToTable("VendorMfaRecoveryCodes", "identity");
+            entity.HasKey(code => new { code.UserId, code.CodeHash });
+            entity.Property(code => code.CodeHash).HasMaxLength(64);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(code => code.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<AdminMfaChallenge>(entity =>
         {
             entity.ToTable("AdminMfaChallenges", "identity");
@@ -100,6 +153,32 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.Property(challenge => challenge.SecurityStamp).HasMaxLength(256).IsRequired();
             entity.HasIndex(challenge => challenge.ExpiresAt);
             entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(challenge => challenge.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AdminInvitation>(entity =>
+        {
+            entity.ToTable("AdminInvitations", "identity");
+            entity.HasKey(invitation => invitation.Id);
+            entity.Property(invitation => invitation.Email).HasMaxLength(256).IsRequired();
+            entity.Property(invitation => invitation.NormalizedEmail).HasMaxLength(256).IsRequired();
+            entity.Property(invitation => invitation.Role).HasMaxLength(40).IsRequired();
+            entity.Property(invitation => invitation.Reason).HasMaxLength(1000).IsRequired();
+            entity.Property(invitation => invitation.TokenHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(invitation => invitation.TokenHash).IsUnique();
+            entity.HasIndex(invitation => invitation.NormalizedEmail);
+            entity.HasIndex(invitation => invitation.ExpiresAt);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(invitation => invitation.InvitedBy)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(invitation => invitation.TargetUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(invitation => invitation.EnrollingUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AdminMfaRecoveryCode>(entity =>
+        {
+            entity.ToTable("AdminMfaRecoveryCodes", "identity");
+            entity.HasKey(code => new { code.UserId, code.CodeHash });
+            entity.Property(code => code.CodeHash).HasMaxLength(64).IsRequired();
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(code => code.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<IdentityUserRole<Guid>>().ToTable("UserRoles", "identity");
         modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims", "identity");
@@ -112,7 +191,9 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.HasKey(session => session.KeyHash);
             entity.Property(session => session.KeyHash).HasMaxLength(64);
             entity.Property(session => session.ProtectedTicket).IsRequired();
+            entity.Property(session => session.Portal).HasMaxLength(20);
             entity.HasIndex(session => session.ExpiresAt);
+            entity.HasIndex(session => new { session.UserId, session.Portal });
         });
         modelBuilder.Entity<EmailVerification>(entity =>
         {
@@ -142,6 +223,210 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.HasKey(request => request.UserId);
             entity.Property(request => request.Status).HasMaxLength(40).IsRequired();
             entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(request => request.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<VendorRegistration>(entity =>
+        {
+            entity.ToTable("VendorRegistrations", "identity");
+            entity.HasKey(registration => registration.UserId);
+            entity.Property(registration => registration.TermsUrl).HasMaxLength(2048).IsRequired();
+            entity.Property(registration => registration.TermsVersion).HasMaxLength(100).IsRequired();
+            entity.Property(registration => registration.PrivacyUrl).HasMaxLength(2048).IsRequired();
+            entity.Property(registration => registration.PrivacyVersion).HasMaxLength(100).IsRequired();
+            entity.Property(registration => registration.ConsentText).HasMaxLength(2000).IsRequired();
+            entity.Property(registration => registration.ConsentVersion).HasMaxLength(100).IsRequired();
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(registration => registration.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Vendor>(entity =>
+        {
+            entity.ToTable("Vendors", "vendors");
+            entity.HasKey(vendor => vendor.Id);
+            entity.Property(vendor => vendor.BusinessName).HasMaxLength(150).IsRequired();
+            entity.Property(vendor => vendor.TradingName).HasMaxLength(100).IsRequired();
+            entity.Property(vendor => vendor.RegistrationNumber).HasMaxLength(40).IsRequired();
+            entity.Property(vendor => vendor.VatNumber).HasMaxLength(10);
+            entity.Property(vendor => vendor.BusinessType).HasMaxLength(40).IsRequired();
+            entity.Property(vendor => vendor.ContactPerson).HasMaxLength(150).IsRequired();
+            entity.Property(vendor => vendor.Email).HasMaxLength(256).IsRequired();
+            entity.Property(vendor => vendor.PhoneNumber).HasMaxLength(40).IsRequired();
+            entity.Property(vendor => vendor.BusinessAddress).HasMaxLength(300);
+            entity.Property(vendor => vendor.City).HasMaxLength(100).IsRequired();
+            entity.Property(vendor => vendor.Province).HasMaxLength(40).IsRequired();
+            entity.Property(vendor => vendor.Status).HasMaxLength(40).IsRequired();
+            entity.Property(vendor => vendor.VerificationStatus).HasMaxLength(40).IsRequired();
+            entity.Property(vendor => vendor.AgreementVersion).HasMaxLength(100).IsRequired();
+            entity.Property(vendor => vendor.ReviewReason).HasMaxLength(1000);
+            entity.HasIndex(vendor => vendor.Status);
+            entity.HasIndex(vendor => vendor.UpdatedAt);
+        });
+        modelBuilder.Entity<VendorUser>(entity =>
+        {
+            entity.ToTable("VendorUsers", "vendors");
+            entity.HasKey(member => member.Id);
+            entity.Property(member => member.Role).HasMaxLength(40).IsRequired();
+            entity.Property(member => member.Status).HasMaxLength(40).IsRequired();
+            entity.HasIndex(member => member.UserId).IsUnique();
+            entity.HasIndex(member => new { member.VendorId, member.UserId }).IsUnique();
+            entity.HasOne<Vendor>().WithMany().HasForeignKey(member => member.VendorId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(member => member.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<VendorDocument>(entity =>
+        {
+            entity.ToTable("VendorDocuments", "vendors");
+            entity.HasKey(document => document.Id);
+            entity.Property(document => document.DocumentType).HasMaxLength(80).IsRequired();
+            entity.Property(document => document.StorageReference).HasMaxLength(64).IsRequired();
+            entity.Property(document => document.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(document => document.ContentType).HasMaxLength(100).IsRequired();
+            entity.Property(document => document.VerificationStatus).HasMaxLength(40).IsRequired();
+            entity.Property(document => document.ReviewNote).HasMaxLength(1000);
+            entity.HasIndex(document => document.StorageReference).IsUnique();
+            entity.HasIndex(document => new { document.VendorId, document.DocumentType }).IsUnique();
+            entity.HasOne<Vendor>().WithMany().HasForeignKey(document => document.VendorId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Store>(entity =>
+        {
+            entity.ToTable("Stores", "stores");
+            entity.HasKey(store => store.Id);
+            entity.Property(store => store.Name).HasMaxLength(80).IsRequired();
+            entity.Property(store => store.Slug).HasMaxLength(140).IsRequired();
+            entity.Property(store => store.Address).HasMaxLength(300).IsRequired();
+            entity.Property(store => store.City).HasMaxLength(100).IsRequired();
+            entity.Property(store => store.Province).HasMaxLength(40).IsRequired();
+            entity.Property(store => store.PostalCode).HasMaxLength(10);
+            entity.Property(store => store.PhoneNumber).HasMaxLength(40).IsRequired();
+            entity.Property(store => store.MainCategory).HasMaxLength(100).IsRequired();
+            entity.Property(store => store.OperatingHours).HasColumnType("jsonb").IsRequired();
+            entity.Property(store => store.Status).HasMaxLength(40).IsRequired();
+            entity.Property(store => store.ReviewReason).HasMaxLength(1000);
+            entity.HasIndex(store => store.Slug).IsUnique();
+            entity.HasIndex(store => store.Name).HasMethod("GIN").HasOperators("gin_trgm_ops");
+            entity.HasIndex(store => new { store.VendorId, store.Status });
+            entity.HasOne<Vendor>().WithMany().HasForeignKey(store => store.VendorId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<StoreServiceArea>(entity =>
+        {
+            entity.ToTable("StoreServiceAreas", "stores");
+            entity.HasKey(area => area.Id);
+            entity.Property(area => area.AreaType).HasMaxLength(40).IsRequired();
+            entity.Property(area => area.AreaValue).HasMaxLength(150).IsRequired();
+            entity.HasIndex(area => new { area.StoreId, area.AreaType, area.AreaValue }).IsUnique();
+            entity.HasOne<Store>().WithMany().HasForeignKey(area => area.StoreId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Category>(entity =>
+        {
+            entity.ToTable("Categories", "catalogue");
+            entity.HasKey(category => category.Id);
+            entity.Property(category => category.Name).HasMaxLength(100).IsRequired();
+            entity.Property(category => category.Description).HasMaxLength(1000);
+            entity.Property(category => category.Slug).HasMaxLength(120).IsRequired();
+            entity.HasIndex(category => category.Slug).IsUnique();
+            entity.HasIndex(category => new { category.ParentCategoryId, category.DisplayOrder });
+            entity.HasOne<Category>().WithMany().HasForeignKey(category => category.ParentCategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ProductGroup>(entity =>
+        {
+            entity.ToTable("ProductGroups", "catalogue");
+            entity.HasKey(group => group.Id);
+            entity.Property(group => group.Name).HasMaxLength(160).IsRequired();
+            entity.Property(group => group.Gtin).HasMaxLength(14);
+            entity.HasIndex(group => group.Gtin).IsUnique().HasFilter("\"Gtin\" IS NOT NULL");
+            entity.HasOne<Category>().WithMany().HasForeignKey(group => group.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<Product>(entity =>
+        {
+            entity.ToTable("Products", "catalogue");
+            entity.HasKey(product => product.Id);
+            entity.Property(product => product.Name).HasMaxLength(120).IsRequired();
+            entity.Property(product => product.Slug).HasMaxLength(180).IsRequired();
+            entity.Property(product => product.Description).HasMaxLength(2000).IsRequired();
+            entity.Property(product => product.Sku).HasMaxLength(80).IsRequired();
+            entity.Property(product => product.Gtin).HasMaxLength(14);
+            entity.Property(product => product.Brand).HasMaxLength(100);
+            entity.Property(product => product.Price).HasPrecision(12, 2);
+            entity.Property(product => product.CompareAtPrice).HasPrecision(12, 2);
+            entity.Property(product => product.VatCategory).HasMaxLength(20).IsRequired();
+            entity.Property(product => product.Status).HasMaxLength(40).IsRequired();
+            entity.Property(product => product.SearchVector)
+                .HasColumnType("tsvector")
+                .HasComputedColumnSql(
+                    "setweight(to_tsvector('simple', coalesce(\"Name\", '')), 'A') || " +
+                    "setweight(to_tsvector('simple', coalesce(\"Brand\", '')), 'B') || " +
+                    "setweight(to_tsvector('simple', coalesce(\"Sku\", '')), 'B') || " +
+                    "setweight(to_tsvector('simple', coalesce(\"Description\", '')), 'C')", stored: true);
+            entity.Property(product => product.ReviewReason).HasMaxLength(1000);
+            entity.HasIndex(product => product.Slug).IsUnique();
+            entity.HasIndex(product => new { product.StoreId, product.Sku }).IsUnique();
+            entity.HasIndex(product => new { product.Status, product.UpdatedAt });
+            entity.HasIndex(product => product.Gtin);
+            entity.HasIndex(product => product.SearchVector).HasMethod("GIN");
+            entity.HasIndex(product => product.Name).HasMethod("GIN").HasOperators("gin_trgm_ops");
+            entity.HasIndex(product => product.Brand).HasMethod("GIN").HasOperators("gin_trgm_ops")
+                .HasFilter("\"Brand\" IS NOT NULL");
+            entity.HasAlternateKey(product => new { product.Id, product.StoreId });
+            entity.HasOne<Store>().WithMany().HasForeignKey(product => product.StoreId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Category>().WithMany().HasForeignKey(product => product.CategoryId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ProductGroup>().WithMany().HasForeignKey(product => product.ProductGroupId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(product => product.ReviewedBy)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ProductImage>(entity =>
+        {
+            entity.ToTable("ProductImages", "catalogue");
+            entity.HasKey(image => image.Id);
+            entity.Property(image => image.StorageReference).HasMaxLength(64).IsRequired();
+            entity.Property(image => image.ContentType).HasMaxLength(100).IsRequired();
+            entity.HasIndex(image => image.StorageReference).IsUnique();
+            entity.HasIndex(image => new { image.ProductId, image.DisplayOrder }).IsUnique();
+            entity.HasOne<Product>().WithMany().HasForeignKey(image => image.ProductId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ProductVariant>(entity =>
+        {
+            entity.ToTable("ProductVariants", "catalogue");
+            entity.HasKey(variant => variant.Id);
+            entity.Property(variant => variant.Sku).HasMaxLength(80).IsRequired();
+            entity.Property(variant => variant.Name).HasMaxLength(120).IsRequired();
+            entity.Property(variant => variant.Attributes).HasColumnType("jsonb").IsRequired();
+            entity.Property(variant => variant.PriceOverride).HasPrecision(12, 2);
+            entity.HasIndex(variant => new { variant.ProductId, variant.Sku }).IsUnique();
+            entity.HasAlternateKey(variant => new { variant.Id, variant.ProductId });
+            entity.HasOne<Product>().WithMany().HasForeignKey(variant => variant.ProductId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<InventoryItem>(entity =>
+        {
+            entity.ToTable("InventoryItems", "inventory", table =>
+            {
+                table.HasCheckConstraint("CK_InventoryItems_Quantities",
+                    "\"PhysicalQuantity\" >= 0 AND \"ReservedQuantity\" >= 0 AND \"PhysicalQuantity\" >= \"ReservedQuantity\"");
+            });
+            entity.HasKey(item => item.Id);
+            entity.HasIndex(item => new { item.ProductId, item.StoreId })
+                .IsUnique().HasFilter("\"VariantId\" IS NULL");
+            entity.HasIndex(item => new { item.ProductId, item.StoreId, item.VariantId })
+                .IsUnique().HasFilter("\"VariantId\" IS NOT NULL");
+            entity.HasOne<Product>().WithMany()
+                .HasForeignKey(item => new { item.ProductId, item.StoreId })
+                .HasPrincipalKey(product => new { product.Id, product.StoreId })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Store>().WithMany().HasForeignKey(item => item.StoreId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ProductVariant>().WithMany()
+                .HasForeignKey(item => new { item.VariantId, item.ProductId })
+                .HasPrincipalKey(variant => new { variant.Id, variant.ProductId })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<StockMovement>(entity =>
+        {
+            entity.ToTable("StockMovements", "inventory");
+            entity.HasKey(movement => movement.Id);
+            entity.Property(movement => movement.MovementType).HasMaxLength(40).IsRequired();
+            entity.Property(movement => movement.Reference).HasMaxLength(500).IsRequired();
+            entity.HasIndex(movement => new { movement.InventoryItemId, movement.CreatedAt });
+            entity.HasOne<InventoryItem>().WithMany().HasForeignKey(movement => movement.InventoryItemId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(movement => movement.CreatedBy)
+                .OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<OutboxMessage>(entity =>
         {

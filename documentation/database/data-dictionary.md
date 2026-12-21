@@ -11,7 +11,7 @@ Conventions that apply to every table (specification section 6 and [ADR-0011](..
 
 | Module | Schema | Tables |
 |---|---|---|
-| Identity | `identity` | Users, Roles, UserRoles |
+| Identity | `identity` | Users, Roles, UserRoles, AdminInvitations, AdminMfaRecoveryCodes |
 | Customers | `customers` | CustomerAddresses |
 | Vendors | `vendors` | Vendors, VendorUsers, VendorDocuments |
 | Stores | `stores` | Stores, StoreServiceAreas |
@@ -62,6 +62,40 @@ Module: **Identity** · Schema: `identity` · Specification: section 6.1
 | `UserId` |  | `identity.Users` |
 | `RoleId` |  | `identity.Roles` |
 
+## AdminInvitations
+
+Module: **Identity** · Schema: `identity` · Specification: section 6.1
+
+Invitation and MFA recovery tokens are random, single-use, stored only as hashes, and expire within the configured maximum lifetime. The invitation email contains the protected token only in the URL fragment. New administrator roles are granted only after password selection and authenticator verification. Recovery requests are initiated by another SuperAdministrator, are audited with a reason, invalidate active sessions, and temporarily disable admin access until the target verifies a new authenticator.
+
+| Column | Notes | References |
+|---|---|---|
+| `Id` |  |  |
+| `Email` |  |  |
+| `NormalizedEmail` |  |  |
+| `Role` |  |  |
+| `InvitedBy` |  | `identity.Users` |
+| `TargetUserId` | nullable | `identity.Users` |
+| `Reason` |  |  |
+| `TokenHash` |  |  |
+| `CreatedAt` |  |  |
+| `ExpiresAt` |  |  |
+| `RevokedAt` | nullable |  |
+| `AcceptedAt` | nullable |  |
+| `EnrollingUserId` | nullable | `identity.Users` |
+| `IsMfaRecovery` |  |  |
+
+## AdminMfaRecoveryCodes
+
+Module: **Identity** · Schema: `identity` · Specification: section 6.1
+
+Recovery codes are random, single-use, stored only as hashes, and shown once after enrollment or initial administrator setup.
+
+| Column | Notes | References |
+|---|---|---|
+| `UserId` |  | `identity.Users` |
+| `CodeHash` |  |  |
+
 ## CustomerAddresses
 
 Module: **Customers** · Schema: `customers` · Specification: section 6.1
@@ -106,6 +140,12 @@ Module: **Vendors** · Schema: `vendors` · Specification: section 6.2
 | `Province` |  |  |
 | `Status` |  |  |
 | `VerificationStatus` |  |  |
+| `AgreementVersion` |  |  |
+| `AgreementAcceptedAt` |  |  |
+| `SubmittedAt` |  |  |
+| `ReviewedBy` |  | `identity.Users` (cross-module: id only, no database foreign key) |
+| `ReviewedAt` |  |  |
+| `ReviewReason` |  |  |
 | `CreatedAt` |  |  |
 | `UpdatedAt` |  |  |
 
@@ -131,9 +171,14 @@ Module: **Vendors** · Schema: `vendors` · Specification: section 6.2
 | `VendorId` |  | `vendors.Vendors` |
 | `DocumentType` |  |  |
 | `StorageReference` |  |  |
+| `FileName` |  |  |
+| `ContentType` |  |  |
+| `SizeBytes` |  |  |
 | `VerificationStatus` |  |  |
 | `SubmittedAt` |  |  |
+| `ReviewedBy` |  | `identity.Users` (cross-module: id only, no database foreign key) |
 | `ReviewedAt` |  |  |
+| `ReviewNote` |  |  |
 
 ## Stores
 
@@ -145,17 +190,20 @@ Module: **Stores** · Schema: `stores` · Specification: section 6.2
 | `VendorId` |  | `vendors.Vendors` (cross-module: id only, no database foreign key) |
 | `Name` |  |  |
 | `Slug` |  |  |
-| `Description` |  |  |
-| `LogoUrl` |  |  |
 | `Address` |  |  |
 | `City` |  |  |
 | `Province` |  |  |
 | `PostalCode` |  |  |
-| `Latitude` |  |  |
-| `Longitude` |  |  |
+| `PhoneNumber` |  |  |
+| `MainCategory` |  |  |
+| `CollectionEnabled` |  |  |
 | `OperatingHours` |  |  |
 | `Status` |  |  |
+| `ReviewedBy` |  | `identity.Users` (cross-module: id only, no database foreign key) |
+| `ReviewedAt` |  |  |
+| `ReviewReason` |  |  |
 | `CreatedAt` |  |  |
+| `UpdatedAt` |  |  |
 
 ## StoreServiceAreas
 
@@ -208,6 +256,9 @@ A product is one store's listing. Slug is unique. Price is VAT-inclusive.
 | `CompareAtPrice` |  |  |
 | `VatCategory` | (Standard, ZeroRated, Exempt) |  |
 | `Status` |  |  |
+| `ReviewReason` | nullable |  |
+| `ReviewedBy` | nullable | `identity.Users` (cross-module: id only, no database foreign key) |
+| `ReviewedAt` | nullable |  |
 | `CreatedAt` |  |  |
 | `UpdatedAt` |  |  |
 
@@ -229,11 +280,14 @@ Represents one canonical product so that listings from different stores can be c
 
 Module: **Catalogue** · Schema: `catalogue` · Specification: section 6.3
 
+Image bytes are stored outside the public web root. Accept JPEG, PNG and WebP files up to 5 MB, with at most six images per product. Public access is allowed only for products that pass the publication visibility rules in Section 3.3.
+
 | Column | Notes | References |
 |---|---|---|
 | `Id` |  |  |
 | `ProductId` |  | `catalogue.Products` |
 | `StorageReference` |  |  |
+| `ContentType` |  |  |
 | `DisplayOrder` |  |  |
 | `IsPrimary` |  |  |
 
@@ -296,7 +350,7 @@ Module: **Inventory** · Schema: `inventory` · Specification: section 6.3
 | `Quantity` |  |  |
 | `Reference` |  |  |
 | `CreatedAt` |  |  |
-| `CreatedBy` |  |  |
+| `CreatedBy` |  | `identity.Users` (cross-module: id only, no database foreign key) |
 
 ## Carts
 

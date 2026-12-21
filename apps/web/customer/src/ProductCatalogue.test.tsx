@@ -1,0 +1,124 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { ProductCatalogue, ProductDetail } from './ProductCatalogue'
+import { MarketplaceLocationProvider } from './MarketplaceLocation'
+
+const product = {
+  id: 'milk-product', storeId: 'store-one', storeName: 'Corner Shop', categoryId: 'groceries',
+  categoryName: 'Groceries', productGroupId: 'milk-group', name: 'Long Life Milk', slug: 'long-life-milk',
+  description: 'Long-life whole milk.', sku: 'MILK-1L', gtin: '6000000000000', brand: 'Farm',
+  price: 20, compareAtPrice: null, vatCategory: 'Standard', availableQuantity: 4, images: [],
+}
+
+function renderProductDetail() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/products/milk-product']}>
+        <MarketplaceLocationProvider>
+          <Routes><Route path="/products/:productId" element={<ProductDetail />} /></Routes>
+        </MarketplaceLocationProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+function renderCatalogue() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/products']}>
+        <MarketplaceLocationProvider>
+          <Routes><Route path="/products" element={<ProductCatalogue />} /></Routes>
+        </MarketplaceLocationProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('product detail offers', () => {
+  it('applies category and stock filters to the paginated discovery query', async () => {
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url === '/api/v1/categories') return Response.json([{ id: 'groceries', name: 'Groceries', isActive: true }])
+      if (url === '/api/v1/discovery/filters') return Response.json({
+        brands: ['Farm'], cities: ['Johannesburg'], provinces: ['Gauteng'],
+      })
+      if (url.startsWith('/api/v1/discovery/stores?')) return Response.json({
+        items: [], page: 1, pageSize: 48, totalCount: 0,
+      })
+      if (url.startsWith('/api/v1/discovery/products?')) return Response.json({
+        items: [{
+          id: 'milk-product', storeId: 'store-one', storeName: 'Corner Shop', storeSlug: 'corner-shop',
+          storeCity: 'Johannesburg', storeProvince: 'Gauteng', collectionEnabled: true,
+          categoryId: 'groceries', categoryName: 'Groceries', productGroupId: null, offerCount: 1,
+          name: 'Long Life Milk', slug: 'long-life-milk', description: 'Long-life milk.',
+          sku: 'MILK-1L', brand: 'Farm', price: 20, compareAtPrice: null, availableQuantity: 4,
+          deliveryAvailability: 'Not selected', images: [],
+        }],
+        page: 1, pageSize: 24, totalCount: 1,
+      })
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+
+    renderCatalogue()
+    expect(await screen.findByRole('heading', { name: 'Long Life Milk' })).toBeTruthy()
+    await user.selectOptions(screen.getByLabelText('Category'), 'groceries')
+    await user.click(screen.getByLabelText('In stock'))
+
+    expect(await screen.findByText('Corner Shop · Johannesburg')).toBeTruthy()
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('categoryId=groceries&inStockOnly=true'),
+      expect.objectContaining({ cache: 'no-store' }),
+    )
+  })
+
+  it('loads grouped offers and links to the other store listing', async () => {
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url === '/api/v1/products/milk-product') return Response.json(product)
+      if (url.startsWith('/api/v1/discovery/products?productGroupId=milk-group')) return Response.json({
+        items: [{
+          id: 'milk-second', storeId: 'store-two', storeName: 'Town Market', storeSlug: 'town-market',
+          storeCity: 'Cape Town', storeProvince: 'Western Cape', collectionEnabled: false,
+          categoryId: 'groceries', categoryName: 'Groceries', productGroupId: 'milk-group',
+          offerCount: 2, name: 'Long Life Milk', slug: 'long-life-milk', description: 'Long-life milk.',
+          sku: 'MILK-1L', brand: 'Farm', price: 18.5, compareAtPrice: null, availableQuantity: 7,
+          deliveryAvailability: 'Not selected', images: [],
+        }],
+        page: 1, pageSize: 48, totalCount: 1,
+      })
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderProductDetail()
+
+    expect(await screen.findByText('Town Market')).toBeTruthy()
+    expect(screen.getByText('R 18.50')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'View offer' }).getAttribute('href')).toBe('/products/milk-second')
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/v1/discovery/products?productGroupId=milk-group'),
+      expect.objectContaining({ cache: 'no-store' }))
+  })
+
+  it('does not request offers for a product without a group', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ ...product, productGroupId: null }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderProductDetail()
+
+    expect(await screen.findByRole('heading', { name: 'Long Life Milk' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Compare store offers' })).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})

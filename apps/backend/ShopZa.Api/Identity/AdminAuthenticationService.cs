@@ -98,10 +98,19 @@ public sealed class AdminAuthenticationService(
             return false;
         ResetExpiredLockout(state, now);
         var recentCodes = GetRecentCodes(state, now);
-        if (code.Length != 6 || !code.All(character => character is >= '0' and <= '9') ||
-            recentCodes.Any(used => CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(used.Code), Encoding.UTF8.GetBytes(code))) ||
-            !await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code))
+        var authenticatorCode = code.Length == 6 && code.All(character => character is >= '0' and <= '9') &&
+            !recentCodes.Any(used => CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(used.Code), Encoding.UTF8.GetBytes(code))) &&
+            await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, code);
+        var recoveryCode = false;
+        if (!authenticatorCode && code.Length == 26 && code.All(character => character is >= 'A' and <= 'Z' or >= '2' and <= '7'))
+        {
+            var recoveryHash = Hash(code);
+            recoveryCode = await db.AdminMfaRecoveryCodes
+                .Where(item => item.UserId == user.Id && item.CodeHash == recoveryHash)
+                .ExecuteDeleteAsync(cancellationToken) == 1;
+        }
+        if (!authenticatorCode && !recoveryCode)
         {
             RecordFailure(state, now);
             await db.SaveChangesAsync(cancellationToken);
@@ -117,15 +126,18 @@ public sealed class AdminAuthenticationService(
             return false;
         state.FailedCount = 0;
         state.LockedUntil = null;
-        recentCodes.Add(new UsedCode(code, now.AddMinutes(3)));
-        state.ProtectedRecentCodes = protection.CreateProtector("ShopZa.AdminMfaReplay.v1")
-            .Protect(JsonSerializer.Serialize(recentCodes));
-        state.CodeReplayUntil = now.AddMinutes(3);
+        if (authenticatorCode)
+        {
+            recentCodes.Add(new UsedCode(code, now.AddMinutes(3)));
+            state.ProtectedRecentCodes = protection.CreateProtector("ShopZa.AdminMfaReplay.v1")
+                .Protect(JsonSerializer.Serialize(recentCodes));
+            state.CodeReplayUntil = now.AddMinutes(3);
+        }
         db.AdminSecurityEvents.Add(new AdminSecurityEvent
         {
             Id = Guid.CreateVersion7(),
             ActorId = user.Id,
-            Event = "AdministratorMfaVerified",
+            Event = recoveryCode ? "AdministratorRecoveryCodeUsed" : "AdministratorMfaVerified",
             CreatedAt = now
         });
         await db.SaveChangesAsync(cancellationToken);

@@ -11,6 +11,7 @@ The marketplace needs transactional integrity (orders, stock, payments), search 
 - PostgreSQL is the only primary data store.
 - One schema per module (`identity`, `customers`, `vendors`, `stores`, `catalogue`, `inventory`, `shopping`, `orders`, `payments`, `deliveries`, `platform`). Table-to-module mapping: [data dictionary](../database/data-dictionary.md).
 - Search uses PostgreSQL full-text search plus the `pg_trgm` extension for typo tolerance. PostgreSQL has no Afrikaans dictionary, so use the `simple` configuration for non-English text rather than assuming stemming works.
+- Discovery stores a weighted generated `tsvector` over product name, brand, SKU and description, with a GIN index; `pg_trgm` GIN indexes support fuzzy product/store-name matching.
 - Indexes that must treat nulls as equal (for example the unique key on inventory with a nullable variant) use `NULLS NOT DISTINCT` (PostgreSQL 15 or later) or a partial index.
 - A dedicated search engine (OpenSearch or similar) is introduced only if measured search quality or speed requires it. Discovery is its own module, so this swap stays local.
 - Pin the PostgreSQL major version in Docker Compose and in production, and record it in the README. Do not use "latest".

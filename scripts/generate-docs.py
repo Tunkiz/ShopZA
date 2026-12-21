@@ -34,6 +34,7 @@ MOD={'Users':'Identity','Roles':'Identity','UserRoles':'Identity','CustomerAddre
 'InventoryItems':'Inventory','StockReservations':'Inventory','StockMovements':'Inventory',
 'Carts':'Shopping','CartItems':'Shopping','CheckoutSessions':'Shopping',
 'Orders':'Orders','VendorOrders':'Orders','OrderItems':'Orders','OrderStatusHistory':'Orders',
+'AdminInvitations':'Identity','AdminMfaRecoveryCodes':'Identity',
 'Payments':'Payments','PaymentTransactions':'Payments','PaymentAllocations':'Payments','Refunds':'Payments','WebhookEvents':'Payments',
 'DeliveryProviders':'Deliveries','DeliveryQuotes':'Deliveries','Deliveries':'Deliveries','DeliveryEvents':'Deliveries',
 'OutboxMessages':'Platform'}
@@ -41,7 +42,7 @@ SCHEMA={m:m.lower() for m in set(MOD.values())}
 REF={'CustomerId':'Users','UserId':'Users','RoleId':'Roles','VendorId':'Vendors','StoreId':'Stores','ProductId':'Products',
 'ProductGroupId':'ProductGroups','CategoryId':'Categories','ParentCategoryId':'Categories','VariantId':'ProductVariants',
 'InventoryItemId':'InventoryItems','CheckoutSessionId':'CheckoutSessions','OrderId':'Orders','VendorOrderId':'VendorOrders',
-'OrderItemId':'OrderItems','PaymentId':'Payments','DeliveryId':'Deliveries','DeliveryProviderId':'DeliveryProviders','CartId':'Carts'}
+'OrderItemId':'OrderItems','PaymentId':'Payments','DeliveryId':'Deliveries','DeliveryProviderId':'DeliveryProviders','CartId':'Carts','InvitedBy':'Users','TargetUserId':'Users','EnrollingUserId':'Users','ReviewedBy':'Users','CreatedBy':'Users'}
 assert all(t['name'] in MOD for t in tables), [t['name'] for t in tables if t['name'] not in MOD]
 def colname(f): return re.split(r'[ ,(]',f,maxsplit=1)[0]
 def colnote(f):
@@ -105,7 +106,7 @@ def erd(names, title):
         if a in names and b in names and (a,b,c) not in seen:
             seen.add((a,b,c)); lines.append(f"  {b} ||--o{{ {a} : \"{c}\"")
     lines.append('```'); return '\n'.join(lines)
-groups=[('Identity and customers',['Users','Roles','UserRoles','CustomerAddresses']),
+groups=[('Identity and customers',['Users','Roles','UserRoles','AdminInvitations','AdminMfaRecoveryCodes','CustomerAddresses']),
 ('Vendors and stores',['Users','Vendors','VendorUsers','VendorDocuments','Stores','StoreServiceAreas']),
 ('Catalogue and inventory',['Stores','Categories','Products','ProductGroups','ProductImages','ProductVariants','InventoryItems','StockReservations','StockMovements']),
 ('Shopping and checkout',['Users','Products','Stores','Carts','CartItems','CheckoutSessions','StockReservations','DeliveryQuotes']),
@@ -120,16 +121,29 @@ for l in src[s7:s8]:
     m=re.match(r'(GET|POST|PUT|DELETE|PATCH)\s+(/\S+)\s*(.*)',l)
     if m and sec: eps.append((sec,m.group(1),m.group(2),m.group(3).strip()))
 print(len(eps),'endpoints')
-def auth(path,sec):
+def auth(path,sec,method):
     p=path.replace('/api/v1','')
+    if p in ('/auth/change-password', '/auth/logout-everywhere', '/auth/sessions', '/auth/sessions/{id}/revoke'): return 'Customer'
     pub=('/auth/register','/auth/login','/auth/forgot-password','/auth/reset-password','/auth/verify-email','/auth/resend-verification','/auth/refresh')
     if p.startswith(pub): return 'Public'
     if p.startswith('/auth/'): return 'Any signed-in user'
     if p.startswith(('/categories','/products','/stores','/discovery')): return 'Public'
     if p.startswith('/payments/webhooks') or p.startswith('/deliveries/webhooks'): return 'Provider signature'
     if p=='/vendors/register': return 'Signed-in user'
+    if p.startswith('/admin/auth/invitation/'): return 'Public (single-use invitation token)'
+    if p == '/admin/users/invitations' or re.fullmatch(r'/admin/users/\{id\}/mfa-recovery', p): return 'SuperAdministrator'
+    if p in ('/vendors/auth/antiforgery', '/vendors/auth/login', '/vendors/auth/mfa/verify', '/vendors/auth/forgot-password', '/vendors/auth/reset-password'): return 'Public'
+    if p == '/vendors/registration' or p.startswith('/vendors/registration/'): return 'Public'
+    if p.startswith('/vendors/auth/'): return 'Vendor, VendorStaff'
+    if p == '/vendors/me' and method == 'GET': return 'VendorApplicant, Vendor, VendorStaff (vendor-scoped)'
+    if p == '/vendors/me/stores' and method == 'GET': return 'VendorApplicant, Vendor, VendorStaff (vendor-scoped)'
+    if p == '/vendors/me/agreement' or p == '/vendors/me/submit' or p.startswith('/vendors/me/documents'):
+        if p.startswith('/vendors/me/documents') and method == 'GET':
+            return 'VendorApplicant, Vendor (owner only)'
+        return 'VendorApplicant (own application)'
+    if p == '/vendors/me' and method == 'PUT': return 'VendorApplicant (own application)'
     if p.startswith('/vendors/me'): return 'Vendor, VendorStaff (vendor-scoped)'
-    if re.fullmatch(r'/admin/users/\{id\}/(disable|enable)', p): return 'SuperAdministrator'
+    if re.fullmatch(r'/admin/users/\{id\}/(disable|enable|role)', p): return 'SuperAdministrator'
     if p.startswith('/admin'): return 'Administrator, SuperAdministrator'
     if p.startswith(('/customers','/cart','/checkout','/orders','/payments','/notifications')): return 'Customer (own data only)'
     return '?'
@@ -149,7 +163,7 @@ for (sn,st),meth,path,cm in eps:
         o+=['',f'## {sn} {st}','','| Method | Path | Module | Access | Notes |','|---|---|---|---|---|']; cur=sn
     note=cm.strip('()')
     if any(path.endswith(i) or i in path and path.endswith(i) for i in IDEM) or path.endswith('/refunds'): note=('**Idempotency-Key**. '+note).strip()
-    o.append(f"| {meth} | `{path}` | {module(path)} | {auth(path,sn)} | {note} |")
+    o.append(f"| {meth} | `{path}` | {module(path)} | {auth(path,sn,meth)} | {note} |")
 open(R+'api/api-catalogue.md','w',encoding='utf-8').write('\n'.join(o)+'\n')
-bad=[e for e in eps if auth(e[2],e[0][0])=='?' or module(e[2])=='?']
+bad=[e for e in eps if auth(e[2],e[0][0],e[1])=='?' or module(e[2])=='?']
 print('unmapped',bad)

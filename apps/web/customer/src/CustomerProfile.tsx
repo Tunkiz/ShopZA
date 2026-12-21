@@ -7,6 +7,16 @@ import { Field } from './AuthForm'
 import { customerProfileQueryKey, customerProfileSchema, getCustomerProfile, updateCustomerProfile } from './identity-api'
 import type { CustomerProfileUpdate } from './identity-api'
 
+export function AccountNavigation({ active }: { active: 'profile' | 'security' }) {
+  return <nav className="account-tabs" aria-label="Account sections">
+    {active === 'profile' ? <span aria-current="page">Profile</span> : <Link to="/account/profile">Profile</Link>}
+    {active === 'security' ? <span aria-current="page">Password and security</span> : <Link to="/account/security">Password and security</Link>}
+    <span aria-disabled="true">Addresses</span>
+    <span aria-disabled="true">Notifications</span>
+    <span aria-disabled="true">Delete account</span>
+  </nav>
+}
+
 export function CustomerProfile() {
   const queryClient = useQueryClient()
   const profile = useQuery({
@@ -30,13 +40,7 @@ export function CustomerProfile() {
     <div className="breadcrumbs"><Link to="/">Home</Link> › My account › Profile</div>
     <section className="account-page">
       <h1>My account</h1>
-      <nav className="account-tabs" aria-label="Account sections">
-        <span aria-current="page">Profile</span>
-        <span aria-disabled="true">Password and security</span>
-        <span aria-disabled="true">Addresses</span>
-        <span aria-disabled="true">Notifications</span>
-        <span aria-disabled="true">Delete account</span>
-      </nav>
+      <AccountNavigation active="profile" />
       <div className="panel account-panel">
         <h2>Your details</h2>
         {profile.isPending && <p role="status">Loading your details…</p>}
