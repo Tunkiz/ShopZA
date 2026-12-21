@@ -23,10 +23,11 @@ Use this before starting implementation (section A), before loading real data (B
 | A15 | UI rule recorded: the UI always uses the approved prototype | Done | ADR-0013 |
 | A16 | Prototype gaps listed and scheduled before their phases. Every gap now has a design ([design system section 11](../design/design-system.md#11-gaps-to-design-before-they-are-built)); only payout statements, vendor returns, vendor team members and vendor reports are not designed | Done, 18 Dec 2026 (listing and designs approved, D14) | [ADR-0013](../decisions/0013-prototype-is-the-ui-reference.md), [design system](../design/design-system.md#67-states-every-screen-must-show) |
 | A17 | Design system documented and design tokens extracted from the prototype | Done | [design system](../design/design-system.md), [tokens](../../packages/design-tokens/tokens.css) |
-| A18 | Owner decision on brand-colour contrast (O14) | Open | [design system section 12](../design/design-system.md) |
+| A18 | Owner decision on brand-colour contrast (O14) | Decided D31 (darker orange). Prototypes changed, awaiting owner approval; then update design tokens and apps | [design system section 12](../design/design-system.md) |
 | A19 | Owner approves the admin portal prototype | Done, 18 Dec 2026 | [Admin portal design](../design/admin-portal.md) |
 | A20 | Owner confirms what an Administrator and a SuperAdministrator may do | Done, 18 Dec 2026 (D13) | [Admin portal design, section 4](../design/admin-portal.md#4-roles-and-permissions-approved) |
 | A21 | Owner reviews and approves the vendor portal and customer screens prototypes (and the new components in design system 6.9) | Done, 18 Dec 2026 (D14) | [Vendor portal design](../design/vendor-portal.md), [Customer screens design](../design/customer-screens.md) |
+| A22 | Owner approves the vendor registration screens and the administrator enrollment screens, and confirms how the first SuperAdministrator is created ([admin portal design, section 5](../design/admin-portal.md#5-security-notes-for-the-build)) | Done, 20 Dec 2026 (D17) | [Vendor portal design](../design/vendor-portal.md), [Admin portal design](../design/admin-portal.md) |
 
 ## B. Before any real personal data is stored
 
@@ -41,17 +42,36 @@ Use this before starting implementation (section A), before loading real data (B
 | B7 | Information Officer identified; privacy policy drafted | Open |
 | B8 | Staging uses fake data only | Open |
 
+## S. Security findings from the 20 December 2026 review
+
+Details, causes and fixes are in the [security review](security-review-2026-12-20.md). All are open.
+
+| # | Item | Fix by |
+|---|---|---|
+| S1 | Rate limits and client IP behind the reverse proxy (trusted forwarded headers) | Before first deployment |
+| S2 | Security response headers set in the proxy and API | Before first deployment |
+| S3 | API container runs as a non-root user | Before first deployment |
+| S4 | Development database password removed from base configuration; start-up refuses it outside development | Before first deployment |
+| S5 | CI security checks: token permissions, Dependabot, CodeQL, secret and dependency scans, pinned actions | Phase 1 |
+| S6 | Rate limits on catalogue and other endpoints | Before public launch |
+| S7 | Customer password rules aligned with the admin design, with a leaked-password check | Before public launch |
+| S8 | `AllowedHosts` set to the real host names | Before first deployment |
+| S9 | Template `WeatherForecastController` removed | Next change |
+| S10 | Upload scanning, image re-encoding, persistent storage and backup | Before public launch |
+| S11 | Docker base images pinned | Phase 11 |
+| S12 | Object-level access review of vendor and catalogue services, and NuGet vulnerability check | Before public launch |
+
 ## R. Before a public launch (release)
 
 | # | Item | Status |
 |---|---|---|
-| R1 | Payment model and provider decided and integrated; sandbox and live tests | Blocked (O1) |
+| R1 | Payment model and provider integrated; sandbox and live tests | Paystack, Model B chosen (D18); Paystack confirmation (C2) pending |
 | R2 | Settlement, commission and VAT invoicing decided and reviewed by a tax adviser | Blocked (O2) |
-| R3 | Legal supplier decided; terms, vendor agreement, privacy policy, returns policy published | Blocked (O3, O11) |
+| R3 | Legal supplier confirmed by a lawyer; terms, vendor agreement, privacy policy, returns policy published | Working assumption D26 and returns scope D25 decided; lawyer review open (C4) |
 | R4 | ECTA disclosures on site and at checkout; cooling-off honoured by the refund flow | Open |
 | R5 | Information Officer registered with the Information Regulator; PAIA manual prepared | Open |
-| R6 | Delivery providers contracted and integrated | Blocked (O4) |
-| R7 | Security review and penetration test | Open |
+| R6 | Delivery provider contracted and integrated | Bob Go chosen (D16); account, agreement and answers (C7) pending |
+| R7 | Security review and penetration test | Code review done 20 Dec 2026 with no critical findings ([review](security-review-2026-12-20.md)); penetration test open |
 | R8 | Performance targets met under load | Open |
 | R9 | End-to-end tests of the critical journey and all edge cases pass | Open |
 | R10 | Monitoring and alerts live; runbooks written | Open |

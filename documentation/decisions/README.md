@@ -24,9 +24,12 @@ Statuses: Proposed, Accepted, Superseded, Rejected.
 | [0007](0007-outbox-idempotency-and-webhooks.md) | Transactional outbox, idempotency keys and webhook de-duplication | Accepted |
 | [0008](0008-authentication-and-sessions.md) | Cookie-based sessions for the web apps now, bearer tokens later | Accepted |
 | [0009](0009-hosting-on-afrihost-with-docker.md) | Host on Afrihost, self-managed, with Docker Compose and scripted provisioning | Accepted for now, with items to confirm |
-| [0010](0010-product-matching.md) | Cross-store product matching with GTIN and curated Product Groups | Proposed |
+| [0010](0010-product-matching.md) | Cross-store product matching with GTIN and curated Product Groups | Accepted |
 | [0011](0011-money-vat-and-identifiers.md) | Money, VAT, time and identifier conventions | Accepted as technical defaults; the rounding rule is to be confirmed with a tax adviser |
-| [0012](0012-payment-model-and-provider.md) | Marketplace payment model and provider | Proposed |
+| [0012](0012-payment-model-and-provider.md) | Marketplace payment model and provider | Accepted for now: Model B with Paystack, items to confirm (C2) |
 | [0013](0013-prototype-is-the-ui-reference.md) | The approved prototype is the UI reference | Accepted |
+| [0014](0014-customer-location-and-coverage.md) | Customer location and delivery coverage | Accepted |
+| [0015](0015-marketplace-rendering-and-seo.md) | Marketplace rendering and SEO | Deferred: revisit server rendering or prerendering before public SEO launch |
+| [0016](0016-delivery-through-bob-go.md) | Delivery through the Bob Go aggregator | Accepted, with items to confirm (C7) |
 
 Business and legal decisions that are not yet taken (payment provider, settlement, delivery, returns and others) are tracked in the [decision log](decision-log.md).

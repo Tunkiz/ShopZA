@@ -1,13 +1,13 @@
 # ADR-0010: Cross-store product matching with GTIN and curated Product Groups
 
-- **Status:** Proposed (specification recommendation, to be confirmed before Phase 4)
+- **Status:** Accepted on 21 December 2026 (D29)
 - **Date:** 2026-12-18
 - **Deciders:** ShopZA project owner
 
 ## Context
 The marketplace promise is comparing the same product across stores. Each store lists its own `Products` row, so something must say that two listings are the same item.
 
-## Decision (proposed)
+## Decision
 - `ProductGroups` represent one canonical product. A listing links to a group through `Products.ProductGroupId`.
 - Matching is by GTIN (barcode) where a vendor supplies one, with a suggested match shown to the vendor.
 - Administrators can curate groups and merge or split them (`/admin/product-groups`).
@@ -16,4 +16,4 @@ The marketplace promise is comparing the same product across stores. Each store 
 
 ## Consequences
 - Predictable and explainable matching, no fuzzy-matching surprises.
-- Coverage depends on vendors having and entering GTINs, and on administrator effort. This is the open item in the [decision log](decision-log.md).
+- Coverage depends on vendors having and entering GTINs, and on administrator effort. This was confirmed as decision D29 in the [decision log](decision-log.md).

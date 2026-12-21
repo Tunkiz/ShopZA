@@ -37,7 +37,7 @@ If any step fails (price changed, stock gone, quote expired), nothing is committ
 
 ## 2. Payment
 
-The payment provider is not yet chosen **[open: O1]**; the flow below is provider-neutral. The browser redirect never marks an order paid; only a verified provider notification, or reconciliation, does.
+The payment provider is Paystack with provider-native splits ([ADR-0012](../decisions/0012-payment-model-and-provider.md)); the flow below is provider-neutral so it does not change if the provider does. The browser redirect never marks an order paid; only a verified provider notification, or reconciliation, does.
 
 ```mermaid
 sequenceDiagram
@@ -71,10 +71,10 @@ Failure paths:
 | Webhook arrives twice | `WebhookEvents` uniqueness stops the second from being processed |
 | Webhook fails verification | Rejected and logged, no state change |
 | Payment fails or is abandoned | `PaymentFailed`: orders to Payment Failed, reservations released |
-| Reservation expires before payment confirms | Payment is still recorded; Orders decides: re-check stock, otherwise refund. Define in Phase 7 **[open: O7]** |
+| Reservation expires before payment confirms | Payment is still recorded; Orders decides: re-check stock, otherwise refund. Stock is reserved for 15 minutes (D24) |
 | Payment confirms but the paid amount differs from the order | Flag for administrator, do not advance orders |
 
-Whether payment is captured before or after vendor acceptance, and how a card authorisation is held in the meantime, is undecided **[open: O6]**. The state machine below assumes payment first, then acceptance.
+Whether payment is captured before or after vendor acceptance, and how a card authorisation is held in the meantime, is decided (D20): the customer pays at checkout, Paystack splits the payment at once, and the vendor has 24 hours to accept. If the vendor rejects or does not accept in time, the vendor order is cancelled and refunded. There is no authorise-and-capture.
 
 ## 3. Vendor order state machine
 
@@ -108,7 +108,7 @@ stateDiagram-v2
   PaymentFailed --> [*]
 ```
 
-The transition table with actors is in specification section 3.12 and stays the contract; this diagram is the same table drawn out. It is provisional until O6 and O11 (vendor acceptance, returns) are decided.
+The transition table with actors is in specification section 3.12 and stays the contract; this diagram is the same table drawn out. It follows D20 (payment first, then acceptance) and D25 (refunds by an administrator after delivery in the first release).
 
 ## 4. Parent order status (derived)
 
@@ -165,8 +165,8 @@ sequenceDiagram
   Ord->>Ord: advance vendor order status
 ```
 
-Delivery fees come from the quote the customer saw. If the booking cost differs, who bears the difference is undecided **[open: O5]**. Store collection skips the Deliveries module: the vendor confirms hand-over **[open: O13]**.
+Delivery fees come from the quote the customer saw. The quote is live from Bob Go and held for 15 minutes (D23). The customer pays the exact quote with no margin and no free-delivery rule at launch. If the booking cost differs, ShopZA absorbs the difference (D32). Store collection is a full checkout option (D22) and skips the Deliveries module: the vendor confirms hand-over.
 
 ## 7. Cancellation and returns
 
-Customers can cancel only vendor orders not yet accepted (specification section 7.7). After acceptance, the returns and refund policy applies and must honour the 7-day cooling-off right for online purchases **[open: O11]**; see the [compliance register](../process/compliance-register.md).
+Customers can cancel only vendor orders not yet accepted (specification section 7.7). After acceptance, the returns and refund policy applies and must honour the 7-day cooling-off right for online purchases. In the first release an administrator issues refunds after delivery (D25); see the [compliance register](../process/compliance-register.md).

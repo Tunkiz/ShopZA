@@ -219,7 +219,7 @@ Rules for admin screens:
 - Money is shown as `R1 234,56` (South African format), dates as `18 Dec 2026`.
 - Each list has search, filters, a result count, pagination and an empty state that offers "Clear filters".
 
-### 6.9 Vendor and customer screen components (approved 18 December 2026)
+### 6.9 Vendor and customer screen components (approved 18 December 2026; the QR picture, key box and recovery codes box approved 20 December 2026)
 
 New components used by [`prototype/vendor/`](../../prototype/vendor/index.html) and [`prototype/customer-screens/`](../../prototype/customer-screens/index.html). They follow sections 2 to 5 and were approved by the owner on 18 December 2026 (D14).
 
@@ -242,6 +242,8 @@ New components used by [`prototype/vendor/`](../../prototype/vendor/index.html) 
 | Email frame (`.mail`) | Layout of every email: logo bar, one action, footer |
 | Spinner (`.spin`) | Redirect and pending payment waiting. Stops for reduced motion |
 | Refund timeline (`.tl`) | Done, current and future steps with dates |
+| QR picture and key box (`.qr`, `.keybox`) | Authenticator set-up for administrators. The prototype draws a sample picture, never a real code |
+| Recovery codes box (`.rcodes`) | Ten one-time codes shown once, with copy and download buttons and a required "I saved them" tick box |
 
 ## 7. Writing style
 
@@ -282,7 +284,7 @@ Every gap below has a design in a prototype, and all of them were approved by th
 | Administration portal | [`prototype/admin/`](../../prototype/admin/index.html), [admin portal design](admin-portal.md) | Approved 18 December 2026 | Phase 3 (approvals), Phase 10 |
 | Vendor onboarding, store and service-area management, product create and edit with images, inventory, order handling with acceptance countdown and reject-with-reason | [`prototype/vendor/`](../../prototype/vendor/index.html), [vendor portal design](vendor-portal.md) | Approved 18 December 2026 | Phase 3, 4 and 8 |
 | Password reset, account settings | [`prototype/customer-screens/`](../../prototype/customer-screens/index.html), [customer screens design](customer-screens.md) | Approved 18 December 2026 | Phase 2 |
-| Legal and policy pages, cookie notice | same | Approved 18 December 2026 (wording is placeholder, O3) | Phase 6 and before launch |
+| Legal and policy pages, cookie notice | same | Approved 18 December 2026 (wording is placeholder, D26 and C4) | Phase 6 and before launch |
 | Delivery quote expiry, price change and stock change messages in checkout | same | Approved 18 December 2026 | Phase 6 |
 | Payment redirect, pending, failed and cancelled states | same | Approved 18 December 2026 | Phase 7 |
 | Customer cancel and refund screens | same | Approved 18 December 2026 | Phase 8 |
@@ -293,7 +295,7 @@ Every gap below has a design in a prototype, and all of them were approved by th
 
 ## 12. Accessibility notes and known issues
 
-The specification requires WCAG-aligned accessibility (section 11.5). The design is kept as approved; the issues below are recorded so the owner can decide. Contrast ratios were calculated from the prototype colours.
+The specification requires WCAG-aligned accessibility (section 11.5). The owner decided on 21 December 2026 to fix the orange (D31): the prototypes now use a darker orange `#b45309` (hover `#9a4f05`) for button fills and orange text, and keep the bright orange `#ea7c0b` for the logo, the hero highlight and decoration. The first rows below show the ratios of the earlier colours; the changed prototypes are awaiting owner approval, and the design tokens package changes after that. The other issues are recorded for later decisions. Contrast ratios were calculated from the prototype colours.
 
 | Combination | Ratio | WCAG AA need | Where it appears |
 |---|---|---|---|

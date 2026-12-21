@@ -29,14 +29,22 @@ The customer sign-in, registration and email-verification screens already exist 
 - **Cookies**: the banner only informs and offers settings. Only essential cookies are used until analytics is decided.
 - Loading skeletons stop animating for people who turn off motion.
 
+## 2a. Website checkout changes (approved 21 December 2026, D27)
+
+Designed in the website prototype (`#/checkout`) to match D20, D21 and D23:
+
+- **Sign in to pay (D21).** Guests can fill in checkout, but the pay button says "Sign in to pay" until they sign in or register. The page explains that the cart stays and items from this browser are added to the account. After signing in, a message says how many items were added and links to the cart. The prototype has a "Pretend I signed in" button because real sign-in is not part of this prototype.
+- **Delivery price per store (D23).** Under Home delivery each store shows its own price (exact quote, no margin and no free delivery at launch: D32). States: getting price (pay disabled), price ready (held for 15 minutes, example), and no price available for a store (pay disabled, message with "Try again" and "Choose click & collect"). The cart page shows "At checkout" instead of a delivery amount. A prototype switch lets reviewers see each state.
+- **Payment (D20).** "Pay on collection" is removed. The section says the customer pays once, now, on the payment partner's page, that each store has 24 hours to accept, and that a customer is refunded for items a store cannot supply. The order confirmation repeats this. Payment methods are examples until the provider confirms (C2).
+
 ## 3. Placeholders and open decisions
 
 | Item | Decision |
 |---|---|
-| Terms, privacy notice, returns wording, retention periods | O3, C4, C5: written by a lawyer. The pages are marked as placeholder text |
-| Delivery fees and free-delivery threshold | O5 (example figures) |
-| Returns period, who pays return delivery, refund timing | O11 (examples) |
-| Payment provider, methods, pending behaviour, hold time for stock | O1, C2 (examples) |
+| Terms, privacy notice, returns wording, retention periods | D26 (working assumption), C4, C5: written by a lawyer. The pages are marked as placeholder text |
+| Delivery prices | D23 live quote, D32 details (the prices in the prototype are examples) |
+| Returns period, who pays return delivery, refund timing | D25, C4 (examples) |
+| Payment provider, methods, pending behaviour, hold time for stock | D18, C2 (examples) |
 | Whether SMS notifications exist | Open (email only is shown) |
 | Password minimum length and leaked-password check | To be set with the security review (example: 8) |
 | Support email, phone, hours, company details in emails | To be added |
