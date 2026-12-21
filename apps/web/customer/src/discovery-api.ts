@@ -28,6 +28,8 @@ export type PublicProduct = {
   compareAtPrice: number | null
   vatCategory: string
   availableQuantity: number
+  collectionOnly: boolean
+  hasParcelDetails: boolean
   images: ProductImage[]
 }
 
@@ -52,6 +54,8 @@ export type DiscoveryProduct = {
   compareAtPrice: number | null
   availableQuantity: number
   deliveryAvailability: string
+  collectionOnly: boolean
+  hasParcelDetails: boolean
   images: ProductImage[]
 }
 

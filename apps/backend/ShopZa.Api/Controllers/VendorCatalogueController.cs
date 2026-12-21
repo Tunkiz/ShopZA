@@ -133,6 +133,8 @@ public sealed class VendorCatalogueController(ICatalogueService catalogue) : Con
         CatalogueResult.Forbidden => Forbid(),
         CatalogueResult.InvalidInput or CatalogueResult.InvalidReason =>
             Problem(statusCode: StatusCodes.Status400BadRequest, title: "The request is invalid"),
+        CatalogueResult.ParcelDetailsIncomplete =>
+            Problem(statusCode: StatusCodes.Status400BadRequest, title: "Enter parcel weight and packed dimensions, or select collection only"),
         CatalogueResult.InvalidState or CatalogueResult.ImagesIncomplete or CatalogueResult.Duplicate =>
             Problem(statusCode: StatusCodes.Status409Conflict, title: "The request is invalid in the current state"),
         _ => throw new InvalidOperationException("Unknown catalogue result.")

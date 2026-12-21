@@ -132,6 +132,11 @@ public sealed class CatalogueService(
             Brand = CleanNullable(request.Brand),
             Price = request.Price,
             CompareAtPrice = request.CompareAtPrice,
+            WeightKg = request.WeightKg,
+            PackedLengthCm = request.PackedLengthCm,
+            PackedWidthCm = request.PackedWidthCm,
+            PackedHeightCm = request.PackedHeightCm,
+            CollectionOnly = request.CollectionOnly,
             VatCategory = request.VatCategory,
             Status = Draft,
             CreatedAt = now,
@@ -191,6 +196,11 @@ public sealed class CatalogueService(
         }
         product.Price = request.Price;
         product.CompareAtPrice = request.CompareAtPrice;
+        product.WeightKg = request.WeightKg;
+        product.PackedLengthCm = request.PackedLengthCm;
+        product.PackedWidthCm = request.PackedWidthCm;
+        product.PackedHeightCm = request.PackedHeightCm;
+        product.CollectionOnly = request.CollectionOnly;
         product.VatCategory = request.VatCategory;
         if (product.Status == Rejected)
         {
@@ -225,6 +235,8 @@ public sealed class CatalogueService(
             return CatalogueResult.InvalidState;
         if (!await db.ProductImages.AnyAsync(image => image.ProductId == product.Id, cancellationToken))
             return CatalogueResult.ImagesIncomplete;
+        if (!product.CollectionOnly && !HasParcelDetails(product))
+            return CatalogueResult.ParcelDetailsIncomplete;
         product.Status = Pending;
         product.ReviewReason = null;
         product.ReviewedBy = null;
@@ -404,10 +416,17 @@ public sealed class CatalogueService(
                 vendor?.TradingName ?? string.Empty, product.CategoryId, category?.Name ?? string.Empty,
                 product.ProductGroupId, suggested?.Id, suggested?.Name, product.Name, product.Sku, product.Gtin,
                 product.Price, product.Status, product.ReviewReason,
-                await ImageResponsesAsync(product.Id, admin: true, cancellationToken), product.UpdatedAt));
+                await ImageResponsesAsync(product.Id, admin: true, cancellationToken), product.UpdatedAt,
+                product.WeightKg, product.PackedLengthCm, product.PackedWidthCm, product.PackedHeightCm,
+                product.CollectionOnly, HasParcelDetails(product)));
         }
         return responses;
     }
+
+    public Task<int> CountApprovedProductsMissingParcelDetailsAsync(CancellationToken cancellationToken) =>
+        db.Products.CountAsync(product => product.Status == Approved && !product.CollectionOnly &&
+            (product.WeightKg == null || product.PackedLengthCm == null ||
+             product.PackedWidthCm == null || product.PackedHeightCm == null), cancellationToken);
 
     public async Task<CatalogueResult> ReviewProductAsync(
         Guid actorId, Guid productId, bool approved, string? reason, CancellationToken cancellationToken)
@@ -422,7 +441,8 @@ public sealed class CatalogueService(
             !await db.Stores.AnyAsync(store => store.Id == product.StoreId && store.Status == Approved &&
                 db.Vendors.Any(vendor => vendor.Id == store.VendorId && vendor.Status == Approved),
                 cancellationToken) ||
-            !await db.ProductImages.AnyAsync(image => image.ProductId == productId, cancellationToken)))
+            !await db.ProductImages.AnyAsync(image => image.ProductId == productId, cancellationToken) ||
+            (!product.CollectionOnly && !HasParcelDetails(product))))
             return CatalogueResult.InvalidState;
         product.Status = approved ? Approved : Rejected;
         product.ReviewReason = approved ? null : reason!.Trim();
@@ -554,7 +574,8 @@ public sealed class CatalogueService(
             return new ProductOfferResponse(offer.Product.Id, offer.StoreId, offer.StoreName,
                 offer.Product.Price, stock is null ? 0 : stock.PhysicalQuantity - stock.ReservedQuantity,
                 image is null ? null : PublicImageUrl(offer.Product.Id, image.Id),
-                "Not yet confirmed");
+                offer.Product.CollectionOnly ? "Collection only" :
+                    !HasParcelDetails(offer.Product) ? "Parcel details needed" : "Not yet confirmed");
         }).ToArray();
     }
 
@@ -601,7 +622,7 @@ public sealed class CatalogueService(
                 images.Where(image => image.ProductId == row.Product.Id)
                     .Select(image => new ProductImageResponse(image.Id,
                         PublicImageUrl(row.Product.Id, image.Id), image.DisplayOrder, image.IsPrimary))
-                    .ToArray());
+                    .ToArray(), row.Product.CollectionOnly, HasParcelDetails(row.Product));
         }).ToArray();
     }
 
@@ -627,7 +648,9 @@ public sealed class CatalogueService(
             product.ProductGroupId, suggested?.Id, suggested?.Name, product.Name, product.Slug,
             product.Description, product.Sku, product.Gtin, product.Brand, product.Price,
             product.CompareAtPrice, product.VatCategory, product.Status, product.ReviewReason,
-            await ImageResponsesAsync(product.Id, admin: false, cancellationToken), product.CreatedAt, product.UpdatedAt);
+            await ImageResponsesAsync(product.Id, admin: false, cancellationToken), product.CreatedAt, product.UpdatedAt,
+            product.WeightKg, product.PackedLengthCm, product.PackedWidthCm, product.PackedHeightCm,
+            product.CollectionOnly, HasParcelDetails(product));
     }
 
     private async Task<IReadOnlyList<ProductImageResponse>> ImageResponsesAsync(
@@ -699,7 +722,18 @@ public sealed class CatalogueService(
         request.Description.Trim().Length is >= 20 and <= 2000 &&
         request.Sku.Trim().Length is >= 1 and <= 80 &&
         request.Price > 0 && (request.CompareAtPrice is null || request.CompareAtPrice > request.Price) &&
-        ValidGtin(request.Gtin) && request.VatCategory is "Standard" or "ZeroRated" or "Exempt";
+        ValidGtin(request.Gtin) && request.VatCategory is "Standard" or "ZeroRated" or "Exempt" &&
+        ValidParcelMeasurement(request.WeightKg, 30m, 3) &&
+        ValidParcelMeasurement(request.PackedLengthCm, 120m, 2) &&
+        ValidParcelMeasurement(request.PackedWidthCm, 120m, 2) &&
+        ValidParcelMeasurement(request.PackedHeightCm, 120m, 2);
+
+    private static bool ValidParcelMeasurement(decimal? value, decimal maximum, int decimalPlaces) =>
+        value is null || value > 0 && value <= maximum && value == decimal.Round(value.Value, decimalPlaces);
+
+    private static bool HasParcelDetails(Product product) =>
+        product.WeightKg.HasValue && product.PackedLengthCm.HasValue &&
+        product.PackedWidthCm.HasValue && product.PackedHeightCm.HasValue;
 
     private static bool ValidGtin(string? value) =>
         string.IsNullOrWhiteSpace(value) ||

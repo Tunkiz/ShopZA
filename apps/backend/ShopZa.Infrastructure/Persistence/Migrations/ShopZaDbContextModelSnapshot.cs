@@ -776,6 +776,9 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("CollectionOnly")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal?>("CompareAtPrice")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
@@ -796,6 +799,18 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
+
+                    b.Property<decimal?>("PackedHeightCm")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
+
+                    b.Property<decimal?>("PackedLengthCm")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
+
+                    b.Property<decimal?>("PackedWidthCm")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
 
                     b.Property<decimal>("Price")
                         .HasPrecision(12, 2)
@@ -846,6 +861,10 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<decimal?>("WeightKg")
+                        .HasPrecision(8, 3)
+                        .HasColumnType("numeric(8,3)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Brand")
@@ -879,7 +898,16 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.HasIndex("StoreId", "Sku")
                         .IsUnique();
 
-                    b.ToTable("Products", "catalogue");
+                    b.ToTable("Products", "catalogue", t =>
+                        {
+                            t.HasCheckConstraint("CK_Products_PackedHeightCm", "\"PackedHeightCm\" IS NULL OR (\"PackedHeightCm\" >= 0.01 AND \"PackedHeightCm\" <= 120)");
+
+                            t.HasCheckConstraint("CK_Products_PackedLengthCm", "\"PackedLengthCm\" IS NULL OR (\"PackedLengthCm\" >= 0.01 AND \"PackedLengthCm\" <= 120)");
+
+                            t.HasCheckConstraint("CK_Products_PackedWidthCm", "\"PackedWidthCm\" IS NULL OR (\"PackedWidthCm\" >= 0.01 AND \"PackedWidthCm\" <= 120)");
+
+                            t.HasCheckConstraint("CK_Products_WeightKg", "\"WeightKg\" IS NULL OR (\"WeightKg\" >= 0.001 AND \"WeightKg\" <= 30)");
+                        });
                 });
 
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.ProductGroup", b =>

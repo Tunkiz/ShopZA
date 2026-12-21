@@ -27,6 +27,7 @@ public interface ICatalogueService
         Guid userId, Guid inventoryId, InventoryUpdateRequest request, CancellationToken cancellationToken);
     Task<IReadOnlyList<AdminProductResponse>> ListAdminProductsAsync(
         string? status, CancellationToken cancellationToken);
+    Task<int> CountApprovedProductsMissingParcelDetailsAsync(CancellationToken cancellationToken);
     Task<CatalogueResult> ReviewProductAsync(
         Guid actorId, Guid productId, bool approved, string? reason, CancellationToken cancellationToken);
     Task<IReadOnlyList<ProductGroupResponse>> ListProductGroupsAsync(CancellationToken cancellationToken);

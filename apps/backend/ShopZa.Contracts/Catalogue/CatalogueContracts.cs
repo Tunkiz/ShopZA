@@ -23,7 +23,12 @@ public sealed record ProductSaveRequest(
     [StringLength(100)] string? Brand,
     [Range(typeof(decimal), "0.01", "9999999999.99")] decimal Price,
     [Range(typeof(decimal), "0.01", "9999999999.99")] decimal? CompareAtPrice,
-    [Required, RegularExpression("^(Standard|ZeroRated|Exempt)$")] string VatCategory);
+    [Required, RegularExpression("^(Standard|ZeroRated|Exempt)$")] string VatCategory,
+    [Range(typeof(decimal), "0.001", "30")] decimal? WeightKg = null,
+    [Range(typeof(decimal), "0.01", "120")] decimal? PackedLengthCm = null,
+    [Range(typeof(decimal), "0.01", "120")] decimal? PackedWidthCm = null,
+    [Range(typeof(decimal), "0.01", "120")] decimal? PackedHeightCm = null,
+    bool CollectionOnly = false);
 
 public sealed record ProductImageResponse(Guid Id, string Url, int DisplayOrder, bool IsPrimary);
 
@@ -32,19 +37,24 @@ public sealed record VendorProductResponse(
     Guid? ProductGroupId, Guid? SuggestedProductGroupId, string? SuggestedProductGroupName,
     string Name, string Slug, string Description, string Sku, string? Gtin, string? Brand,
     decimal Price, decimal? CompareAtPrice, string VatCategory, string Status, string? ReviewReason,
-    IReadOnlyList<ProductImageResponse> Images, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+    IReadOnlyList<ProductImageResponse> Images, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt,
+    decimal? WeightKg, decimal? PackedLengthCm, decimal? PackedWidthCm, decimal? PackedHeightCm,
+    bool CollectionOnly, bool HasParcelDetails);
 
 public sealed record AdminProductResponse(
     Guid Id, Guid StoreId, string StoreName, string VendorName, Guid CategoryId, string CategoryName,
     Guid? ProductGroupId, Guid? SuggestedProductGroupId, string? SuggestedProductGroupName,
     string Name, string Sku, string? Gtin, decimal Price, string Status, string? ReviewReason,
-    IReadOnlyList<ProductImageResponse> Images, DateTimeOffset UpdatedAt);
+    IReadOnlyList<ProductImageResponse> Images, DateTimeOffset UpdatedAt,
+    decimal? WeightKg, decimal? PackedLengthCm, decimal? PackedWidthCm, decimal? PackedHeightCm,
+    bool CollectionOnly, bool HasParcelDetails);
 
 public sealed record PublicProductResponse(
     Guid Id, Guid StoreId, string StoreName, Guid CategoryId, string CategoryName,
     Guid? ProductGroupId, string Name, string Slug, string Description, string Sku,
     string? Gtin, string? Brand, decimal Price, decimal? CompareAtPrice, string VatCategory,
-    int AvailableQuantity, IReadOnlyList<ProductImageResponse> Images);
+    int AvailableQuantity, IReadOnlyList<ProductImageResponse> Images,
+    bool CollectionOnly, bool HasParcelDetails);
 
 public sealed record ProductOfferResponse(
     Guid ProductId, Guid StoreId, string StoreName, decimal Price,
@@ -85,5 +95,6 @@ public enum CatalogueResult
     InvalidInput,
     Duplicate,
     ImagesIncomplete,
+    ParcelDetailsIncomplete,
     InvalidReason
 }

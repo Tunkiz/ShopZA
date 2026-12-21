@@ -135,12 +135,16 @@ export type VendorProduct = {
   productGroupId: string | null; suggestedProductGroupId: string | null; suggestedProductGroupName: string | null;
   name: string; slug: string; description: string; sku: string; gtin: string | null; brand: string | null;
   price: number; compareAtPrice: number | null; vatCategory: string; status: string; reviewReason: string | null;
+  weightKg: number | null; packedLengthCm: number | null; packedWidthCm: number | null; packedHeightCm: number | null;
+  collectionOnly: boolean; hasParcelDetails: boolean;
   images: CatalogueProductImage[]; createdAt: string; updatedAt: string
 }
 export type VendorProductRequest = {
   storeId: string; categoryId: string; name: string; description: string; sku: string;
   gtin: string | null; brand: string | null; price: number; compareAtPrice: number | null;
-  vatCategory: 'Standard' | 'ZeroRated' | 'Exempt'
+  vatCategory: 'Standard' | 'ZeroRated' | 'Exempt'; weightKg: number | null;
+  packedLengthCm: number | null; packedWidthCm: number | null; packedHeightCm: number | null;
+  collectionOnly: boolean
 }
 export type VendorInventory = {
   id: string; productId: string; storeId: string; storeName: string; productName: string;

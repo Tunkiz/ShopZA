@@ -294,6 +294,10 @@ function ProductDetailContent({
         <p className="product-card-stock">{product.availableQuantity > 0
           ? `${product.availableQuantity} available` : 'Currently out of stock'}</p>
         <p className="product-delivery-note">Delivery availability is confirmed at checkout.</p>
+        {(product.collectionOnly || !product.hasParcelDetails) && <p className="product-delivery-note">
+          {product.collectionOnly ? 'Collection only.' :
+            'Parcel details needed — delivery is unavailable; check whether store collection is available.'}
+        </p>}
         <button className="button" type="button" disabled={product.availableQuantity <= 0 || addToCart.isPending}
           onClick={() => addToCart.mutate()}>
           {addToCart.isPending ? 'Adding…' : 'Add to cart'}

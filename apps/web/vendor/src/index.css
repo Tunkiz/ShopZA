@@ -57,6 +57,11 @@ main header button { border: 1px solid var(--line-input); background: var(--surf
 .stepper li.current span, .stepper li.complete span { color: var(--surface); border-color: var(--orange); background: var(--orange); }
 .panel h2, .store-editor h2 { margin: 0 0 8px; font-size: 19px; }
 .form-hint { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+.parcel-details { margin: 8px 0 0; padding: 16px; border: 1px solid var(--line-input); border-radius: var(--radius); }
+.parcel-details legend { padding: 0 6px; font-weight: 700; }
+.parcel-details .form-hint { margin-bottom: 12px; }
+.parcel-collection-only { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.parcel-collection-only input { width: 18px; height: 18px; accent-color: var(--orange); }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
 .portal-field { display: grid; gap: 6px; margin: 0 0 14px; font-size: 13px; font-weight: 600; }
 .portal-field > span b { color: var(--red); }

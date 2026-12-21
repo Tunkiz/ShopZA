@@ -207,6 +207,8 @@ export type AdminCatalogueProduct = {
   id: string; storeId: string; storeName: string; vendorName: string; categoryId: string; categoryName: string;
   productGroupId: string | null; suggestedProductGroupId: string | null; suggestedProductGroupName: string | null;
   name: string; sku: string; gtin: string | null; price: number; status: string; reviewReason: string | null;
+  weightKg: number | null; packedLengthCm: number | null; packedWidthCm: number | null; packedHeightCm: number | null;
+  collectionOnly: boolean; hasParcelDetails: boolean;
   images: { id: string; url: string; displayOrder: number; isPrimary: boolean }[]; updatedAt: string
 }
 
@@ -224,6 +226,9 @@ export const getAdminCategories = (signal?: AbortSignal) =>
 export const getAdminCatalogueProducts = (status: string, signal?: AbortSignal) =>
   getAdminCatalogueData<AdminCatalogueProduct[]>(
     `/api/v1/admin/products${status ? `?status=${encodeURIComponent(status)}` : ''}`, signal)
+
+export const getAdminProductsMissingParcelDetails = (signal?: AbortSignal) =>
+  getAdminCatalogueData<{ count: number }>('/api/v1/admin/products/parcel-details-needed-count', signal)
 
 export const getAdminProductGroups = (signal?: AbortSignal) =>
   getAdminCatalogueData<AdminProductGroup[]>('/api/v1/admin/product-groups', signal)
