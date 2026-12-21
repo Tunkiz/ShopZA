@@ -1157,6 +1157,54 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.ToTable("StockMovements", "inventory");
                 });
 
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.StockReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CheckoutSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("InventoryItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InventoryItemId");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("CheckoutSessionId", "InventoryItemId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "ExpiresAt");
+
+                    b.ToTable("StockReservations", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("CK_StockReservations_Quantity", "\"Quantity\" > 0");
+
+                            t.HasCheckConstraint("CK_StockReservations_Status", "\"Status\" IN ('Active', 'Converted', 'Released', 'Expired')");
+                        });
+                });
+
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.Store", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1860,6 +1908,15 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ShopZa.Infrastructure.Persistence.InventoryItem", null)
+                        .WithMany()
+                        .HasForeignKey("InventoryItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.StockReservation", b =>
+                {
                     b.HasOne("ShopZa.Infrastructure.Persistence.InventoryItem", null)
                         .WithMany()
                         .HasForeignKey("InventoryItemId")
