@@ -51,7 +51,7 @@ builder.Services.AddSingleton(services =>
 builder.Services.AddSingleton(services => new VendorOnboardingPolicy(
     services.GetRequiredService<IConfiguration>()["VendorOnboarding:AgreementVersion"]));
 
-builder.Services.AddControllers();
+builder.Services.AddControllersWithViews();
 // Behind the reverse proxy the real client address and scheme arrive in X-Forwarded-* headers.
 // They are trusted only from the networks listed in ReverseProxy:TrustedNetworks (CIDR, for example
 // "172.18.0.0/16" for the Docker network). With no setting, the headers are ignored, which is the safe default.
