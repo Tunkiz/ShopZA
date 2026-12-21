@@ -11,21 +11,53 @@ public sealed class ModuleBoundaryTests
     {
         ["Identity"] = [],
         ["Customers"] = ["Identity"],
-        ["Vendors"] = ["Identity", "Administration"],
+        ["Vendors"] = ["Identity"],
         ["Stores"] = ["Vendors"],
         ["Catalogue"] = ["Stores", "Vendors"],
         ["Inventory"] = ["Catalogue", "Stores"],
         ["Discovery"] = ["Catalogue", "Inventory", "Stores"],
         ["Shopping"] = ["Catalogue", "Inventory", "Stores", "Deliveries", "Customers"],
         ["Orders"] = ["Shopping", "Inventory", "Payments", "Deliveries"],
-        ["Payments"] = ["Orders"],
-        ["Deliveries"] = ["Orders"],
+        // Payments and Deliveries report facts to Orders through integration events, so they do not depend on Orders.
+        ["Payments"] = [],
+        ["Deliveries"] = [],
         ["Finance"] = ["Orders", "Payments"],
         ["Notifications"] = [],
         ["Administration"] = ["Identity", "Customers", "Vendors", "Stores", "Catalogue", "Inventory",
             "Discovery", "Shopping", "Orders", "Payments", "Deliveries", "Finance", "Notifications", "Reviews"],
         ["Reviews"] = []
     };
+
+    [Fact]
+    public void AllowedDependenciesDoNotContainCycles()
+    {
+        var finished = new HashSet<string>();
+
+        foreach (var module in AllowedDependencies.Keys)
+        {
+            Visit(module, []);
+        }
+
+        void Visit(string module, List<string> path)
+        {
+            if (finished.Contains(module))
+            {
+                return;
+            }
+
+            Assert.False(path.Contains(module),
+                $"Circular module dependency: {string.Join(" -> ", path.Append(module))}. One direction must use an integration event.");
+
+            path.Add(module);
+            foreach (var next in AllowedDependencies[module])
+            {
+                Visit(next, path);
+            }
+
+            path.RemoveAt(path.Count - 1);
+            finished.Add(module);
+        }
+    }
 
     [Fact]
     public void ModulesOnlyDependOnAllowedModules()
