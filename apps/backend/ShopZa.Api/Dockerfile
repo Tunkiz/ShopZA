@@ -7,5 +7,7 @@ RUN dotnet publish apps/backend/ShopZa.Api/ShopZa.Api.csproj -c Release -o /app/
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/publish .
+# Run as the non-root user that the aspnet image provides.
+USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "ShopZa.Api.dll"]

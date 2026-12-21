@@ -53,11 +53,19 @@ The sign-out preview shows a header action, loading and error feedback, and a si
 
 Open `admin/index.html`. Any email and password continue to a two-step code screen, where any six digits work. Nothing is checked, because no accounts exist. Use "Preview permissions as" in the account menu (top right) to switch between Administrator and SuperAdministrator. Changes you make (approvals, refunds, rate changes) are kept for the browser tab only and "Reset sample data" clears them. All people, businesses, orders and amounts are invented. Screens, roles and the open questions are described in the [admin portal design](../documentation/design/admin-portal.md).
 
-After signing in to the prototype, open `#/unavailable` to see the admin unavailable-page state. It was approved together with the rest of the prototypes on 18 December 2026.
+On the sign-in page, choose "Preview the invitation screens" to see the administrator enrollment (invitation link, password, authenticator app, recovery codes), approved 20 December 2026. After signing in to the prototype, open `#/unavailable` to see the admin unavailable-page state. It was approved together with the rest of the prototypes on 18 December 2026.
+
+Settlements (replacing Payouts) and Commissions were changed for Paystack Model B and approved on 20 December 2026 (D19). Open Settlements as a SuperAdministrator and try "Hold settlements"; open Commissions to see the comparison of who pays the payment provider fee.
+
+Approved 21 December 2026 (D27): vendor product form parcel box and "Parcel details needed" label; admin Products "Parcel" column; website checkout sign-in step, per-store delivery price states and removal of "Pay on collection".
+
+Changed 21 December 2026, awaiting your approval (D31, D32): all four prototypes use a darker orange for buttons and orange text (the bright orange stays on the logo and the hero highlight), and the website no longer offers free delivery over R500 and shows delivery prices with cents when the quote has them.
 
 ## Vendor portal prototype
 
-Open `vendor/index.html`. Any email and password continue to a two-step code screen, where any six digits work. Use "Preview application as" in the account menu to see the four onboarding states: new applicant, waiting for review, rejected and approved. Try accepting or rejecting an order (a reason is required), editing stock, and adding a product. Changes stay in the browser tab only and "Reset sample data" clears them. People, businesses, orders and amounts are invented, and nothing is uploaded: chosen files are only checked for type and size. The 24-hour acceptance window, 5% commission and the vendor agreement text are placeholders for open decisions. See the [vendor portal design](../documentation/design/vendor-portal.md).
+Open `vendor/index.html`. Any email and password continue to a two-step code screen, where any six digits work. Use "Preview application as" in the account menu to see the four onboarding states: new applicant, waiting for review, rejected and approved. Choose "Create a seller account" on the sign-in page to see the registration screens (approved 20 December 2026). Try accepting or rejecting an order (a reason is required), editing stock, and adding a product. Changes stay in the browser tab only and "Reset sample data" clears them. People, businesses, orders and amounts are invented, and nothing is uploaded: chosen files are only checked for type and size. The 24-hour acceptance window, 5% commission and the vendor agreement text are placeholders for open decisions. See the [vendor portal design](../documentation/design/vendor-portal.md).
+
+The **Payouts** pages (approved 20 December 2026, D19) are reached from the Business menu. Use "Preview payout account as" in the account menu to see not set up, being verified, verified, could not verify and change under review. On the setup form, any account number of 7 to 16 digits works; the verifying page lets you choose the result.
 
 ## Customer screens prototype
 

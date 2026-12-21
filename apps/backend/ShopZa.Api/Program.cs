@@ -1,7 +1,9 @@
 using Asp.Versioning;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
+using System.Net;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
@@ -50,6 +52,24 @@ builder.Services.AddSingleton(services => new VendorOnboardingPolicy(
     services.GetRequiredService<IConfiguration>()["VendorOnboarding:AgreementVersion"]));
 
 builder.Services.AddControllersWithViews();
+// Behind the reverse proxy the real client address and scheme arrive in X-Forwarded-* headers.
+// They are trusted only from the networks listed in ReverseProxy:TrustedNetworks (CIDR, for example
+// "172.18.0.0/16" for the Docker network). With no setting, the headers are ignored, which is the safe default.
+var trustedProxyNetworks = builder.Configuration.GetSection("ReverseProxy:TrustedNetworks").Get<string[]>() ?? [];
+if (trustedProxyNetworks.Length > 0)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        foreach (var network in trustedProxyNetworks)
+        {
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+        }
+    });
+}
 builder.Services.AddOpenApi();
 builder.Services.AddApiVersioning(options =>
 {
@@ -387,6 +407,11 @@ if (bootstrapCommand)
         Environment.ExitCode = 1;
     }
     return;
+}
+
+if (trustedProxyNetworks.Length > 0)
+{
+    app.UseForwardedHeaders();
 }
 
 app.UseExceptionHandler();
