@@ -12,8 +12,8 @@ using ShopZa.Infrastructure.Persistence;
 namespace ShopZa.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ShopZaDbContext))]
-    [Migration("20261221120831_Phase6ShoppingCart")]
-    partial class Phase6ShoppingCart
+    [Migration("20261219124802_VendorStaffRole")]
+    partial class VendorStaffRole
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -99,6 +99,13 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                             ConcurrencyStamp = "019b3f00-0000-7000-8000-000000000008",
                             Name = "SuperAdministrator",
                             NormalizedName = "SUPERADMINISTRATOR"
+                        },
+                        new
+                        {
+                            Id = new Guid("019b3f00-0000-7000-8000-000000000009"),
+                            ConcurrencyStamp = "019b3f00-0000-7000-8000-00000000000a",
+                            Name = "VendorStaff",
+                            NormalizedName = "VENDORSTAFF"
                         });
                 });
 
@@ -416,133 +423,6 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.ToTable("AdminSessions", "identity");
                 });
 
-            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.Cart", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("CustomerId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("GuestTokenHash")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CustomerId")
-                        .IsUnique()
-                        .HasFilter("\"CustomerId\" IS NOT NULL");
-
-                    b.HasIndex("GuestTokenHash")
-                        .IsUnique()
-                        .HasFilter("\"GuestTokenHash\" IS NOT NULL");
-
-                    b.ToTable("Carts", "shopping");
-                });
-
-            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.CartItem", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("AddedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("CartId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Quantity")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("StoreId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("VariantId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CartId", "ProductId", "VariantId")
-                        .IsUnique();
-
-                    b.ToTable("CartItems", "shopping", t =>
-                        {
-                            t.HasCheckConstraint("CK_CartItems_PositiveQuantity", "\"Quantity\" > 0");
-                        });
-                });
-
-            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.CatalogueProduct", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("CategoryId")
-                        .HasColumnType("text");
-
-                    b.Property<bool>("CollectionOnly")
-                        .HasColumnType("boolean");
-
-                    b.Property<decimal?>("HeightCm")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsApproved")
-                        .HasColumnType("boolean");
-
-                    b.Property<decimal?>("LengthCm")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
-                    b.Property<string>("Sku")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<Guid>("StoreId")
-                        .HasColumnType("uuid");
-
-                    b.Property<decimal>("UnitPrice")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
-
-                    b.Property<decimal>("VatRate")
-                        .HasPrecision(9, 6)
-                        .HasColumnType("numeric(9,6)");
-
-                    b.Property<decimal?>("WeightKg")
-                        .HasPrecision(12, 3)
-                        .HasColumnType("numeric(12,3)");
-
-                    b.Property<decimal?>("WidthCm")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Products", "catalogue");
-                });
-
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.CustomerSession", b =>
                 {
                     b.Property<string>("KeyHash")
@@ -591,41 +471,6 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.ToTable("EmailVerifications", "identity");
                 });
 
-            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.InventoryItem", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("PhysicalQuantity")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("ReservedQuantity")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("StoreId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("VariantId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProductId", "StoreId", "VariantId")
-                        .IsUnique();
-
-                    b.ToTable("InventoryItems", "inventory", t =>
-                        {
-                            t.HasCheckConstraint("CK_InventoryItems_Stock", "\"PhysicalQuantity\" >= 0 AND \"ReservedQuantity\" >= 0 AND \"PhysicalQuantity\" >= \"ReservedQuantity\"");
-                        });
-                });
-
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -659,28 +504,6 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .HasFilter("\"ProcessedAt\" IS NULL");
 
                     b.ToTable("OutboxMessages", "platform");
-                });
-
-            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.Store", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("CollectionAvailable")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Stores", "stores");
                 });
 
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorRoleRequest", b =>
@@ -802,17 +625,6 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.CartItem", b =>
-                {
-                    b.HasOne("ShopZa.Infrastructure.Persistence.Cart", "Cart")
-                        .WithMany("Items")
-                        .HasForeignKey("CartId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Cart");
-                });
-
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.EmailVerification", b =>
                 {
                     b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
@@ -829,11 +641,6 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.Cart", b =>
-                {
-                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

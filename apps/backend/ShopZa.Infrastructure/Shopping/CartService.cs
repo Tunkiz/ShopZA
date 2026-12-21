@@ -13,7 +13,7 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
     {
         var cart = await FindCartAsync(customerId, guestCartToken, cancellationToken);
         return cart is null
-            ? new CartResult(new CartResponse(Guid.Empty, guestCartToken, [], 0m, 0m, 0), null)
+            ? new CartResult(new CartResponse(Guid.Empty, guestCartToken, [], 0m, 0), null)
             : await BuildResponseAsync(cart, guestCartToken, cancellationToken);
     }
 
@@ -22,17 +22,23 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
         if (request.Quantity <= 0)
             return new CartResult(null, CartFailure.InvalidQuantity);
 
-        var product = await db.CatalogueProducts.AsNoTracking()
+        var product = await db.Products.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == request.ProductId, cancellationToken);
         if (product is null)
             return new CartResult(null, CartFailure.ProductNotFound);
-        if (!product.IsApproved || !product.IsActive)
+        if (product.Status != "Approved" ||
+            !await db.Categories.AnyAsync(category => category.Id == product.CategoryId && category.IsActive, cancellationToken))
             return new CartResult(null, CartFailure.ProductUnavailable);
 
         var store = await db.Stores.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == product.StoreId, cancellationToken);
-        if (store is null || !store.IsActive)
+        if (store is null || store.Status != "Approved" ||
+            !await db.Vendors.AnyAsync(vendor => vendor.Id == store.VendorId && vendor.Status == "Approved", cancellationToken))
             return new CartResult(null, CartFailure.StoreUnavailable);
+        if (request.VariantId is { } variantId &&
+            !await db.ProductVariants.AnyAsync(variant => variant.Id == variantId &&
+                variant.ProductId == product.Id && variant.IsActive, cancellationToken))
+            return new CartResult(null, CartFailure.ProductUnavailable);
 
         var inventory = await db.InventoryItems.AsNoTracking()
             .SingleOrDefaultAsync(item =>
@@ -53,7 +59,7 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
 
         var existing = cart.Items.SingleOrDefault(item =>
             item.ProductId == product.Id && item.VariantId == request.VariantId);
-        var totalQuantity = (existing?.Quantity ?? 0) + request.Quantity;
+        var totalQuantity = (long)(existing?.Quantity ?? 0) + request.Quantity;
         if (inventory.PhysicalQuantity - inventory.ReservedQuantity < totalQuantity)
             return new CartResult(null, CartFailure.InsufficientStock);
 
@@ -73,7 +79,7 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
             db.CartItems.Add(item);
         }
         else
-            existing.Quantity = totalQuantity;
+            existing.Quantity = (int)totalQuantity;
 
         cart.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
@@ -130,6 +136,21 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
 
         var customerCart = await db.Carts.Include(cart => cart.Items)
             .SingleOrDefaultAsync(cart => cart.CustomerId == customerId, cancellationToken);
+        var mergedItems = (customerCart?.Items ?? [])
+            .Concat(guestCart.Items)
+            .GroupBy(item => new { item.ProductId, item.StoreId, item.VariantId });
+        foreach (var group in mergedItems)
+        {
+            var quantity = group.Sum(item => (long)item.Quantity);
+            var inventory = await db.InventoryItems.AsNoTracking()
+                .SingleOrDefaultAsync(entry =>
+                    entry.ProductId == group.Key.ProductId &&
+                    entry.StoreId == group.Key.StoreId &&
+                    entry.VariantId == group.Key.VariantId, cancellationToken);
+            if (inventory is null || inventory.PhysicalQuantity - inventory.ReservedQuantity < quantity)
+                return new CartResult(null, CartFailure.InsufficientStock);
+        }
+
         if (customerCart is null)
         {
             customerCart = new Cart
@@ -165,17 +186,6 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
             {
                 existing.Quantity += guestItem.Quantity;
             }
-        }
-
-        foreach (var item in customerCart.Items)
-        {
-            var inventory = await db.InventoryItems.AsNoTracking()
-                .SingleOrDefaultAsync(entry =>
-                    entry.ProductId == item.ProductId &&
-                    entry.StoreId == item.StoreId &&
-                    entry.VariantId == item.VariantId, cancellationToken);
-            if (inventory is null || inventory.PhysicalQuantity - inventory.ReservedQuantity < item.Quantity)
-                return new CartResult(null, CartFailure.InsufficientStock);
         }
 
         db.CartItems.RemoveRange(guestCart.Items);
@@ -227,29 +237,40 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
     {
         var productIds = cart.Items.Select(item => item.ProductId).Distinct().ToArray();
         var storeIds = cart.Items.Select(item => item.StoreId).Distinct().ToArray();
-        var products = await db.CatalogueProducts.AsNoTracking()
+        var products = await db.Products.AsNoTracking()
             .Where(product => productIds.Contains(product.Id))
             .ToDictionaryAsync(product => product.Id, cancellationToken);
         var stores = await db.Stores.AsNoTracking()
             .Where(store => storeIds.Contains(store.Id))
             .ToDictionaryAsync(store => store.Id, cancellationToken);
+        var vendorIds = stores.Values.Select(store => store.VendorId).Distinct().ToArray();
+        var approvedVendorIds = await db.Vendors.AsNoTracking()
+            .Where(vendor => vendorIds.Contains(vendor.Id) && vendor.Status == "Approved")
+            .Select(vendor => vendor.Id).ToArrayAsync(cancellationToken);
+        var categoryIds = products.Values.Select(product => product.CategoryId).Distinct().ToArray();
+        var activeCategoryIds = await db.Categories.AsNoTracking()
+            .Where(category => categoryIds.Contains(category.Id) && category.IsActive)
+            .Select(category => category.Id).ToArrayAsync(cancellationToken);
+        var variantIds = cart.Items.Where(item => item.VariantId.HasValue)
+            .Select(item => item.VariantId!.Value).Distinct().ToArray();
+        var variants = await db.ProductVariants.AsNoTracking()
+            .Where(variant => variantIds.Contains(variant.Id))
+            .ToDictionaryAsync(variant => variant.Id, cancellationToken);
 
         var storeResponses = new List<CartStoreResponse>();
         decimal subtotal = 0m;
-        decimal vatTotal = 0m;
         var itemCount = 0;
 
         foreach (var storeId in storeIds.OrderBy(id => id))
         {
-            if (!stores.TryGetValue(storeId, out var store))
-                continue;
+            stores.TryGetValue(storeId, out var store);
             var storeSubtotal = 0m;
             var lines = new List<CartLineResponse>();
             foreach (var item in cart.Items.Where(entry => entry.StoreId == storeId).OrderBy(entry => entry.AddedAt))
             {
                 if (!products.TryGetValue(item.ProductId, out var product))
                 {
-                    lines.Add(new CartLineResponse(item.Id, item.ProductId, item.VariantId, "Unavailable product", null, 0m, 0m, item.Quantity, 0m, false, "This product is no longer available."));
+                    lines.Add(new CartLineResponse(item.Id, item.ProductId, item.VariantId, "Unavailable product", null, 0m, item.Quantity, 0m, false, "This product is no longer available."));
                     continue;
                 }
 
@@ -261,45 +282,42 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
                 var availableQuantity = inventory is null
                     ? 0
                     : inventory.PhysicalQuantity - inventory.ReservedQuantity;
-                var available = product.IsApproved && product.IsActive && store.IsActive && availableQuantity >= item.Quantity;
-                var reason = !product.IsApproved || !product.IsActive
+                ProductVariant? variant = null;
+                var variantAvailable = !item.VariantId.HasValue ||
+                    (variants.TryGetValue(item.VariantId.Value, out variant) &&
+                     variant.ProductId == product.Id && variant.IsActive);
+                var productAvailable = product.Status == "Approved" && activeCategoryIds.Contains(product.CategoryId) && variantAvailable;
+                var storeAvailable = store is not null && store.Status == "Approved" && approvedVendorIds.Contains(store.VendorId);
+                var available = productAvailable && storeAvailable && availableQuantity >= item.Quantity;
+                var reason = !productAvailable
                     ? "This product is not available."
-                    : !store.IsActive
+                    : !storeAvailable
                         ? "This store is not taking orders."
                         : inventory is null
                             ? "Stock is unavailable."
                             : availableQuantity < item.Quantity
                                 ? $"Only {availableQuantity} left."
                                 : null;
-                var lineTotal = product.UnitPrice * item.Quantity;
-                var lineVat = product.VatRate == 0m
-                    ? 0m
-                    : lineTotal - (lineTotal / (1m + product.VatRate));
+                var unitPrice = variant?.PriceOverride ?? product.Price;
+                var lineTotal = unitPrice * item.Quantity;
                 lines.Add(new CartLineResponse(
-                    item.Id, item.ProductId, item.VariantId, product.Name, product.Sku,
-                    product.UnitPrice, product.VatRate, item.Quantity, lineTotal,
+                    item.Id, item.ProductId, item.VariantId, product.Name, variant?.Sku ?? product.Sku,
+                    unitPrice, item.Quantity, lineTotal,
                     available, reason));
                 if (available)
                 {
                     storeSubtotal += lineTotal;
                     subtotal += lineTotal;
-                    vatTotal += lineVat;
                     itemCount += item.Quantity;
                 }
             }
-            storeResponses.Add(new CartStoreResponse(storeId, store.Name, lines, storeSubtotal));
+            storeResponses.Add(new CartStoreResponse(storeId, store?.Name ?? "Unavailable store", lines, storeSubtotal));
         }
 
-        if (cart.GuestTokenHash is not null)
-            guestCartToken ??= await FindGuestTokenAsync(cart, cancellationToken);
-
         return new CartResult(
-            new CartResponse(cart.Id, guestCartToken, storeResponses, subtotal, vatTotal, itemCount),
+            new CartResponse(cart.Id, guestCartToken, storeResponses, subtotal, itemCount),
             null);
     }
-
-    private Task<string?> FindGuestTokenAsync(Cart cart, CancellationToken cancellationToken)
-        => Task.FromResult<string?>(null);
 
     private static string HashToken(string token)
     {

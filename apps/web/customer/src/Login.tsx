@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { Field, Page } from './AuthForm'
-import { ApiError, customerProfileQueryKey, customerSessionQueryKey, loginCustomer, loginSchema } from './identity-api'
+import { ApiError, customerDevicesQueryKey, customerProfileQueryKey, customerSessionQueryKey, loginCustomer, loginSchema } from './identity-api'
 import type { Login } from './identity-api'
 
 export function LoginPage() {
@@ -19,7 +19,9 @@ export function LoginPage() {
       onSuccess: async () => {
         await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
         await queryClient.cancelQueries({ queryKey: customerProfileQueryKey })
+        await queryClient.cancelQueries({ queryKey: customerDevicesQueryKey })
         queryClient.removeQueries({ queryKey: customerProfileQueryKey })
+        queryClient.removeQueries({ queryKey: customerDevicesQueryKey })
         queryClient.setQueryData(customerSessionQueryKey, true)
         reset()
         mutation.reset()

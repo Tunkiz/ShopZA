@@ -1,16 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { StrictMode } from 'react'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { customerSessionQueryKey } from './identity-api'
+import { MarketplaceLocationProvider } from './MarketplaceLocation'
 
 function renderApp(path = '/login') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
+      <MemoryRouter initialEntries={[path]}><MarketplaceLocationProvider><App /></MarketplaceLocationProvider></MemoryRouter>
     </QueryClientProvider>,
   )
   return client
@@ -22,10 +24,42 @@ function csrfResponse() {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
 })
 
 describe('customer session', () => {
+  it('retries a failed guest-cart merge and clears cart caches on sign out', async () => {
+    localStorage.setItem('shopza.guestCartToken', 'guest-token')
+    let attempts = 0
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/v1/auth/session') return new Response(null, { status: 204 })
+      if (url === '/api/v1/auth/antiforgery') return csrfResponse()
+      if (url === '/api/v1/carts/me/merge') {
+        attempts++
+        return attempts === 1
+          ? Response.json({ title: 'Merge failed' }, { status: 409 })
+          : Response.json({ id: 'cart', guestCartToken: null, stores: [], subtotal: 0, itemCount: 0 })
+      }
+      if (url === '/api/v1/auth/logout') return new Response(null, { status: 204 })
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const client = renderApp()
+    const user = userEvent.setup()
+    expect((await screen.findByRole('alert')).textContent).toContain('could not add your guest cart')
+    expect(localStorage.getItem('shopza.guestCartToken')).toBe('guest-token')
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(localStorage.getItem('shopza.guestCartToken')).toBeNull())
+    expect(attempts).toBe(2)
+    client.setQueryData(['cart'], { id: 'account-cart' })
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Signed out' })).toBeTruthy()
+    expect(client.getQueryData(['cart'])).toBeUndefined()
+    expect(client.getQueryData(['cart-merge'])).toBeUndefined()
+  })
+
   it('does not show sign out to an anonymous customer', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })))
     const client = renderApp()
@@ -86,6 +120,32 @@ describe('customer session', () => {
     expect(screen.getByRole('heading', { name: 'Sign in to your account' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('heading', { name: 'Signed out' })).toBeTruthy()
+  })
+
+  it('shows the signed-out confirmation after leaving the protected profile', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
+      if (url === '/api/v1/auth/session') return new Response(null, { status: 204 })
+      if (url === '/api/v1/customers/profile') return Response.json({
+        firstName: 'Test', lastName: 'Customer', phoneNumber: '0123456789', email: 'test@example.test',
+      })
+      if (url === '/api/v1/auth/antiforgery') return csrfResponse()
+      if (url === '/api/v1/auth/logout' && options?.method === 'POST') return new Response(null, { status: 204 })
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    const user = userEvent.setup()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    window.history.replaceState(null, '', '/account/profile')
+    render(<StrictMode><QueryClientProvider client={client}><BrowserRouter><MarketplaceLocationProvider><App /></MarketplaceLocationProvider></BrowserRouter></QueryClientProvider></StrictMode>)
+    expect(await screen.findByRole('heading', { name: 'Your details' })).toBeTruthy()
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(window.location.pathname).toBe('/signed-out'))
+    expect(await screen.findByRole('heading', { name: 'Signed out' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Sign in to your account' })).toBeNull()
+    await act(async () => {
+      window.history.pushState(null, '', '/account/profile')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(await screen.findByRole('heading', { name: 'Sign in to your account' })).toBeTruthy()
   })
 
   it('does not claim success if the antiforgery request fails', async () => {

@@ -3,41 +3,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { EmailVerifiedPage, RegisterPage, RegistrationPendingPage, ResendVerificationPage, ResendVerificationSentPage, VerifyEmailPage } from './Registration'
 import { Page } from './AuthForm'
-import { customerProfileQueryKey, customerSessionQueryKey, getCustomerSession, logoutCustomer } from './identity-api'
+import { customerDevicesQueryKey, customerProfileQueryKey, customerSessionQueryKey, getCustomerSession, logoutCustomer, logoutCustomerEverywhere } from './identity-api'
 import { CustomerProfile } from './CustomerProfile'
+import { CustomerSecurity } from './CustomerSecurity'
 import { LoginPage } from './Login'
 import { ForgotPasswordPage, PasswordResetDonePage, PasswordResetExpiredPage, PasswordResetPage, PasswordResetSentPage } from './PasswordReset'
+import { ProductCatalogue, ProductDetail, ProductComparePage } from './ProductCatalogue'
+import { MarketplaceHome } from './MarketplaceHome'
+import { StoreDirectory, StorePage } from './StoreCatalogue'
+import { getFilterOptions } from './discovery-api'
+import type { Category } from './discovery-api'
+import { useMarketplaceLocation } from './MarketplaceLocationContext'
 import { CartPage } from './Cart'
 import { mergeGuestCart } from './cart-api'
-
-function HomePage() {
-  const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
-
-  useEffect(() => {
-    document.title = 'ShopZA – every shop, one checkout'
-    fetch('/health')
-      .then((response) => {
-        if (!response.ok) throw new Error('Platform is not ready')
-      })
-      .then(() => setApiStatus('online'))
-      .catch(() => setApiStatus('offline'))
-  }, [])
-
-  return (
-    <section className="hero">
-      <div>
-        <p className="eyebrow">South African marketplace</p>
-        <h1>Every shop. <span>One checkout.</span></h1>
-        <p>Discover products from stores across South Africa.</p>
-        <button type="button" className="button" disabled>Shop now</button>
-      </div>
-      <div className="status-card">
-        <span>Platform status</span>
-        <strong className={apiStatus}>{apiStatus}</strong>
-      </div>
-    </section>
-  )
-}
 
 function SignedOutPage() {
   const state: unknown = useLocation().state
@@ -60,58 +38,142 @@ function SignedOutPage() {
 function App() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const location = useLocation()
+  const marketplaceActive = location.pathname === '/' || /^\/(products|stores|compare)(\/|$)/.test(location.pathname)
+  const [searchText, setSearchText] = useState('')
+  const [searchCategoryId, setSearchCategoryId] = useState('')
+  const { location: deliveryLocation, storageError, saveLocation } = useMarketplaceLocation()
   const session = useQuery({
     queryKey: customerSessionQueryKey,
     queryFn: ({ signal }) => getCustomerSession(signal),
     retry: false,
   })
-  useEffect(() => {
-    if (session.data !== true) return
-    void mergeGuestCart()
-      .then(cart => {
-        if (cart) void queryClient.invalidateQueries({ queryKey: ['cart'] })
-      })
-      .catch(() => undefined)
-  }, [session.data, queryClient])
-  const signOut = useMutation({
-    mutationFn: logoutCustomer,
+  const cartMerge = useQuery({
+    queryKey: ['cart-merge'],
+    queryFn: ({ signal }) => mergeGuestCart(signal),
+    enabled: session.data === true,
     retry: false,
-    onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
-    },
-    onSuccess: async () => {
-      await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
-      await queryClient.cancelQueries({ queryKey: customerProfileQueryKey })
-      queryClient.removeQueries({ queryKey: customerProfileQueryKey })
-      queryClient.setQueryData(customerSessionQueryKey, false)
-      navigate('/signed-out', { replace: true, state: { signedOut: true } })
-    },
   })
+  useEffect(() => {
+    if (cartMerge.data) void queryClient.invalidateQueries({ queryKey: ['cart'] })
+  }, [cartMerge.data, queryClient])
+  const categories = useQuery({
+    queryKey: ['catalogue-categories'],
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/v1/categories', { cache: 'no-store', signal })
+      if (!response.ok) throw new Error('Categories are unavailable')
+      return await response.json() as Category[]
+    },
+    enabled: marketplaceActive,
+  })
+  const filterOptions = useQuery({
+    queryKey: ['discovery-filter-options'],
+    queryFn: ({ signal }) => getFilterOptions(signal),
+    enabled: marketplaceActive,
+  })
+  async function finishSignOut() {
+    await queryClient.cancelQueries({ queryKey: customerSessionQueryKey })
+    await queryClient.cancelQueries({ queryKey: customerProfileQueryKey })
+    await queryClient.cancelQueries({ queryKey: customerDevicesQueryKey })
+    await queryClient.cancelQueries({ queryKey: ['cart'] })
+    await queryClient.cancelQueries({ queryKey: ['cart-merge'] })
+    queryClient.removeQueries({ queryKey: customerProfileQueryKey })
+    queryClient.removeQueries({ queryKey: customerDevicesQueryKey })
+    queryClient.removeQueries({ queryKey: ['cart'] })
+    queryClient.removeQueries({ queryKey: ['cart-merge'] })
+    queryClient.setQueryData(customerSessionQueryKey, false)
+    navigate('/signed-out', { replace: true, state: { signedOut: true } })
+  }
+  const signOut = useMutation({
+    mutationFn: logoutCustomer, retry: false,
+    onMutate: async () => { await queryClient.cancelQueries({ queryKey: customerSessionQueryKey }) },
+    onSuccess: finishSignOut,
+  })
+  const signOutEverywhere = useMutation({
+    mutationFn: logoutCustomerEverywhere, retry: false,
+    onMutate: async () => { await queryClient.cancelQueries({ queryKey: customerSessionQueryKey }) },
+    onSuccess: finishSignOut,
+  })
+  const { reset: resetSignOut } = signOut
+  useEffect(() => {
+    if (signOut.isSuccess && location.pathname === '/signed-out') resetSignOut()
+  }, [location.pathname, resetSignOut, signOut.isSuccess])
+  const { reset: resetSignOutEverywhere } = signOutEverywhere
+  useEffect(() => {
+    if (signOutEverywhere.isSuccess && location.pathname === '/signed-out') resetSignOutEverywhere()
+  }, [location.pathname, resetSignOutEverywhere, signOutEverywhere.isSuccess])
 
   return (
     <div className="app-shell">
-      <div className="top-strip"><span>Johannesburg launch</span><span>Help | Track order</span></div>
+      <div className="top-strip"><span>South African marketplace</span><Link to="/stores">Browse stores</Link></div>
       <header className="main-header">
         <Link className="logo" to="/" aria-label="ShopZA home">Shop<b>ZA</b></Link>
-        <form className="search" role="search">
-          <select aria-label="Search category" disabled><option>All categories</option></select>
-          <input aria-label="Search products" placeholder="Search products, brands or shops" disabled />
-          <button type="submit" aria-label="Search" disabled>Search</button>
+        <form className="search" role="search" onSubmit={event => {
+          event.preventDefault()
+          const query = new URLSearchParams()
+          if (searchText.trim()) query.set('search', searchText.trim())
+          if (searchCategoryId) query.set('categoryId', searchCategoryId)
+          navigate(`/products${query.size ? `?${query.toString()}` : ''}`)
+        }}>
+          <select aria-label="Search category" value={searchCategoryId} onChange={event => setSearchCategoryId(event.target.value)}>
+            <option value="">All categories</option>
+            {categories.data?.filter(category => category.isActive).map(category =>
+              <option key={category.id} value={category.id}>{category.name}</option>)}
+          </select>
+          <input aria-label="Search products" placeholder="Search products, brands or shops" maxLength={100}
+            value={searchText} onChange={event => setSearchText(event.target.value)} />
+          <button type="submit" aria-label="Search">Search</button>
+        </form>
+        <form className="header-location" aria-label="Delivery location" onSubmit={event => {
+          event.preventDefault()
+          const values = new FormData(event.currentTarget)
+          saveLocation({
+            city: String(values.get('city') ?? ''),
+            province: String(values.get('province') ?? ''),
+          })
+        }}>
+          <label>
+            <span>Delivery city</span>
+            <select name="city" defaultValue={deliveryLocation.city}>
+              <option value="">Choose city</option>
+              {filterOptions.data?.cities.map(city => <option key={city} value={city}>{city}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Province</span>
+            <select name="province" defaultValue={deliveryLocation.province}>
+              <option value="">Choose province</option>
+              {filterOptions.data?.provinces.map(province => <option key={province} value={province}>{province}</option>)}
+            </select>
+          </label>
+          <button type="submit" title="Save your delivery location">Set</button>
         </form>
         <nav className="header-actions" aria-label="Account">
           <Link to={session.data === true ? '/account/profile' : '/login'} title={session.data === true ? 'My account' : 'Sign in'}>Account</Link>
-          {session.data === true && <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>
+          {session.data === true && <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending || signOutEverywhere.isPending}>
             {signOut.isPending ? 'Signing out…' : 'Sign out'}
           </button>}
           <Link to="/cart">Cart</Link>
         </nav>
       </header>
       <nav className="category-nav" aria-label="Shop categories">
-        {['Electronics', 'Groceries', 'Home', 'Fashion', 'Health', 'Sports'].map((item) =>
-          <span aria-disabled="true" title="Coming soon" key={item}>{item}</span>)}
+        <Link to="/products">All products</Link>
+        {categories.data?.map(category =>
+          <Link to={`/products?categoryId=${encodeURIComponent(category.id)}`} key={category.id}>{category.name}</Link>)}
+        <Link to="/stores">Stores</Link>
       </nav>
-      {(session.isError || signOut.isError || signOut.isPending) && <div className="auth-page session-feedback">
+      {storageError && <p className="location-storage-warning" role="status">
+        Your location could not be saved in this browser; it will be used until you leave this page.
+      </p>}
+      {filterOptions.isError && <p className="location-storage-warning" role="status">
+        Delivery locations are unavailable right now. Product browsing remains available nationwide.
+      </p>}
+      {(session.isError || signOut.isError || signOut.isPending || cartMerge.isError) && <div className="auth-page session-feedback">
         <div className="panel">
+          {cartMerge.isError && <>
+            <p className="form-error" role="alert">We could not add your guest cart to your account.</p>
+            <button type="button" className="button ghost" onClick={() => { void cartMerge.refetch() }} disabled={cartMerge.isFetching}>Retry</button>
+          </>}
           {session.isError && <>
             <p className="form-error" role="alert">We could not check your session. Please try again.</p>
             <button type="button" className="button ghost" onClick={() => { void session.refetch() }} disabled={session.isFetching}>Retry</button>
@@ -122,7 +184,12 @@ function App() {
       </div>}
       <main>
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<MarketplaceHome />} />
+          <Route path="/products" element={<ProductCatalogue />} />
+          <Route path="/products/:productId" element={<ProductDetail />} />
+          <Route path="/compare/:productGroupId" element={<ProductComparePage />} />
+          <Route path="/stores" element={<StoreDirectory />} />
+          <Route path="/stores/:slug" element={<StorePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/forgot-password/sent" element={<PasswordResetSentPage />} />
@@ -137,8 +204,9 @@ function App() {
           <Route path="/email-verified" element={<EmailVerifiedPage />} />
           <Route path="/signed-out" element={<SignedOutPage />} />
           <Route path="/cart" element={<CartPage />} />
-          <Route path="/account/profile" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerProfile /> : session.isError ? null : <Navigate to="/login" replace />} />
-          <Route path="*" element={<HomePage />} />
+          <Route path="/account/profile" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerProfile /> : session.isError || signOut.isPending || signOut.isSuccess || signOutEverywhere.isPending || signOutEverywhere.isSuccess ? null : <Navigate to="/login" replace />} />
+          <Route path="/account/security" element={session.isPending ? <p role="status">Checking your session…</p> : session.data === true ? <CustomerSecurity signOutEverywhere={signOutEverywhere} /> : session.isError || signOut.isPending || signOut.isSuccess || signOutEverywhere.isPending || signOutEverywhere.isSuccess ? null : <Navigate to="/login" replace />} />
+          <Route path="*" element={<MarketplaceHome />} />
         </Routes>
       </main>
     </div>

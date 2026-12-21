@@ -49,7 +49,13 @@ export type Verification = z.infer<typeof verificationSchema>
 export type Login = z.infer<typeof loginSchema>
 export type ResendVerification = z.infer<typeof resendVerificationSchema>
 export type ResetPassword = z.infer<typeof resetPasswordSchema>
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password.').max(128),
+  newPassword: registrationSchema.shape.password,
+})
+export type ChangePassword = z.infer<typeof changePasswordSchema>
 export const customerSessionQueryKey = ['customer-session'] as const
+export const customerDevicesQueryKey = ['customer-devices'] as const
 export const customerProfileQueryKey = ['customer-profile'] as const
 
 export const customerProfileSchema = z.object({
@@ -76,6 +82,15 @@ export class ApiError extends Error {
 }
 
 const csrfSchema = z.object({ token: z.string().min(1) })
+const customerDevicesSchema = z.object({
+  sessions: z.array(z.object({
+    id: z.string().regex(/^[A-F0-9]{64}$/),
+    issuedAt: z.string().refine(value => !Number.isNaN(Date.parse(value))).nullable(),
+    current: z.boolean(),
+    device: z.string().nullable(),
+  })),
+  incomplete: z.boolean(),
+})
 const validationProblemSchema = z.object({
   errors: z.record(z.string(), z.array(z.string())),
 })
@@ -99,7 +114,7 @@ async function csrfToken(): Promise<string> {
   return csrf.token
 }
 
-async function post(path: string, data: Omit<Registration, 'confirmPassword'> | Verification | Login | ResendVerification | { userId: string; token: string; password: string } | undefined, expectedStatus: number): Promise<Response> {
+async function post(path: string, data: Omit<Registration, 'confirmPassword'> | Verification | Login | ResendVerification | ChangePassword | { userId: string; token: string; password: string } | undefined, expectedStatus: number): Promise<Response> {
   const token = await csrfToken()
   const response = await fetch(`/api/v1/auth/${path}`, {
     method: 'POST',
@@ -154,6 +169,25 @@ export async function getCustomerSession(signal?: AbortSignal): Promise<boolean>
 
 export async function logoutCustomer(): Promise<void> {
   await post('logout', undefined, 204)
+}
+
+export async function logoutCustomerEverywhere(): Promise<void> {
+  await post('logout-everywhere', undefined, 204)
+}
+
+export async function getCustomerDevices(signal?: AbortSignal) {
+  const response = await fetch('/api/v1/auth/sessions', { credentials: 'same-origin', cache: 'no-store', signal })
+  if (!response.ok) throw new ApiError(response.status)
+  return customerDevicesSchema.parse(await response.json())
+}
+
+export async function revokeCustomerDevice(id: string): Promise<void> {
+  if (!/^[A-F0-9]{64}$/.test(id)) throw new Error('Invalid session ID')
+  await post(`sessions/${id}/revoke`, undefined, 204)
+}
+
+export async function changeCustomerPassword(data: ChangePassword): Promise<void> {
+  await post('change-password', data, 204)
 }
 
 export async function requestPasswordReset(data: ResendVerification): Promise<void> {

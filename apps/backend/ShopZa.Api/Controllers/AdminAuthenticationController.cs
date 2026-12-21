@@ -51,6 +51,30 @@ public sealed class AdminAuthenticationController(
             : Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Invalid or expired authentication code");
     }
 
+    [HttpPost("invitation/enrollment")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BeginInvitationEnrollment(
+        AdminInvitationEnrollmentRequest request, AdminInvitationService invitations, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var result = await invitations.BeginEnrollmentAsync(request, cancellationToken);
+        return result is null
+            ? Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invitation is invalid or expired")
+            : Ok(new { email = result.Email, role = result.Role, authenticatorKey = result.AuthenticatorKey });
+    }
+
+    [HttpPost("invitation/confirm")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmInvitationEnrollment(
+        AdminInvitationConfirmationRequest request, AdminInvitationService invitations, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        var recoveryCodes = await invitations.CompleteEnrollmentAsync(request, cancellationToken);
+        return recoveryCodes is null
+            ? Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invitation or authenticator code is invalid")
+            : Ok(new { recoveryCodes });
+    }
+
     [HttpGet("session")]
     [Authorize(Policy = AdminAuthorizationPolicies.AdminAccess)]
     public IActionResult Session()

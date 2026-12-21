@@ -15,7 +15,9 @@ public abstract class SessionTicketStore<TSession>(
     ILogger logger,
     string purpose) : ITicketStore where TSession : class, ISessionRecord
 {
-    protected abstract TSession CreateRecord(string keyHash, byte[] protectedTicket, DateTimeOffset expiresAt);
+    protected abstract TSession CreateRecord(string keyHash, byte[] protectedTicket, DateTimeOffset expiresAt, AuthenticationTicket ticket);
+
+    protected virtual void OnRetrieved(HttpContext context, string keyHash) { }
 
     public Task<string> StoreAsync(AuthenticationTicket ticket) => StoreAsync(ticket, CancellationToken.None);
     public Task RenewAsync(string key, AuthenticationTicket ticket) => RenewAsync(key, ticket, CancellationToken.None);
@@ -28,7 +30,7 @@ public abstract class SessionTicketStore<TSession>(
         var hash = Hash(key);
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
-        db.Set<TSession>().Add(CreateRecord(hash, Protect(hash, ticket), GetExpiry(ticket)));
+        db.Set<TSession>().Add(CreateRecord(hash, Protect(hash, ticket), GetExpiry(ticket), ticket));
         await db.SaveChangesAsync(cancellationToken);
         return key;
     }
@@ -64,9 +66,29 @@ public abstract class SessionTicketStore<TSession>(
             var ticket = TicketSerializer.Default.Deserialize(bytes);
             return ticket?.Properties.ExpiresUtc is { } expires && expires > DateTimeOffset.UtcNow ? ticket : null;
         }
+
         catch (CryptographicException exception)
         {
             logger.LogWarning("A session ticket could not be unprotected: {ErrorType}", exception.GetType().Name);
+            return null;
+        }
+    }
+
+    public async Task<AuthenticationTicket?> RetrieveAsync(string key, HttpContext context, CancellationToken cancellationToken)
+    {
+        var ticket = await RetrieveAsync(key, cancellationToken);
+        if (ticket is not null) OnRetrieved(context, Hash(key));
+        return ticket;
+    }
+
+    internal AuthenticationTicket? TryRead(string keyHash, byte[] protectedTicket)
+    {
+        try
+        {
+            return TicketSerializer.Default.Deserialize(protection.CreateProtector(purpose, keyHash).Unprotect(protectedTicket));
+        }
+        catch (CryptographicException)
+        {
             return null;
         }
     }

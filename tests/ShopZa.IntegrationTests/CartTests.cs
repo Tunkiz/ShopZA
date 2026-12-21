@@ -25,22 +25,13 @@ public sealed class CartTests
         var productId = Guid.NewGuid();
         var secondStoreId = Guid.NewGuid();
         var secondProductId = Guid.NewGuid();
+        var vendorId = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
         Guid? cartId = null;
-        db.Stores.Add(new Store { Id = storeId, Name = "Test Store", IsActive = true, CollectionAvailable = true });
-        db.Stores.Add(new Store { Id = secondStoreId, Name = "Second Store", IsActive = true, CollectionAvailable = true });
-        db.CatalogueProducts.Add(new CatalogueProduct
-        {
-            Id = productId,
-            StoreId = storeId,
-            Sku = "TEST-001",
-            Name = "Test product",
-            UnitPrice = 115m,
-            VatRate = 0.15m,
-            WeightKg = 1m,
-            CollectionOnly = false,
-            IsApproved = true,
-            IsActive = true
-        });
+        AddVendorAndCategory(db, vendorId, categoryId);
+        db.Stores.Add(NewStore(storeId, vendorId, "Test Store"));
+        db.Stores.Add(NewStore(secondStoreId, vendorId, "Second Store"));
+        db.Products.Add(NewProduct(productId, storeId, categoryId, 115m));
         db.InventoryItems.Add(new InventoryItem
         {
             Id = Guid.NewGuid(),
@@ -50,17 +41,7 @@ public sealed class CartTests
             ReservedQuantity = 0,
             UpdatedAt = DateTimeOffset.UtcNow
         });
-        db.CatalogueProducts.Add(new CatalogueProduct
-        {
-            Id = secondProductId,
-            StoreId = secondStoreId,
-            Sku = "TEST-002",
-            Name = "Second product",
-            UnitPrice = 50m,
-            VatRate = 0m,
-            IsApproved = true,
-            IsActive = true
-        });
+        db.Products.Add(NewProduct(secondProductId, secondStoreId, categoryId, 50m));
         db.InventoryItems.Add(new InventoryItem
         {
             Id = Guid.NewGuid(),
@@ -90,7 +71,6 @@ public sealed class CartTests
             Assert.False(string.IsNullOrWhiteSpace(token));
             cartId = body.RootElement.GetProperty("id").GetGuid();
             Assert.Equal(115m, body.RootElement.GetProperty("subtotal").GetDecimal());
-            Assert.Equal(15m, body.RootElement.GetProperty("vatTotal").GetDecimal());
             Assert.Equal(1, body.RootElement.GetProperty("itemCount").GetInt32());
 
             client.DefaultRequestHeaders.Remove("X-ShopZa-Cart-Token");
@@ -133,14 +113,27 @@ public sealed class CartTests
             using var otherCartResponse = await otherClient.GetAsync("/api/v1/carts/me");
             using var otherCart = JsonDocument.Parse(await otherCartResponse.Content.ReadAsStringAsync());
             Assert.Equal(0, otherCart.RootElement.GetProperty("itemCount").GetInt32());
+
+            var category = await db.Categories.SingleAsync(item => item.Id == categoryId);
+            category.IsActive = false;
+            await db.SaveChangesAsync();
+            using var unavailable = await client.GetAsync("/api/v1/carts/me");
+            using var unavailableCart = JsonDocument.Parse(await unavailable.Content.ReadAsStringAsync());
+            Assert.False(unavailableCart.RootElement.GetProperty("stores")[0]
+                .GetProperty("items")[0].GetProperty("available").GetBoolean());
+            using var rejected = await client.PostAsJsonAsync("/api/v1/carts/me/items",
+                new { productId, quantity = 1 });
+            Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
         }
         finally
         {
             if (cartId.HasValue)
                 db.Carts.RemoveRange(db.Carts.Where(cart => cart.Id == cartId.Value));
             db.InventoryItems.RemoveRange(db.InventoryItems.Where(item => item.ProductId == productId || item.ProductId == secondProductId));
-            db.CatalogueProducts.RemoveRange(db.CatalogueProducts.Where(item => item.Id == productId || item.Id == secondProductId));
+            db.Products.RemoveRange(db.Products.Where(item => item.Id == productId || item.Id == secondProductId));
             db.Stores.RemoveRange(db.Stores.Where(item => item.Id == storeId || item.Id == secondStoreId));
+            db.Vendors.RemoveRange(db.Vendors.Where(item => item.Id == vendorId));
+            db.Categories.RemoveRange(db.Categories.Where(item => item.Id == categoryId));
             await db.SaveChangesAsync();
         }
     }
@@ -156,14 +149,13 @@ public sealed class CartTests
         var customerId = Guid.NewGuid();
         var firstId = Guid.NewGuid();
         var secondId = Guid.NewGuid();
-        db.Stores.Add(new Store { Id = storeId, Name = "Merge Store", IsActive = true });
+        var vendorId = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
+        AddVendorAndCategory(db, vendorId, categoryId);
+        db.Stores.Add(NewStore(storeId, vendorId, "Merge Store"));
         foreach (var id in new[] { firstId, secondId })
         {
-            db.CatalogueProducts.Add(new CatalogueProduct
-            {
-                Id = id, StoreId = storeId, Sku = id.ToString(), Name = "Product",
-                UnitPrice = 10m, IsApproved = true, IsActive = true
-            });
+            db.Products.Add(NewProduct(id, storeId, categoryId, 10m));
             db.InventoryItems.Add(new InventoryItem
             {
                 Id = Guid.NewGuid(), ProductId = id, StoreId = storeId,
@@ -204,6 +196,26 @@ public sealed class CartTests
                 var guestCart = await service.GetAsync(null, token, CancellationToken.None);
                 Assert.Equal(0, guestCart.Cart!.ItemCount);
             }
+            var firstInventory = await db.InventoryItems.SingleAsync(item => item.ProductId == firstId);
+            firstInventory.PhysicalQuantity = int.MaxValue;
+            await db.SaveChangesAsync();
+            using (var guestScope = factory.Services.CreateScope())
+            {
+                var service = guestScope.ServiceProvider.GetRequiredService<ICartService>();
+                var result = await service.AddAsync(null, null, new AddCartItemRequest(firstId, null, int.MaxValue), CancellationToken.None);
+                Assert.Null(result.Failure);
+                token = Assert.IsType<string>(result.Cart!.GuestCartToken);
+            }
+            using (var mergeScope = factory.Services.CreateScope())
+            {
+                var service = mergeScope.ServiceProvider.GetRequiredService<ICartService>();
+                var result = await service.MergeAsync(customerId, token, CancellationToken.None);
+                Assert.Equal(CartFailure.InsufficientStock, result.Failure);
+                var customerCart = await service.GetAsync(customerId, null, CancellationToken.None);
+                Assert.Equal(2, customerCart.Cart!.ItemCount);
+                var guestCart = await service.GetAsync(null, token, CancellationToken.None);
+                Assert.Equal(int.MaxValue, guestCart.Cart!.ItemCount);
+            }
         }
         finally
         {
@@ -212,11 +224,43 @@ public sealed class CartTests
                 .ToListAsync();
             db.Carts.RemoveRange(affectedCarts);
             db.InventoryItems.RemoveRange(db.InventoryItems.Where(item => item.StoreId == storeId));
-            db.CatalogueProducts.RemoveRange(db.CatalogueProducts.Where(item => item.StoreId == storeId));
+            db.Products.RemoveRange(db.Products.Where(item => item.StoreId == storeId));
             db.Stores.RemoveRange(db.Stores.Where(item => item.Id == storeId));
+            db.Vendors.RemoveRange(db.Vendors.Where(item => item.Id == vendorId));
+            db.Categories.RemoveRange(db.Categories.Where(item => item.Id == categoryId));
             await db.SaveChangesAsync();
         }
     }
+
+    private static void AddVendorAndCategory(ShopZaDbContext db, Guid vendorId, Guid categoryId)
+    {
+        db.Vendors.Add(new Vendor
+        {
+            Id = vendorId, BusinessName = "Test", TradingName = "Test",
+            RegistrationNumber = vendorId.ToString(), BusinessType = "Company",
+            ContactPerson = "Test", Email = "test@example.test", PhoneNumber = "0123456789",
+            City = "Johannesburg", Province = "Gauteng", Status = "Approved",
+            VerificationStatus = "Verified", AgreementVersion = "1",
+            CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+        });
+        db.Categories.Add(new Category { Id = categoryId, Name = "Test", Slug = categoryId.ToString(), IsActive = true });
+    }
+
+    private static Store NewStore(Guid id, Guid vendorId, string name) => new()
+    {
+        Id = id, VendorId = vendorId, Name = name, Slug = id.ToString(), Address = "1 Test Road",
+        City = "Johannesburg", Province = "Gauteng", PhoneNumber = "0123456789",
+        MainCategory = "Test", Status = "Approved", CollectionEnabled = true,
+        CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+    };
+
+    private static Product NewProduct(Guid id, Guid storeId, Guid categoryId, decimal price) => new()
+    {
+        Id = id, StoreId = storeId, CategoryId = categoryId, Name = "Product", Slug = id.ToString(),
+        Description = "Test product", Sku = id.ToString(), Price = price,
+        VatCategory = "Standard", Status = "Approved",
+        CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+    };
 
     private static async Task SetCsrfAsync(HttpClient client)
     {

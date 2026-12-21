@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
@@ -23,6 +25,195 @@ namespace ShopZa.IntegrationTests;
 public sealed class CustomerSessionTests
 {
     private const string Password = "ValidPass1!";
+
+    [PostgreSqlFact]
+    public async Task LegacyBackfillIsBoundedAndReportsUnrecognizedTickets()
+    {
+        var connection = Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!;
+        using var factory = new ShopZaApiFactory(connection);
+        var email = $"backfill-{Guid.NewGuid():N}@example.test";
+        var userId = await CreateCustomerAsync(factory, email, confirmed: true);
+        var store = factory.Services.GetRequiredService<CustomerTicketStore>();
+        var keys = new List<string>();
+        var corruptHash = $"{Guid.NewGuid():N}{Guid.NewGuid():N}".ToUpperInvariant();
+        try
+        {
+            using var client = CreateClient(factory);
+            await SetCsrfAsync(client);
+            using var login = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, Password));
+            Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
+            var cookie = Assert.Single(login.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith("__Host-ShopZa.Session=", StringComparison.Ordinal)).Split(';')[0];
+            var options = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                .Get(IdentityConstants.ApplicationScheme);
+            var key = options.TicketDataFormat.Unprotect(cookie[(cookie.IndexOf('=') + 1)..])!
+                .Principal.FindFirst("Microsoft.AspNetCore.Authentication.Cookies-SessionId")!.Value;
+            keys.Add(key);
+            var ticket = (await store.RetrieveAsync(key))!;
+            for (var i = 0; i < 101; i++) keys.Add(await store.StoreAsync(ticket));
+            using (var scope = factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+                var hashes = keys.Skip(1).Select(HashKey).ToArray();
+                await db.CustomerSessions.Where(row => hashes.Contains(row.KeyHash))
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Portal, (string?)null)
+                        .SetProperty(row => row.UserId, (Guid?)null));
+                db.CustomerSessions.Add(new CustomerSession
+                {
+                    KeyHash = corruptHash, ProtectedTicket = [1, 2, 3], ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10)
+                });
+                await db.SaveChangesAsync();
+            }
+            using var first = await client.GetAsync("/api/v1/auth/sessions");
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, first.StatusCode);
+            using var second = await client.GetAsync("/api/v1/auth/sessions");
+            Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+            using var json = JsonDocument.Parse(await second.Content.ReadAsStringAsync());
+            Assert.True(json.RootElement.GetProperty("incomplete").GetBoolean());
+            Assert.Equal(102, json.RootElement.GetProperty("sessions").GetArrayLength());
+        }
+        finally
+        {
+            foreach (var key in keys) await store.RemoveAsync(key);
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+            await db.CustomerSessions.Where(row => row.KeyHash == corruptHash).ExecuteDeleteAsync();
+            await DeleteCustomerAsync(factory, userId);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task CustomerCanListAndRevokeOnlyTheirOwnOtherSessionsIncludingLegacySessions()
+    {
+        var connection = Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!;
+        using var factory = new ShopZaApiFactory(connection);
+        var email = $"sessions-{Guid.NewGuid():N}@example.test";
+        var otherEmail = $"other-{Guid.NewGuid():N}@example.test";
+        var userId = await CreateCustomerAsync(factory, email, confirmed: true);
+        var otherId = await CreateCustomerAsync(factory, otherEmail, confirmed: true);
+        var cookies = new List<string>();
+        string? vendorKey = null;
+        try
+        {
+            using var first = CreateClient(factory);
+            using var second = CreateClient(factory);
+            using var other = CreateClient(factory);
+            second.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0) Chrome/120.0");
+            foreach (var (client, account) in new[] { (first, email), (second, email), (other, otherEmail) })
+            {
+                await SetCsrfAsync(client);
+                using var login = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(account, Password));
+                Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
+                cookies.Add(Assert.Single(login.Headers.GetValues("Set-Cookie"),
+                    value => value.StartsWith("__Host-ShopZa.Session=", StringComparison.Ordinal)).Split(';')[0]);
+            }
+            var options = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                .Get(IdentityConstants.ApplicationScheme);
+            string Key(string cookie) => options.TicketDataFormat.Unprotect(cookie[(cookie.IndexOf('=') + 1)..])!
+                .Principal.FindFirst("Microsoft.AspNetCore.Authentication.Cookies-SessionId")!.Value;
+            var firstHash = HashKey(Key(cookies[0]));
+            var secondHash = HashKey(Key(cookies[1]));
+            var customerStore = factory.Services.GetRequiredService<CustomerTicketStore>();
+            var vendorStore = factory.Services.GetRequiredService<VendorTicketStore>();
+            vendorKey = await vendorStore.StoreAsync((await customerStore.RetrieveAsync(Key(cookies[0])))!);
+            var vendorHash = HashKey(vendorKey);
+            using (var scope = factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+                await db.CustomerSessions.Where(row => row.KeyHash == secondHash || row.KeyHash == vendorHash)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.UserId, (Guid?)null)
+                        .SetProperty(row => row.Portal, (string?)null).SetProperty(row => row.IssuedAt, (DateTimeOffset?)null));
+            }
+            using var list = await first.GetAsync("/api/v1/auth/sessions");
+            Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+            Assert.True(list.Headers.CacheControl?.NoStore);
+            using var json = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+            var entries = json.RootElement.GetProperty("sessions").EnumerateArray().ToArray();
+            Assert.Equal(2, entries.Length);
+            Assert.Contains(entries, row => row.GetProperty("id").GetString() == firstHash && row.GetProperty("current").GetBoolean());
+            Assert.Contains(entries, row => row.GetProperty("id").GetString() == secondHash && !row.GetProperty("current").GetBoolean());
+            Assert.Equal("Chrome on Windows", entries.Single(row => row.GetProperty("id").GetString() == secondHash)
+                .GetProperty("device").GetString());
+            Assert.False(json.RootElement.GetProperty("incomplete").GetBoolean());
+
+            await SetCsrfAsync(other);
+            Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"/api/v1/auth/sessions/{secondHash}/revoke", null)).StatusCode);
+            first.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+            Assert.Equal(HttpStatusCode.BadRequest, (await first.PostAsync($"/api/v1/auth/sessions/{secondHash}/revoke", null)).StatusCode);
+            await SetCsrfAsync(first);
+            Assert.Equal(HttpStatusCode.NotFound, (await first.PostAsync($"/api/v1/auth/sessions/{firstHash}/revoke", null)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await first.PostAsync($"/api/v1/auth/sessions/{vendorHash}/revoke", null)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await first.PostAsync($"/api/v1/auth/sessions/{secondHash}/revoke", null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await second.GetAsync("/api/v1/auth/session")).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await first.GetAsync("/api/v1/auth/session")).StatusCode);
+            using (var scope = factory.Services.CreateScope())
+            {
+                var users = scope.ServiceProvider.GetRequiredService<UserManager<ShopZaUser>>();
+                var user = (await users.FindByIdAsync(userId.ToString()))!;
+                Assert.True((await users.UpdateSecurityStampAsync(user)).Succeeded);
+            }
+            using var fresh = CreateClient(factory);
+            await SetCsrfAsync(fresh);
+            using var freshLogin = await fresh.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, Password));
+            Assert.Equal(HttpStatusCode.NoContent, freshLogin.StatusCode);
+            cookies.Add(Assert.Single(freshLogin.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith("__Host-ShopZa.Session=", StringComparison.Ordinal)).Split(';')[0]);
+            using var freshList = await fresh.GetAsync("/api/v1/auth/sessions");
+            using var freshJson = JsonDocument.Parse(await freshList.Content.ReadAsStringAsync());
+            Assert.Single(freshJson.RootElement.GetProperty("sessions").EnumerateArray());
+        }
+        finally
+        {
+            if (vendorKey is not null) await factory.Services.GetRequiredService<VendorTicketStore>().RemoveAsync(vendorKey);
+            await DeleteSessionCookiesAsync(factory, cookies);
+            await DeleteCustomerAsync(factory, userId);
+            await DeleteCustomerAsync(factory, otherId);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task SessionMetadataDistinguishesCustomerAndVendorWithoutInvalidatingLegacyTickets()
+    {
+        var connection = Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!;
+        using var factory = new ShopZaApiFactory(connection);
+        using (var scope = factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ShopZaDbContext>().Database.MigrateAsync();
+        var customerStore = factory.Services.GetRequiredService<CustomerTicketStore>();
+        var vendorStore = factory.Services.GetRequiredService<VendorTicketStore>();
+        var userId = Guid.NewGuid();
+        var issued = DateTimeOffset.UtcNow;
+        var ticket = new AuthenticationTicket(
+            new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString())], "test")),
+            new AuthenticationProperties { IssuedUtc = issued, ExpiresUtc = issued.AddMinutes(10) },
+            IdentityConstants.ApplicationScheme);
+        var customerKey = await customerStore.StoreAsync(ticket);
+        var vendorKey = await vendorStore.StoreAsync(ticket);
+        try
+        {
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+            var customer = await db.CustomerSessions.SingleAsync(row => row.KeyHash == HashKey(customerKey));
+            var vendor = await db.CustomerSessions.SingleAsync(row => row.KeyHash == HashKey(vendorKey));
+            Assert.Equal(userId, customer.UserId);
+            Assert.Equal("Customer", customer.Portal);
+            Assert.Equal(issued.ToUnixTimeSeconds(), customer.IssuedAt!.Value.ToUnixTimeSeconds());
+            Assert.Equal(userId, vendor.UserId);
+            Assert.Equal("Vendor", vendor.Portal);
+            await db.GetService<IMigrator>().MigrateAsync("20261219133858_VendorRegistrations");
+            await db.Database.MigrateAsync();
+            db.ChangeTracker.Clear();
+            var legacy = await db.CustomerSessions.SingleAsync(row => row.KeyHash == HashKey(customerKey));
+            Assert.Null(legacy.UserId);
+            Assert.Null(legacy.Portal);
+            Assert.Null(legacy.IssuedAt);
+            Assert.NotNull(await customerStore.RetrieveAsync(customerKey));
+        }
+        finally
+        {
+            await customerStore.RemoveAsync(customerKey);
+            await vendorStore.RemoveAsync(vendorKey);
+        }
+    }
 
     [PostgreSqlFact]
     public async Task ReLoginAndAccountSwitchIssueIndependentSessionsDespitePendingRefresh()
@@ -149,7 +340,7 @@ public sealed class CustomerSessionTests
             await scope.ServiceProvider.GetRequiredService<ShopZaDbContext>().Database.MigrateAsync();
         var store = factory.Services.GetRequiredService<CustomerTicketStore>();
         var ticket = new AuthenticationTicket(
-            new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "test")], "test")),
+            new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString())], "test")),
             new AuthenticationProperties { ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(10) },
             IdentityConstants.ApplicationScheme);
         var keys = new List<string>();

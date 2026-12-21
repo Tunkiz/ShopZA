@@ -90,6 +90,7 @@ public sealed class PasswordResetTests
             var parts = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery("?" + link.Fragment[1..]);
             var token = parts["token"].ToString();
             Assert.Equal(user.Id.ToString("N"), parts["id"].ToString());
+            var linkUserId = parts["id"].ToString();
 
             using var noCsrfReset = NewClient(factory);
             using var noCsrfResponse = await noCsrfReset.PostAsJsonAsync("/api/v1/auth/reset-password",
@@ -99,11 +100,11 @@ public sealed class PasswordResetTests
                 new { userId = unverified.Id, token, password = "ChangedPass1!" });
             Assert.Equal(HttpStatusCode.BadRequest, wrongUser.StatusCode);
             using var weak = await anonymous.PostAsJsonAsync("/api/v1/auth/reset-password",
-                new { userId = user.Id, token, password = "password" });
+                new { userId = linkUserId, token, password = "password" });
             Assert.Equal(HttpStatusCode.UnprocessableEntity, weak.StatusCode);
             var attempts = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
                 anonymous.PostAsJsonAsync("/api/v1/auth/reset-password",
-                    new { userId = user.Id, token, password = "ChangedPass1!" })));
+                    new { userId = linkUserId, token, password = "ChangedPass1!" })));
             try
             {
                 Assert.Single(attempts, response => response.StatusCode == HttpStatusCode.NoContent);

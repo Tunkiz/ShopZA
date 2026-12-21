@@ -4,6 +4,6 @@ public sealed record AdminBootstrapRequest(string Email, string FirstName, strin
 
 public interface IAdminBootstrapService
 {
-    Task CreateAsync(AdminBootstrapRequest request, string oneTimeSecret,
+    Task<string[]> CreateAsync(AdminBootstrapRequest request, string oneTimeSecret,
         Func<string, Task<string>> readAuthenticatorCode, CancellationToken cancellationToken);
 }

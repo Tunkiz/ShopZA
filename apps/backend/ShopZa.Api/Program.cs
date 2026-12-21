@@ -14,11 +14,17 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using ShopZa.Api;
 using ShopZa.Api.Controllers;
 using ShopZa.Api.Identity;
+using ShopZa.Application.Catalogue;
+using ShopZa.Application.Discovery;
 using ShopZa.Application.Identity;
 using ShopZa.Application.Shopping;
+using ShopZa.Application.Vendors;
+using ShopZa.Infrastructure.Catalogue;
+using ShopZa.Infrastructure.Discovery;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
 using ShopZa.Infrastructure.Shopping;
+using ShopZa.Infrastructure.Vendors;
 
 var bootstrapCommand = args.Length > 0 && args[0] == "bootstrap-admin";
 if (bootstrapCommand && (args.Length != 1 || Console.IsInputRedirected || Console.IsOutputRedirected))
@@ -30,7 +36,22 @@ if (bootstrapCommand && (args.Length != 1 || Console.IsInputRedirected || Consol
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(services =>
+    VendorMfaSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
+builder.Services.AddSingleton(services =>
+    VendorRegistrationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>(),
+        services.GetRequiredService<IHostEnvironment>()));
+builder.Services.AddSingleton(services =>
     AdminAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
+builder.Services.AddSingleton(services =>
+    AdminInvitationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>(),
+        services.GetRequiredService<IHostEnvironment>()));
+builder.Services.AddSingleton(services =>
+    VendorAuthenticationSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
+builder.Services.AddSingleton(services =>
+    VendorPasswordResetSettings.FromConfiguration(services.GetRequiredService<IConfiguration>(),
+        services.GetRequiredService<IHostEnvironment>()));
+builder.Services.AddSingleton(services => new VendorOnboardingPolicy(
+    services.GetRequiredService<IConfiguration>()["VendorOnboarding:AgreementVersion"]));
 
 builder.Services.AddControllersWithViews();
 // Behind the reverse proxy the real client address and scheme arrive in X-Forwarded-* headers.
@@ -65,6 +86,10 @@ builder.Services.AddApiVersioning(options =>
 
 builder.Services.AddProblemDetails();
 builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(VendorAuthenticationService.Policy, policy => policy
+        .RequireAuthenticatedUser().RequireRole("Vendor", "VendorStaff"))
+    .AddPolicy(VendorAuthenticationService.PortalPolicy, policy => policy
+        .RequireAuthenticatedUser().RequireRole("Vendor", "VendorStaff", "VendorApplicant"))
     .AddPolicy(AdminAuthorizationPolicies.AdminAccess, policy => policy
         .RequireAuthenticatedUser()
         .RequireAssertion(context => AdminAuthorizationPolicies.HasMfaRole(
@@ -133,7 +158,9 @@ builder.Services.AddAuthentication(options =>
     .AddPolicyScheme("ShopZa.Portal", null, options =>
         options.ForwardDefaultSelector = context => context.Request.Path.StartsWithSegments("/api/v1/admin")
             ? AdminAuthenticationService.SessionScheme
-            : IdentityConstants.ApplicationScheme)
+            : context.Request.Path.StartsWithSegments("/api/v1/vendors")
+                ? VendorAuthenticationService.SessionScheme
+                : IdentityConstants.ApplicationScheme)
     .AddCookie(IdentityConstants.ApplicationScheme, options =>
     {
         ConfigureCustomerCookie(options);
@@ -168,6 +195,23 @@ builder.Services.AddAuthentication(options =>
         ConfigureAdminCookie(options);
         options.CookieManager = new SessionCookieManager(issuance: true);
     })
+    .AddCookie(VendorAuthenticationService.SessionScheme, options =>
+    {
+        ConfigureVendorCookie(options);
+        options.CookieManager = new SessionCookieManager(issuance: false);
+        options.Events.OnValidatePrincipal = VendorAuthenticationService.ValidateAsync;
+        options.Events.OnRedirectToLogin = context => Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized, title: "Authentication required")
+            .ExecuteAsync(context.HttpContext);
+        options.Events.OnRedirectToAccessDenied = context => Results.Problem(
+            statusCode: StatusCodes.Status403Forbidden, title: "Access denied")
+            .ExecuteAsync(context.HttpContext);
+    })
+    .AddCookie(VendorAuthenticationService.IssuanceScheme, options =>
+    {
+        ConfigureVendorCookie(options);
+        options.CookieManager = new SessionCookieManager(issuance: true);
+    })
     .AddCookie(IdentityConstants.TwoFactorRememberMeScheme, options =>
     {
         options.Cookie.Name = "__Host-ShopZa.TwoFactorRememberMe";
@@ -178,6 +222,7 @@ builder.Services.AddAuthentication(options =>
     });
 builder.Services.AddSingleton<CustomerTicketStore>();
 builder.Services.AddSingleton<AdminTicketStore>();
+builder.Services.AddSingleton<VendorTicketStore>();
 builder.Services.AddOptions<CookieAuthenticationOptions>(IdentityConstants.ApplicationScheme)
     .Configure<CustomerTicketStore>((options, store) => options.SessionStore = store);
 builder.Services.AddOptions<CookieAuthenticationOptions>(CustomerSessionService.IssuanceScheme)
@@ -204,6 +249,16 @@ builder.Services.AddOptions<CookieAuthenticationOptions>(AdminAuthenticationServ
             "Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware",
             AdminAuthenticationService.SessionScheme, "v2"));
     });
+builder.Services.AddOptions<CookieAuthenticationOptions>(VendorAuthenticationService.SessionScheme)
+    .Configure<VendorTicketStore>((options, store) => options.SessionStore = store);
+builder.Services.AddOptions<CookieAuthenticationOptions>(VendorAuthenticationService.IssuanceScheme)
+    .Configure<VendorTicketStore, IDataProtectionProvider>((options, store, protection) =>
+    {
+        options.SessionStore = store;
+        options.TicketDataFormat = new TicketDataFormat(protection.CreateProtector(
+            "Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationMiddleware",
+            VendorAuthenticationService.SessionScheme, "v2"));
+    });
 builder.Services.AddHostedService<ExpiredSessionCleanupWorker>();
 builder.Services.AddIdentityCore<ShopZaUser>(options =>
 {
@@ -217,7 +272,8 @@ builder.Services.AddIdentityCore<ShopZaUser>(options =>
     .AddUserStore<ProtectedAuthenticatorUserStore>()
     .AddSignInManager()
     .AddDefaultTokenProviders()
-    .AddTokenProvider<PasswordResetTokenProvider>("CustomerPasswordReset");
+    .AddTokenProvider<PasswordResetTokenProvider>("CustomerPasswordReset")
+    .AddTokenProvider<VendorRegistrationTokenProvider>(VendorRegistrationService.TokenProvider);
 var resetSettings = PasswordResetSettings.FromConfiguration(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton(resetSettings);
 builder.Services.Configure<PasswordResetTokenOptions>(options =>
@@ -225,7 +281,23 @@ builder.Services.Configure<PasswordResetTokenOptions>(options =>
     options.Name = "ShopZa.CustomerPasswordReset";
     options.TokenLifespan = TimeSpan.FromMinutes(resetSettings.TokenLifetimeMinutes);
 });
-builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
+builder.Services.AddOptions<VendorRegistrationTokenOptions>().Configure<VendorRegistrationSettings>((options, settings) =>
+{
+    options.Name = "ShopZa.VendorRegistrationEmail";
+    if (settings.Policy is { } policy)
+        options.TokenLifespan = TimeSpan.FromMinutes(policy.VerificationLifetimeMinutes);
+});
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    options.ValidationInterval = TimeSpan.Zero;
+    options.OnRefreshingPrincipal = context =>
+    {
+        if (context.NewPrincipal is null)
+            throw new InvalidOperationException("The refreshed customer principal is missing.");
+        CustomerClaims.RestrictRoles(context.NewPrincipal);
+        return Task.CompletedTask;
+    };
+});
 var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("ShopZA")
     .PersistKeysToDbContext<ShopZaDbContext>();
@@ -243,20 +315,35 @@ if (!builder.Environment.IsDevelopment())
 }
 builder.Services.AddScoped<IRegistrationService, RegistrationService>();
 builder.Services.AddScoped<ICartService, CartService>();
+builder.Services.AddScoped<IVendorRegistrationService, VendorRegistrationService>();
+builder.Services.AddScoped<IVendorOnboardingIdentity, VendorOnboardingIdentity>();
+builder.Services.AddScoped<IVendorOnboardingService, VendorOnboardingService>();
+builder.Services.AddSingleton<VendorDocumentStorage>();
+builder.Services.AddScoped<ICatalogueService, CatalogueService>();
+builder.Services.AddScoped<IDiscoveryService, DiscoveryService>();
+builder.Services.AddSingleton<ProductImageStorage>();
 builder.Services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
 builder.Services.AddScoped<IAdminUserManagementService, AdminUserManagementService>();
 builder.Services.AddScoped<AdminAuthenticationService>();
+builder.Services.AddScoped<AdminInvitationService>();
+builder.Services.AddScoped<VendorAuthenticationService>();
+builder.Services.AddScoped<VendorMfaService>();
 builder.Services.AddSingleton<NumericVerificationCodes>();
 builder.Services.AddScoped<VerificationGuessLimiter>();
 builder.Services.AddScoped<VerificationResendLimiter>();
 builder.Services.AddScoped<ICustomerSessionService, CustomerSessionService>();
+builder.Services.AddScoped<CustomerSessionManagement>();
 builder.Services.AddScoped<ICustomerProfileService, CustomerProfileService>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddScoped<IVendorRoleRequestService, VendorRoleRequestService>();
 builder.Services.AddScoped<IVerificationEmailSender, SmtpVerificationEmailSender>();
 builder.Services.AddScoped<IPasswordResetEmailSender, SmtpVerificationEmailSender>();
+builder.Services.AddScoped<IVendorRegistrationEmailSender, SmtpVerificationEmailSender>();
+builder.Services.AddScoped<IAdminInvitationEmailSender, SmtpVerificationEmailSender>();
 builder.Services.AddHostedService<VerificationOutboxWorker>();
 builder.Services.AddHostedService<PasswordResetOutboxWorker>();
+builder.Services.AddHostedService<VendorRegistrationOutboxWorker>();
+builder.Services.AddHostedService<AdminInvitationOutboxWorker>();
 healthChecks.AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"]);
 
 static string GetConnectionString(IServiceProvider services)
@@ -286,9 +373,23 @@ static void ConfigureAdminCookie(CookieAuthenticationOptions options)
     options.SlidingExpiration = true;
 }
 
+static void ConfigureVendorCookie(CookieAuthenticationOptions options)
+{
+    options.Cookie.Name = "__Host-ShopZa.VendorSession";
+    options.Cookie.Path = "/";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+}
+
 var app = builder.Build();
 _ = app.Services.GetRequiredService<NumericVerificationCodes>();
 _ = app.Services.GetRequiredService<AdminAuthenticationSettings>();
+_ = app.Services.GetRequiredService<AdminInvitationSettings>();
+_ = app.Services.GetRequiredService<VendorAuthenticationSettings>();
+_ = app.Services.GetRequiredService<VendorPasswordResetSettings>();
+_ = app.Services.GetRequiredService<VendorRegistrationSettings>();
+_ = app.Services.GetRequiredService<VendorMfaSettings>();
 
 if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
 {

@@ -64,7 +64,7 @@ public sealed class AdminBootstrapTests
 
             string? authenticatorKey = null;
             Task? competingAttempt = null;
-            await CreateAsync(factory, request, secret, async key =>
+            var recoveryCodes = await CreateAsync(factory, request, secret, async key =>
             {
                 authenticatorKey = key;
                 competingAttempt = CreateAsync(factory, request with { Email = $"second-{email}" }, secret,
@@ -95,6 +95,11 @@ public sealed class AdminBootstrapTests
                 Assert.NotEqual(authenticatorKey, storedKey.Value);
                 Assert.True(await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider,
                     CurrentCode(authenticatorKey!)));
+                Assert.Equal(10, recoveryCodes.Length);
+                Assert.Equal(26, recoveryCodes[0].Length);
+                Assert.Equal(10, await db.AdminMfaRecoveryCodes.CountAsync(code => code.UserId == user.Id));
+                Assert.DoesNotContain(await db.AdminMfaRecoveryCodes.Where(code => code.UserId == user.Id)
+                    .Select(code => code.CodeHash).ToListAsync(), recoveryCodes.Contains);
                 Assert.Equal(user.Id, (await db.AdminBootstraps.SingleAsync()).UserId);
                 Assert.True(await db.AdminSecurityEvents.AnyAsync(audit => audit.ActorId == user.Id &&
                     audit.Event == "InitialAdministratorCreated"));
@@ -117,11 +122,11 @@ public sealed class AdminBootstrapTests
         }
     }
 
-    private static async Task CreateAsync(WebApplicationFactory<Program> factory, AdminBootstrapRequest request,
+    private static async Task<string[]> CreateAsync(WebApplicationFactory<Program> factory, AdminBootstrapRequest request,
         string secret, Func<string, Task<string>> code)
     {
         await using var scope = factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IAdminBootstrapService>()
+        return await scope.ServiceProvider.GetRequiredService<IAdminBootstrapService>()
             .CreateAsync(request, secret, code, CancellationToken.None);
     }
 

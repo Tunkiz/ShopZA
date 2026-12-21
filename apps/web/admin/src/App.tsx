@@ -2,6 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { adminSessionQueryKey, adminUsersQueryKey, getAdminSession, signOutAdmin } from './identity-api'
 import { AdminUsers } from './AdminUsers'
+import { AdminEnrollment } from './AdminEnrollment'
+import { AdminVendors } from './AdminVendors'
+import { AdminStores } from './AdminStores'
+import { AdminCatalogue } from './AdminCatalogue'
 import { SignIn } from './SignIn'
 
 function App() {
@@ -23,6 +27,7 @@ function App() {
     },
   })
 
+  if (location.pathname === '/admin/enroll') return <AdminEnrollment />
   if (session.isPending) return <div className="login"><p className="login-status" role="status">Checking your session…</p></div>
   if (session.isError) return <div className="login"><div className="login-card">
     <p className="login-error" role="alert">We could not check your session. Please try again.</p>
@@ -36,16 +41,24 @@ function App() {
         <NavLink className="logo" to="/admin/dashboard">Shop<b>ZA</b></NavLink>
         <nav aria-label="Admin navigation">
           <NavLink to="/admin/dashboard">Dashboard</NavLink>
-          <span aria-disabled="true" title="Coming soon">Vendors</span>
-          <span aria-disabled="true" title="Coming soon">Products</span>
+          <NavLink to="/admin/vendors">Vendors</NavLink>
+          <NavLink to="/admin/stores">Stores</NavLink>
+          <NavLink to="/admin/products">Catalogue</NavLink>
           <span aria-disabled="true" title="Coming soon">Orders</span>
           <NavLink to="/admin/settings">Settings</NavLink>
         </nav>
       </aside>
       <main>
-        <header><div><p>Admin portal</p><h1>{location.pathname === '/admin/settings' ? 'Settings' : 'Dashboard'}</h1></div><button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>{signOut.isPending ? 'Signing out…' : 'Sign out'}</button></header>
+        <header><div><p>Admin portal</p><h1>{location.pathname.startsWith('/admin/vendors') ? 'Vendors' :
+          location.pathname.startsWith('/admin/stores') ? 'Stores' :
+            location.pathname.startsWith('/admin/products') ? 'Catalogue' :
+            location.pathname === '/admin/settings' ? 'Settings' : 'Dashboard'}</h1></div>
+          <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>{signOut.isPending ? 'Signing out…' : 'Sign out'}</button></header>
         {signOut.isError && <p className="login-error" role="alert">We could not sign you out. Please try again.</p>}
         <Routes>
+          <Route path="/admin/vendors" element={<AdminVendors />} />
+          <Route path="/admin/stores" element={<AdminStores />} />
+          <Route path="/admin/products" element={<AdminCatalogue />} />
           <Route path="/admin/settings" element={<AdminUsers />} />
           <Route path="/admin/dashboard" element={<section className="content">
           <article><span>Pending vendors</span><strong>--</strong></article>

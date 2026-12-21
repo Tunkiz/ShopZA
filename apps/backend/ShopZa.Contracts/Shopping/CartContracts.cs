@@ -11,7 +11,6 @@ public sealed record CartResponse(
     string? GuestCartToken,
     IReadOnlyList<CartStoreResponse> Stores,
     decimal Subtotal,
-    decimal VatTotal,
     int ItemCount);
 
 public sealed record CartStoreResponse(
@@ -27,7 +26,6 @@ public sealed record CartLineResponse(
     string Name,
     string? Sku,
     decimal UnitPrice,
-    decimal VatRate,
     int Quantity,
     decimal LineTotal,
     bool Available,

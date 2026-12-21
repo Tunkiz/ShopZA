@@ -1,9 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ShopZa.Application.Shopping;
 using ShopZa.Infrastructure.Persistence;
-using ShopZa.Infrastructure.Shopping;
 
 namespace ShopZa.Infrastructure;
 
@@ -18,7 +16,6 @@ public static class DependencyInjection
 
         services.AddDbContext<ShopZaDbContext>(options =>
             options.UseNpgsql(connectionString));
-        services.AddScoped<ICartService, CartService>();
 
         return services;
     }
