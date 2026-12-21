@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ShopZA – every shop, one checkout</title>
 <style>
-:root{--navy:#101828;--navy2:#1b2640;--orange:#ea7c0b;--orange-d:#c96907;--orange-l:#fff4e5;--bg:#f7f7f8;--ink:#111827;--mut:#6b7280;--line:#e8eaee;--green:#15803d;--red:#dc2626;--r:14px}
+:root{--navy:#101828;--navy2:#1b2640;--orange:#b45309;--orange-d:#9a4f05;--brand:#ea7c0b;--orange-l:#fff4e5;--bg:#f7f7f8;--ink:#111827;--mut:#6b7280;--line:#e8eaee;--green:#15803d;--red:#dc2626;--r:14px}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
 body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;min-height:100vh;display:flex;flex-direction:column}
@@ -24,7 +24,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 header.main{background:var(--navy);color:#fff;position:sticky;top:0;z-index:50}
 header.main .wrap{display:flex;align-items:center;gap:22px;padding-top:14px;padding-bottom:14px}
 .logo{font-size:24px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}
-.logo b{color:var(--orange)}
+.logo b{color:var(--brand)}
 .sbox{flex:1;position:relative;max-width:640px}
 .sbox form{display:flex;background:#fff;border-radius:11px;overflow:hidden;height:44px}
 .sbox select{border:0;border-right:1px solid var(--line);background:#f3f4f6;padding:0 10px;color:#374151;max-width:130px;outline:0}
@@ -78,7 +78,7 @@ section.s{padding:30px 0 6px}
 .hero{background:radial-gradient(1000px 400px at 85% 0,#2b3a63 0,transparent 60%),linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;overflow:hidden}
 .hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:30px;align-items:center;padding-top:54px;padding-bottom:54px}
 .hero h1{font-size:46px;line-height:1.05;letter-spacing:-1.5px;font-weight:800}
-.hero h1 span{color:var(--orange)}
+.hero h1 span{color:var(--brand)}
 .hero p{color:#cbd5e1;font-size:16px;margin-top:14px;max-width:520px}
 .hero .cta{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}
 .hero .stats{display:flex;gap:28px;margin-top:30px}
@@ -141,7 +141,7 @@ section.s{padding:30px 0 6px}
 .how .n{width:34px;height:34px;border-radius:50%;background:var(--orange);color:#fff;display:grid;place-items:center;font-weight:800;margin-bottom:12px}
 .how h3{margin-bottom:6px}
 .how p{color:var(--mut)}
-.sellband{background:linear-gradient(120deg,#ea7c0b,#f59e0b);color:#fff;border-radius:20px;padding:34px;display:flex;justify-content:space-between;align-items:center;gap:20px;margin:34px 0}
+.sellband{background:linear-gradient(120deg,#9a4f05,#b45309);color:#fff;border-radius:20px;padding:34px;display:flex;justify-content:space-between;align-items:center;gap:20px;margin:34px 0}
 .sellband h2{font-size:26px;letter-spacing:-.5px}
 .sellband p{margin-top:6px;max-width:520px;opacity:.95}
 .sellband .btn{background:#fff;color:var(--orange-d);white-space:nowrap}
@@ -208,6 +208,7 @@ section.s{padding:30px 0 6px}
 .sum h3{margin-bottom:12px}
 .sum .r{display:flex;justify-content:space-between;padding:5px 0}
 .sum .r.t{border-top:1px dashed #d1d5db;margin-top:8px;padding-top:12px;font-size:19px;font-weight:800}
+.mini2{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:14px}
 .sum .mini{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut);padding:2px 0}
 .box{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:16px}
 .box h3{margin-bottom:14px;font-size:16px}
@@ -312,7 +313,7 @@ footer .cp{border-top:1px solid #243049;text-align:center;padding:14px;font-size
 </style>
 </head>
 <body>
-<div class="strip"><div class="wrap"><span>🚚 Free delivery over R500 per store · Free click &amp; collect</span><span class="r"><a href="#/sell">Sell on ShopZA</a><a href="#/vendor">Vendor dashboard</a><a href="#/help">Help</a></span></div></div>
+<div class="strip"><div class="wrap"><span>🚚 Delivery priced per store at checkout · Free click &amp; collect</span><span class="r"><a href="#/sell">Sell on ShopZA</a><a href="#/vendor">Vendor dashboard</a><a href="#/help">Help</a></span></div></div>
 <header class="main" id="hdr"></header>
 <nav class="cats" id="catnav"></nav>
 <main id="app"></main>
@@ -385,7 +386,7 @@ const PRODUCTS = [
 ];
 const P = id => PRODUCTS.find(p => p.id === +id);
 const S = id => STORES.find(s => s.id === id);
-const FREE_OVER = 500, FEE = 59;
+const Rc = n => Number.isInteger(n) ? R(n) : 'R' + n.toFixed(2);   // delivery prices are passed on exactly, cents included (D32)
 
 /* ===== state ===== */
 const st = {
@@ -394,10 +395,15 @@ const st = {
   wish: kv.get('wish',[]),
   orders: kv.get('orders',[]),
   ovr: kv.get('ovr',{}),        // vendor edits: "pidSID" -> {price,stock}
-  co: { name:'Thandi Mokoena', email:'thandi@example.com', phone:'082 555 0142', addr:'12 Main Road, Marshalltown', city:'Johannesburg', method:'delivery', pay:'card' },
+  signed: kv.get('signed',false),   // prototype switch: signed in or guest (D21)
+  qmode: kv.get('qmode','ready'),   // prototype switch: delivery price ready, loading or not available (D23)
+  merged: 0,
+  co: { name:'', email:'', phone:'', addr:'', city:'Johannesburg', method:'delivery', pay:'card' },
   coErr: {}
 };
-const persist = () => { kv.set('city',st.city); kv.set('cart',st.cart); kv.set('wish',st.wish); kv.set('orders',st.orders); kv.set('ovr',st.ovr); };
+const DEMO_CO = { name:'Thandi Mokoena', email:'thandi@example.com', phone:'082 555 0142', addr:'12 Main Road, Marshalltown' };
+if(st.signed) Object.assign(st.co, DEMO_CO);
+const persist = () => { kv.set('signed',st.signed); kv.set('qmode',st.qmode); kv.set('city',st.city); kv.set('cart',st.cart); kv.set('wish',st.wish); kv.set('orders',st.orders); kv.set('ovr',st.ovr); };
 
 /* offers with vendor overrides applied */
 function offers(p){ return p.o.map(([sid,pr,sk]) => { const v = st.ovr[p.id+sid] || {}; return {sid, price:v.price ?? pr, stock:v.stock ?? sk}; }); }
@@ -409,17 +415,25 @@ const grad = p => `background:linear-gradient(145deg,${p.bg[0]},${p.bg[1]})`;
 const cartCount = () => st.cart.reduce((a,l) => a + l.qty, 0);
 const stars = r => '★'.repeat(Math.round(r)) + '☆'.repeat(5-Math.round(r));
 
+/* example live delivery prices per store (the real price comes from Bob Go at checkout and is held for 15 minutes: D23) */
+const QUOTES = [58.65, 64.20, 71.90, 59];
+const quoteOf = sid => QUOTES[[...String(sid)].reduce((a,c) => a + c.charCodeAt(0), 0) % 4];
 function groups(){
   const g = {};
   st.cart.forEach(l => (g[l.sid] = g[l.sid] || []).push(l));
   return Object.keys(g).map(sid => {
     const lines = g[sid];
     const sub = lines.reduce((a,l) => a + offerOf(l.pid,sid).price * l.qty, 0);
-    const fee = st.co.method === 'collect' ? 0 : (sub >= FREE_OVER ? 0 : FEE);
-    return {sid, lines, sub, fee};
+    const q = quoteOf(sid), fee = st.co.method === 'collect' ? 0 : q;
+    return {sid, lines, sub, fee, quote:q};
   });
 }
-function totals(){ const g = groups(), sub = g.reduce((a,x) => a+x.sub,0), fee = g.reduce((a,x) => a+x.fee,0); return {g, sub, fee, total:sub+fee}; }
+function totals(){
+  const g = groups(), sub = g.reduce((a,x) => a+x.sub,0), fee = g.reduce((a,x) => a+x.fee,0), delivery = st.co.method === 'delivery';
+  // a delivery price is missing while loading, or for the first store when no price is available
+  const pending = delivery && st.qmode !== 'ready';
+  return {g, sub, fee, total:sub+fee, delivery, pending};
+}
 
 /* ===== routing ===== */
 function parse(){
@@ -493,7 +507,7 @@ function pHome(){
       <div class="cta"><a class="btn" href="#/search">Start shopping</a><a class="btn ghost" href="#/stores">Browse stores</a></div>
       <div class="stats"><div><b>${STORES.length}</b><span>shops</span></div><div><b>${PRODUCTS.length}+</b><span>products</span></div><div><b>6</b><span>cities</span></div></div></div>
     <div class="collage">${[1,2,3,4,5].map(i => { const p = P([3,2,1,15,5][i-1]); return `<div class="t"><span class="em" style="${grad(p)}">${p.e}</span><b>${p.n}</b><small>from ${R(lowOf(p).price)}</small></div>`; }).join('')}</div></div></section>
-  <div class="trust"><div class="wrap"><div><span class="e">🏬</span><span><b>Many shops, one cart</b>Pay once, we split the order</span></div><div><span class="e">💰</span><span><b>Compare prices</b>Same product, every store</span></div><div><span class="e">🚚</span><span><b>Delivery or collect</b>Free over R500 per store</span></div><div><span class="e">🔒</span><span><b>Secure payments</b>Card, instant EFT</span></div></div></div>
+  <div class="trust"><div class="wrap"><div><span class="e">🏬</span><span><b>Many shops, one cart</b>Pay once, we split the order</span></div><div><span class="e">💰</span><span><b>Compare prices</b>Same product, every store</span></div><div><span class="e">🚚</span><span><b>Delivery or collect</b>Price shown for each store</span></div><div><span class="e">🔒</span><span><b>Secure payments</b>Card, instant EFT</span></div></div></div>
   <div class="wrap">
   <section class="s"><div class="sh"><h2>Explore categories</h2></div><div class="ctiles">${CATS.map(c => `<a class="ctile" href="#/search?cat=${c.id}"><span>${c.e}</span>${c.id}</a>`).join('')}<a class="ctile" href="#/search"><span>📦</span>More</a></div></section>
   <section class="s"><div class="sh"><h2>Popular near you</h2><a href="#/search">See all →</a></div><div class="grid">${popular.slice(0,4).map(pcard).join('')}</div></section>
@@ -567,7 +581,7 @@ function pProduct(id){
       ${best?`<div class="big">${R(best.price)} <small class="mut" style="font-size:13px;font-weight:500">${avail.length>1?`lowest of ${avail.length} stores`:'at '+S(best.sid).name}</small></div>
       ${avail.length>1 && worst.price>best.price?`<div class="save">💰 Save ${R(worst.price-best.price)} vs the most expensive store</div>`:''}`:'<div class="big" style="color:var(--red)">Out of stock</div>'}
       <p class="desc">${esc(p.d)}</p>
-      <div class="perks"><div>🚚 Delivery ${R(FEE)} per store · <span class="free">free over ${R(FREE_OVER)}</span></div><div>🏬 Free click &amp; collect from the store</div><div>↩️ 7-day returns (sample policy)</div></div>
+      <div class="perks"><div>🚚 Delivery priced per store at checkout</div><div>🏬 Free click &amp; collect from the store</div><div>↩️ 7-day returns (sample policy)</div></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">${best?`<button class="btn" data-act="add" data-id="${p.id}" data-s="${best.sid}">Add best price · ${R(best.price)}</button>`:''}
       <button class="btn ghost" data-act="wish" data-id="${p.id}">${st.wish.includes(p.id)?'♥ Saved':'♡ Save'}</button>
       ${inCart?`<a class="btn ghost" href="#/cart">In cart (${inCart}) →</a>`:''}</div></div></div>
@@ -610,23 +624,25 @@ function pCart(){
   if(!st.cart.length) return crumbs([['Home','#/'],['Cart']]) + `<div class="wrap" style="padding-bottom:40px"><div class="empty"><div class="big">🛒</div><h3>Your cart is empty</h3>Add products from any store — we'll bundle them into one checkout.<br><br><a class="btn" href="#/search">Start shopping</a></div></div>`;
   const t = totals();
   return crumbs([['Home','#/'],['Cart']]) + `<div class="wrap"><div class="top"><h1>Your cart <small class="mut" style="font-size:14px;font-weight:500">· ${cartCount()} item${cartCount()>1?'s':''} from ${t.g.length} store${t.g.length>1?'s':''}</small></h1></div>
-  <div class="two"><div>${t.g.map(cartGroup).join('')}</div>${summary(t,'<a class="btn block" href="#/checkout">Proceed to checkout</a><a class="btn ghost block" style="margin-top:10px" href="#/search">Continue shopping</a>')}</div></div>`;
+  <div class="two"><div>${t.g.map(cartGroup).join('')}</div>${summary(t,'<a class="btn block" href="#/checkout">Proceed to checkout</a><a class="btn ghost block" style="margin-top:10px" href="#/search">Continue shopping</a>','cart')}</div></div>`;
 }
 function cartGroup(g){
-  const s = S(g.sid), left = Math.max(0, FREE_OVER - g.sub);
+  const s = S(g.sid);
   return `<div class="grp"><div class="gh"><span>${s.e} ${s.name} · ${s.place}</span><small>Ships separately · ${s.eta}</small></div>
     ${g.lines.map(l => { const p = P(l.pid), o = offerOf(l.pid,g.sid); return `<div class="ln"><div class="t" style="${grad(p)}">${p.e}</div>
       <div><a href="#/product/${p.id}"><b>${esc(p.n)}</b></a><span class="mut">${R(o.price)} each${o.stock<=3?` · <span class="low">${o.stock} left</span>`:''}</span></div>
       <div class="qty"><button data-act="dec" data-id="${l.pid}" data-s="${g.sid}">−</button><span>${l.qty}</span><button data-act="inc" data-id="${l.pid}" data-s="${g.sid}">+</button></div>
       <div style="text-align:right"><b>${R(o.price*l.qty)}</b><button class="rm" data-act="rm" data-id="${l.pid}" data-s="${g.sid}">Remove</button></div></div>`; }).join('')}
-    <div class="gf">${st.co.method==='collect'?'<span class="free">✓ Free click &amp; collect</span>':left>0?`Add ${R(left)} more from this store for free delivery<div class="bar"><i style="width:${Math.min(100,g.sub/FREE_OVER*100)}%"></i></div>`:'<span class="free">✓ Free delivery from this store</span>'}</div></div>`;
+    <div class="gf">${st.co.method==='collect'?'<span class="free">✓ Free click &amp; collect</span>':'Delivery price shown at checkout'}</div></div>`;
 }
-function summary(t, actions){
+function summary(t, actions, where){
+  const cart = where === 'cart', waiting = t.delivery && (cart || t.pending);
+  const dl = cart && t.delivery ? '<span class="mut">At checkout</span>' : t.pending ? `<span class="mut">${st.qmode==='loading'?'Getting price…':'Not available'}</span>` : t.fee?Rc(t.fee):'<span class="free">Free</span>';
   return `<aside class="sum"><h3>Order summary</h3>
     ${t.g.map(g => `<div class="mini"><span>${S(g.sid).name} · ${S(g.sid).place}</span><span>${R(g.sub)}</span></div>`).join('')}
     <div class="r" style="margin-top:8px"><span>Subtotal</span><span>${R(t.sub)}</span></div>
-    <div class="r"><span>Delivery</span><span>${t.fee?R(t.fee):'<span class="free">Free</span>'}</span></div>
-    <div class="r t"><span>Total</span><span>${R(t.total)}</span></div><div style="margin-top:16px">${actions}</div>
+    <div class="r"><span>Delivery</span><span>${dl}</span></div>
+    <div class="r t"><span>${waiting?'Total so far':'Total'}</span><span>${Rc(waiting?t.sub+(cart?0:t.fee):t.total)}</span></div><div style="margin-top:16px">${actions}</div>
     <p class="mut" style="font-size:12px;margin-top:12px">${t.g.length>1?`Your order ships as ${t.g.length} separate parcels, one per store.`:'VAT included.'}</p></aside>`;
 }
 
@@ -635,19 +651,32 @@ function pCheckout(){
   const c = st.co, e = st.coErr, t = totals();
   const fld = (k,label,type='text') => `<label class="fld ${e[k]?'err':''}"><span>${label}</span><input type="${type}" data-co="${k}" value="${esc(c[k])}"><em>${e[k]||''}</em></label>`;
   const opt = (k,v,title,small,right='') => `<div class="opt ${c[k]===v?'on':''}" data-act="set" data-k="${k}" data-v="${v}"><span class="rad"></span><div><b>${title}</b><small>${small}</small></div><span class="pp">${right}</span></div>`;
-  const delFee = groups().length * FEE;
+  const gate = st.signed
+    ? `${st.merged?`<div class="box" style="border-color:var(--green);background:#f0fdf4" role="status"><b>We added the ${st.merged} item${st.merged>1?'s':''} from this browser to your cart.</b><div class="mut" style="margin-top:4px">Check your cart before you pay. <a href="#/cart" style="color:var(--orange-d);font-weight:700">Open cart</a></div></div>`:''}<div class="box" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>✓ Signed in as <b>${esc(DEMO_CO.name)}</b></span><button class="btn ghost sm" style="margin-left:auto" data-act="signout-demo">Prototype: sign out</button></div>`
+    : `<div class="box" style="border-color:var(--orange);background:#fff8ee"><h3>Sign in to pay</h3><p style="margin:0 0 12px">You can fill in checkout first. To pay, sign in or create an account. Your cart stays as it is, and the items in this browser are added to your account when you sign in.</p><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="#/login">Sign in</a><a class="btn ghost" href="#/register">Create an account</a></div><p class="mut" style="font-size:12px;margin:12px 0 0">Prototype only: <button class="btn ghost sm" data-act="signin-demo">Pretend I signed in as Thandi</button></p></div>`;
+  const qrow = g => { const s = S(g.sid), name = `${s.name} · ${s.place}`;
+    if(st.qmode==='loading') return `<div class="mini2"><span>${name}</span><span class="mut">Getting price…</span></div>`;
+    if(st.qmode==='unavailable' && g===t.g[0]) return `<div class="mini2"><span>${name}</span><span class="low">No price available</span></div>`;
+    return `<div class="mini2"><span>${name}</span><b>${Rc(g.quote)}</b></div>`; };
+  const sw = (v,l) => `<button class="btn sm ${st.qmode===v?'':'ghost'}" data-act="qmode" data-v="${v}">${l}</button>`;
+  const quotes = c.method==='delivery' ? `<div style="margin-top:16px;border-top:1px dashed #d1d5db;padding-top:14px"><b>Delivery price for each store</b>
+      <div style="margin:8px 0">${t.g.map(qrow).join('')}</div>
+      ${st.qmode==='unavailable'?`<div class="box" role="alert" style="border-color:var(--red);background:#fef2f2;margin:10px 0"><b>We could not get a delivery price for ${esc(S(t.g[0].sid).name)}.</b><div class="mut" style="margin:4px 0 10px">The delivery company did not answer. Try again, or collect your items from the store instead.</div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-act="qmode" data-v="ready">Try again</button><button class="btn ghost sm" data-act="set" data-k="method" data-v="collect">Choose click &amp; collect</button></div></div>`:`<p class="mut" style="font-size:12.5px;margin:0">${st.qmode==='loading'?'Asking the delivery company for a price…':'These prices are held for 15 minutes (example). If the time runs out we check again and show you the price before you pay.'}</p>`}
+      <div style="margin-top:12px;border-top:1px dashed #d1d5db;padding-top:10px"><p class="mut" style="font-size:12px;margin:0 0 8px">Prototype only: choose what happens.</p><div style="display:flex;gap:8px;flex-wrap:wrap">${sw('ready','Price ready')}${sw('loading','Getting price')}${sw('unavailable','No price available')}</div></div></div>` : '';
+  const blocked = !st.signed ? 'Sign in to pay' : t.pending ? (st.qmode==='loading'?'Getting delivery price…':'Delivery price needed') : '';
   return crumbs([['Home','#/'],['Cart','#/cart'],['Checkout']]) + `<div class="wrap"><div class="top"><h1>Checkout</h1></div><div class="two"><div>
+    ${gate}
     <div class="box"><h3>1 · Contact</h3><div class="fr">${fld('name','Full name')}${fld('phone','Cellphone number','tel')}</div>${fld('email','Email address','email')}</div>
     <div class="box"><h3>2 · Delivery method</h3>
-      ${opt('method','delivery','Home delivery','Each store ships its own parcel · free over '+R(FREE_OVER)+' per store','from '+R(FEE))}
+      ${opt('method','delivery','Home delivery','Each store ships its own parcel · price shown for each store','Per store')}
       ${opt('method','collect','Click &amp; collect','Collect from each store when it is ready','Free')}
-      ${c.method==='delivery'?`<div style="margin-top:14px">${fld('addr','Street address')}<div class="fr"><label class="fld"><span>City</span><select data-co="city">${CITIES.map(x => `<option ${x===c.city?'selected':''}>${x}</option>`).join('')}</select></label></div></div>`:''}</div>
+      ${c.method==='delivery'?`<div style="margin-top:14px">${fld('addr','Street address')}<div class="fr"><label class="fld"><span>City</span><select data-co="city">${CITIES.map(x => `<option ${x===c.city?'selected':''}>${x}</option>`).join('')}</select></label></div></div>${quotes}`:''}</div>
     <div class="box"><h3>3 · Payment</h3>
+      <p style="margin:0 0 12px">You pay once, now, for the whole order. We send you to our payment partner's secure page. Each store then has 24 hours to accept its part of your order. If a store cannot, you are refunded for its items.</p>
       ${opt('pay','card','Credit / debit card','Visa, Mastercard')}
       ${opt('pay','eft','Instant EFT','Pay from your bank app')}
-      ${opt('pay','cash','Pay on collection','Click &amp; collect only')}
-      <p class="mut" style="font-size:12px">Prototype: no real payment is taken. Please don't enter real card details anywhere.</p></div>
-    </div>${summary(t,`<button class="btn block" data-act="place">Place order · ${R(t.total)}</button>`)}</div></div>`;
+      <p class="mut" style="font-size:12px">Payment methods are examples until the payment provider confirms them. Prototype: no real payment is taken. Please don't enter real card details anywhere.</p></div>
+    </div>${summary(t,`<button class="btn block" data-act="place" ${blocked?'disabled':''}>${blocked?blocked:'Pay · '+Rc(t.total)}</button>${blocked&&st.signed?'':''}`)}</div></div>`;
 }
 
 const STAGES = ['Confirmed','Packed','On the way','Delivered'], STAGES_C = ['Confirmed','Packed','Ready to collect','Collected'];
@@ -661,8 +690,8 @@ function parcel(o,pc){
 function pOrder(id){
   const o = st.orders.find(x => x.id===id); if(!o) return pNotFound();
   return crumbs([['Home','#/'],['Orders','#/orders'],[o.id]]) + `<div class="wrap" style="max-width:860px;padding-bottom:30px">
-    ${location.hash.includes('new=1')?`<div class="done"><div class="c">✓</div><h1>Thank you, order placed!</h1><p class="mut" style="margin-top:6px">A confirmation was sent to ${esc(o.email)} (not really — it's a prototype).</p></div>`:`<div class="top"><h1>Order ${o.id}</h1></div>`}
-    <div class="box"><div class="fr"><div><span class="mut">Order</span><br><b>${o.id}</b> · ${o.date}</div><div><span class="mut">Total</span><br><b>${R(o.total)}</b> · ${o.pay==='card'?'Card':o.pay==='eft'?'Instant EFT':'Pay on collection'}</div></div>
+    ${location.hash.includes('new=1')?`<div class="done"><div class="c">✓</div><h1>Thank you, order placed!</h1><p class="mut" style="margin-top:6px">A confirmation was sent to ${esc(o.email)} (not really — it's a prototype).</p><p style="margin-top:8px">Your payment is received. Each store has 24 hours to accept its part of your order. If a store cannot, you are refunded for its items.</p></div>`:`<div class="top"><h1>Order ${o.id}</h1></div>`}
+    <div class="box"><div class="fr"><div><span class="mut">Order</span><br><b>${o.id}</b> · ${o.date}</div><div><span class="mut">Total</span><br><b>${Rc(o.total)}</b> · ${o.pay==='card'?'Card':o.pay==='eft'?'Instant EFT':'Pay on collection'}</div></div>
     <div style="margin-top:10px"><span class="mut">${o.method==='collect'?'Click & collect for':'Delivering to'}</span><br><b>${esc(o.name)}</b>${o.method==='delivery'?', '+esc(o.addr):''}</div></div>
     <p class="mut" style="margin-bottom:12px">Your order is split into ${o.parcels.length} parcel${o.parcels.length>1?'s':''}, one per store.</p>
     ${o.parcels.map(pc => parcel(o,pc)).join('')}
@@ -670,7 +699,7 @@ function pOrder(id){
 }
 function pOrders(){
   return crumbs([['Home','#/'],['Account','#/account'],['Orders']]) + `<div class="wrap" style="padding-bottom:30px"><div class="top"><h1>My orders</h1></div>
-  ${st.orders.length ? `<table class="tb"><thead><tr><th>Order</th><th>Date</th><th>Parcels</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${st.orders.map(o => `<tr><td><b>${o.id}</b></td><td>${o.date}</td><td>${o.parcels.length}</td><td>${R(o.total)}</td>
+  ${st.orders.length ? `<table class="tb"><thead><tr><th>Order</th><th>Date</th><th>Parcels</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${st.orders.map(o => `<tr><td><b>${o.id}</b></td><td>${o.date}</td><td>${o.parcels.length}</td><td>${Rc(o.total)}</td>
     <td>${o.parcels.every(p => p.stage===3)?'<span class="pill open">Complete</span>':'<span class="pill o">In progress</span>'}</td><td><a class="btn ghost sm" href="#/order/${o.id}">Track</a></td></tr>`).join('')}</tbody></table>`
   : `<div class="empty"><div class="big">📦</div><h3>No orders yet</h3>Orders you place will appear here.<br><br><a class="btn" href="#/search">Start shopping</a></div>`}</div>`;
 }
@@ -852,7 +881,7 @@ function pVendor(sid){
 }
 function pHelp(){
   return crumbs([['Home','#/'],['Help']]) + `<div class="wrap" style="max-width:800px;padding-bottom:30px"><div class="top"><h1>Help &amp; delivery</h1></div>
-  ${[['How does delivery work?','Each store packs and ships its own parcel, so one order can arrive as several deliveries. Delivery is '+R(FEE)+' per store, or free when you spend '+R(FREE_OVER)+' or more at that store.'],
+  ${[['How does delivery work?','Each store packs and ships its own parcel, so one order can arrive as several deliveries. The delivery price is worked out for each store when you check out. Collecting from the store is free.'],
      ['What is click & collect?','Choose it at checkout and collect each parcel from the shop yourself. It is always free.'],
      ['Why do prices differ between stores?','Each shop sets its own price and stock. ShopZA shows them side by side so you can pick.'],
      ['Is this real?','No — this is a prototype with sample shops, products and prices. No payments are taken.']]
@@ -898,6 +927,7 @@ function validate(){
   st.coErr = e; return !Object.keys(e).length;
 }
 function placeOrder(){
+  if(!st.signed || totals().pending){ toast(st.signed?'We need the delivery price first':'Please sign in to pay'); return; }
   if(!validate()){ render(true); toast('Please fix the highlighted fields'); return; }
   const c = st.co, t = totals(), d = new Date();
   const o = { id:'SZA-'+Math.floor(10000+Math.random()*89999), date:`${d.getDate()} ${d.toLocaleString('en-ZA',{month:'short'})} ${d.getFullYear()}`,
@@ -921,9 +951,10 @@ document.addEventListener('click', e => {
       l.qty += a==='inc'?1:-1; if(l.qty<1) st.cart = st.cart.filter(x => x!==l); persist(); rerender(); if($('#drawer').classList.contains('show')) openDrawer(); } break;
     case 'rm': st.cart = st.cart.filter(x => !(x.pid===id && x.sid===sid)); persist(); rerender(); break;
     case 'set': st.co[el.dataset.k] = el.dataset.v;
-      if(el.dataset.k==='method' && el.dataset.v==='delivery' && st.co.pay==='cash') st.co.pay = 'card';
-      if(el.dataset.k==='pay' && el.dataset.v==='cash') st.co.method = 'collect';
       rerender(); break;
+    case 'qmode': st.qmode = el.dataset.v; persist(); rerender(); break;
+    case 'signin-demo': st.signed = true; Object.assign(st.co, DEMO_CO); st.merged = cartCount(); persist(); rerender(); toast('Signed in'); break;
+    case 'signout-demo': st.signed = false; st.merged = 0; st.co.name = st.co.email = st.co.phone = st.co.addr = ''; persist(); rerender(); break;
     case 'place': placeOrder(); break;
     case 'signout-preview': location.hash = '#/session-preview-signed-out'; break;
     case 'session-retry-preview': location.hash = '#/session-preview'; break;
@@ -931,7 +962,7 @@ document.addEventListener('click', e => {
     case 'advance': { const o = st.orders.find(x => x.id===el.dataset.o); o.parcels.find(p => p.sid===sid).stage++; persist(); rerender(); } break;
     case 'apply': { const n = $('#a1').value.trim(); if(!n){ toast('Please enter a shop name'); break; } $('#applybox').innerHTML = `<div class="done" style="padding:10px"><div class="c">✓</div><h3>Thanks, ${esc(n)}!</h3><p class="mut">Application received. Our onboarding team will call you within 2 business days (prototype message).</p></div>`; } break;
     case 'goapply': e.preventDefault(); $('#apply').scrollIntoView(); break;
-    case 'reset': st.cart=[]; st.wish=[]; st.orders=[]; st.ovr={}; persist(); toast('Demo data cleared'); render(); break;
+    case 'reset': st.cart=[]; st.wish=[]; st.orders=[]; st.ovr={}; st.signed=false; st.qmode='ready'; st.merged=0; st.co.name=st.co.email=st.co.phone=st.co.addr=''; persist(); toast('Demo data cleared'); render(); break;
   }
 });
 document.addEventListener('change', e => {

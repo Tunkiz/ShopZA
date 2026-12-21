@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ShopZA Customer screens (prototype)</title>
 <style>
-:root{--navy:#101828;--navy2:#1b2640;--orange:#ea7c0b;--orange-d:#c96907;--orange-l:#fff4e5;--bg:#f7f7f8;--ink:#111827;--mut:#6b7280;--line:#e8eaee;--green:#15803d;--red:#dc2626;--r:14px}
+:root{--navy:#101828;--navy2:#1b2640;--orange:#b45309;--orange-d:#9a4f05;--brand:#ea7c0b;--orange-l:#fff4e5;--bg:#f7f7f8;--ink:#111827;--mut:#6b7280;--line:#e8eaee;--green:#15803d;--red:#dc2626;--r:14px}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
 body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;min-height:100vh;display:flex;flex-direction:column}
@@ -21,7 +21,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 header.main{background:var(--navy);color:#fff;position:sticky;top:0;z-index:50}
 header.main .wrap{display:flex;align-items:center;gap:22px;padding-top:14px;padding-bottom:14px}
 .logo{font-size:24px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}
-.logo b{color:var(--orange)}
+.logo b{color:var(--brand)}
 .sbox{flex:1;position:relative;max-width:640px}
 .sbox form{display:flex;background:#fff;border-radius:11px;overflow:hidden;height:44px}
 .sbox select{border:0;border-right:1px solid var(--line);background:#f3f4f6;padding:0 10px;color:#374151;max-width:130px;outline:0}
@@ -75,7 +75,7 @@ section.s{padding:30px 0 6px}
 .hero{background:radial-gradient(1000px 400px at 85% 0,#2b3a63 0,transparent 60%),linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;overflow:hidden}
 .hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:30px;align-items:center;padding-top:54px;padding-bottom:54px}
 .hero h1{font-size:46px;line-height:1.05;letter-spacing:-1.5px;font-weight:800}
-.hero h1 span{color:var(--orange)}
+.hero h1 span{color:var(--brand)}
 .hero p{color:#cbd5e1;font-size:16px;margin-top:14px;max-width:520px}
 .hero .cta{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}
 .hero .stats{display:flex;gap:28px;margin-top:30px}
@@ -138,7 +138,7 @@ section.s{padding:30px 0 6px}
 .how .n{width:34px;height:34px;border-radius:50%;background:var(--orange);color:#fff;display:grid;place-items:center;font-weight:800;margin-bottom:12px}
 .how h3{margin-bottom:6px}
 .how p{color:var(--mut)}
-.sellband{background:linear-gradient(120deg,#ea7c0b,#f59e0b);color:#fff;border-radius:20px;padding:34px;display:flex;justify-content:space-between;align-items:center;gap:20px;margin:34px 0}
+.sellband{background:linear-gradient(120deg,#9a4f05,#b45309);color:#fff;border-radius:20px;padding:34px;display:flex;justify-content:space-between;align-items:center;gap:20px;margin:34px 0}
 .sellband h2{font-size:26px;letter-spacing:-.5px}
 .sellband p{margin-top:6px;max-width:520px;opacity:.95}
 .sellband .btn{background:#fff;color:var(--orange-d);white-space:nowrap}
@@ -342,7 +342,7 @@ footer .cp{border-top:1px solid #243049;text-align:center;padding:14px;font-size
 .mailwrap{background:#e9ecf1;border-radius:var(--r);padding:20px;border:1px solid var(--line)}
 .mailmeta{font-size:12.5px;color:var(--mut);margin-bottom:10px;line-height:1.7}.mailmeta b{color:var(--ink)}
 .mail{background:#fff;max-width:560px;margin:0 auto;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)}
-.mail .mh{background:var(--navy);color:#fff;padding:16px 22px;font-weight:800;font-size:20px}.mail .mh b{color:var(--orange)}
+.mail .mh{background:var(--navy);color:#fff;padding:16px 22px;font-weight:800;font-size:20px}.mail .mh b{color:var(--brand)}
 .mail .mb{padding:22px;font-size:14px;line-height:1.55}.mail .mb h2{font-size:18px;margin-bottom:10px}.mail .mb p{margin-bottom:12px}
 .mail .mf{padding:14px 22px;background:#f7f7f8;font-size:12px;color:var(--mut)}
 .mail .btn{display:inline-block;padding:11px 20px}.mail table{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:13.5px}.mail td{padding:7px 0;border-bottom:1px solid var(--line)}.mail td:last-child{text-align:right}
@@ -461,7 +461,7 @@ const flag=`<div class="draftflag"><b>Placeholder text.</b> This page shows layo
 const lgl=(k,inner)=>wrap(`${crumb([['Home','#/'],[LG.find(a=>a[0]===k)[1]]])}<div class="lgl"><nav aria-label="Legal pages">${LG.map(([id,l])=>`<a href="#/legal/${id}" class="${id===k?'on':''}">${l}</a>`).join('')}</nav><div class="prose">${flag}${inner}</div></div>`);
 S['legal/terms']=()=>lgl('terms',`<h1>Terms of use</h1><p class="mut">Last updated: to be set</p><h2>1. Who we are</h2><p>ShopZA is a marketplace. It connects you with shops that sell and deliver products. Who the seller is for each item is shown before you pay.</p><h2>2. Your account</h2><p>You are responsible for keeping your password safe. Tell us if you think someone else has used your account.</p><h2>3. Orders and prices</h2><p>Prices include VAT where it applies. A shop confirms each order. If a shop cannot supply an item, we refund you for it.</p><h2>4. Payment</h2><p>Payment is taken by our payment provider. We never see or store your full card details.</p><h2>5. Delivery and collection</h2><p>See Delivery and returns.</p><h2>6. Changes</h2><p>We can change these terms. We will tell you about important changes.</p>`);
 S['legal/privacy']=()=>lgl('privacy',`<h1>Privacy notice</h1><p class="mut">Last updated: to be set</p><h2>What we collect and why</h2><ul><li><b>Account details</b> (name, email, cellphone) to run your account and contact you about orders.</li><li><b>Delivery address</b> to deliver your orders. It is shared with the shop and courier that need it.</li><li><b>Order and payment records</b> because the law requires us to keep them.</li><li><b>Technical data</b> (cookies needed to keep you signed in and safe).</li></ul><h2>What we do not do</h2><ul><li>We do not store card numbers.</li><li>We do not sell your personal information.</li></ul><h2>Your rights</h2><p>You can ask to see, correct or delete your personal information. Use your account settings or contact us. You can complain to the Information Regulator.</p><h2>Who is responsible</h2><p>Name and contact details of the responsible party and information officer are still to be added.</p>`);
-S['legal/returns']=()=>lgl('returns',`<h1>Delivery and returns</h1><p class="mut">Last updated: to be set</p><h2>Delivery</h2><p>Each shop ships its own items, so one order can arrive in more than one parcel. Delivery is free over R500 per shop, otherwise a flat fee (example figures, decision O5).</p><h2>Click and collect</h2><p>If a shop offers collection you can collect for free. You will get a message when your order is ready.</p><h2>Returns and refunds</h2><p>The return period, who pays for return delivery and how refunds are shown are still to be decided (O11). This section is replaced once the policy is final.</p><h2>Something went wrong?</h2><p>Contact us with your order number. We help you sort it out with the shop.</p>`);
+S['legal/returns']=()=>lgl('returns',`<h1>Delivery and returns</h1><p class="mut">Last updated: to be set</p><h2>Delivery</h2><p>Each shop ships its own items, so one order can arrive in more than one parcel. The delivery price is worked out for each shop when you check out and shown before you pay. There is no free delivery at launch (D32).</p><h2>Click and collect</h2><p>If a shop offers collection you can collect for free. You will get a message when your order is ready.</p><h2>Returns and refunds</h2><p>The return period, who pays for return delivery and how refunds are shown are still to be decided (O11). This section is replaced once the policy is final.</p><h2>Something went wrong?</h2><p>Contact us with your order number. We help you sort it out with the shop.</p>`);
 S['legal/contact']=()=>lgl('contact',`<h1>Contact us</h1><p>Tell us what happened and include your order number if you have one.</p><div class="box" style="margin-top:14px">${fld('cn','Your name','text','','Enter your name.')}${fld('ce','Email address','email','','Enter a valid email address.')}<label class="fld" id="f-cm"><span>Message</span><textarea id="cm" placeholder="How can we help?"></textarea><em>Write at least 10 characters.</em></label><button class="btn" data-act="send">Send message</button></div><p class="mut">Support email, phone and hours are still to be set.</p>`);
 S['cookies']=()=>wrap(`${crumb([['Home','#/'],['Cookie notice']])}<div class="pgh"><h1>Cookie notice</h1><p>The banner appears on a visitor's first visit. Open it again from “Cookie settings” in the footer.</p></div><div class="draftflag">Whether ShopZA uses analytics at launch is undecided. Until it is decided, the design shows only essential cookies and an optional analytics switch that is off.</div><button class="btn" data-act="cookies">Show cookie banner</button><button class="btn ghost" data-act="cookiesettings" style="margin-left:8px">Open cookie settings</button><p style="height:30px"></p>`);
 
