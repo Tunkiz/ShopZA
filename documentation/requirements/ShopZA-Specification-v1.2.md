@@ -1889,7 +1889,8 @@ POST /api/v1/admin/product-groups
 PUT  /api/v1/admin/product-groups/{id}
 PUT  /api/v1/admin/products/{id}/group           (manual assignment or removal)
 
-GET  /api/v1/admin/orders
+GET  /api/v1/admin/orders (paged; exact order/payment status and search by order, vendor order, store or customer ID)
+GET  /api/v1/admin/orders/{id} (order, vendor orders, item snapshots, status history and payment attempts; customer ID and delivery city only)
 GET  /api/v1/admin/payments
 GET  /api/v1/admin/refunds
 GET  /api/v1/admin/deliveries

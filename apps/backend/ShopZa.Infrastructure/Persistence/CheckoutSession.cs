@@ -9,6 +9,8 @@ public sealed class CheckoutSession
     public string CartSnapshot { get; set; } = "{}";
     public string? DeliveryAddressSnapshot { get; set; }
     public string QuoteTotals { get; set; } = "{}";
+    public string? IdempotencyKey { get; set; }
+    public Guid? OrderId { get; set; }
     public string Status { get; set; } = "Quoted";
     public DateTimeOffset QuoteExpiresAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

@@ -27,6 +27,12 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<CartItem> CartItems => Set<CartItem>();
     public DbSet<CheckoutSession> CheckoutSessions => Set<CheckoutSession>();
     public DbSet<DeliveryQuote> DeliveryQuotes => Set<DeliveryQuote>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<VendorOrder> VendorOrders => Set<VendorOrder>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
     public DbSet<VendorRegistration> VendorRegistrations => Set<VendorRegistration>();
     public DbSet<Vendor> Vendors => Set<Vendor>();
     public DbSet<VendorUser> VendorUsers => Set<VendorUser>();
@@ -49,6 +55,7 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("platform");
+        modelBuilder.HasSequence<long>("OrderNumberSequence", "orders").StartsAt(10001);
         modelBuilder.HasPostgresExtension("pg_trgm");
         modelBuilder.Entity<ShopZaUser>(entity =>
         {
@@ -499,9 +506,12 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.Property(session => session.DeliveryAddressSnapshot).HasColumnType("jsonb");
             entity.Property(session => session.QuoteTotals).HasColumnType("jsonb").IsRequired();
             entity.Property(session => session.Status).HasMaxLength(40).IsRequired();
+            entity.Property(session => session.IdempotencyKey).HasMaxLength(200);
             entity.HasIndex(session => session.QuoteExpiresAt);
             entity.HasIndex(session => new { session.CustomerId, session.CreatedAt });
             entity.HasIndex(session => session.GuestTokenHash);
+            entity.HasIndex(session => session.IdempotencyKey).IsUnique()
+                .HasFilter("\"IdempotencyKey\" IS NOT NULL");
         });
         modelBuilder.Entity<DeliveryQuote>(entity =>
         {
@@ -518,6 +528,111 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.HasIndex(quote => quote.ExpiresAt);
             entity.HasOne<CheckoutSession>().WithMany()
                 .HasForeignKey(quote => quote.CheckoutSessionId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Order>(entity =>
+        {
+            entity.ToTable("Orders", "orders", table =>
+                table.HasCheckConstraint("CK_Orders_NonNegativeTotals",
+                    "\"Subtotal\" >= 0 AND \"DeliveryTotal\" >= 0 AND \"DiscountTotal\" >= 0 AND \"VatTotal\" >= 0 AND \"GrandTotal\" >= 0"));
+            entity.HasKey(order => order.Id);
+            entity.Property(order => order.OrderNumber).HasMaxLength(40).IsRequired();
+            entity.Property(order => order.DeliveryAddressSnapshot).HasColumnType("jsonb");
+            entity.Property(order => order.Subtotal).HasPrecision(12, 2);
+            entity.Property(order => order.DeliveryTotal).HasPrecision(12, 2);
+            entity.Property(order => order.DiscountTotal).HasPrecision(12, 2);
+            entity.Property(order => order.VatTotal).HasPrecision(12, 2);
+            entity.Property(order => order.GrandTotal).HasPrecision(12, 2);
+            entity.Property(order => order.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(order => order.PaymentStatus).HasMaxLength(40).IsRequired();
+            entity.Property(order => order.OrderStatus).HasMaxLength(40).IsRequired();
+            entity.HasIndex(order => order.CheckoutSessionId).IsUnique();
+            entity.HasIndex(order => order.OrderNumber).IsUnique();
+        });
+        modelBuilder.Entity<VendorOrder>(entity =>
+        {
+            entity.ToTable("VendorOrders", "orders", table =>
+                table.HasCheckConstraint("CK_VendorOrders_NonNegativeAmounts",
+                    "\"Subtotal\" >= 0 AND \"DeliveryFee\" >= 0 AND (\"CommissionAmount\" IS NULL OR \"CommissionAmount\" >= 0) AND (\"VendorPayableAmount\" IS NULL OR \"VendorPayableAmount\" >= 0)"));
+            entity.HasKey(order => order.Id);
+            entity.Property(order => order.VendorOrderNumber).HasMaxLength(50).IsRequired();
+            entity.Property(order => order.Subtotal).HasPrecision(12, 2);
+            entity.Property(order => order.DeliveryFee).HasPrecision(12, 2);
+            entity.Property(order => order.CommissionAmount).HasPrecision(12, 2);
+            entity.Property(order => order.VendorPayableAmount).HasPrecision(12, 2);
+            entity.Property(order => order.DeliveryMethod).HasMaxLength(40).IsRequired();
+            entity.Property(order => order.Status).HasMaxLength(40).IsRequired();
+            entity.HasIndex(order => new { order.OrderId, order.StoreId }).IsUnique();
+            entity.HasIndex(order => order.VendorOrderNumber).IsUnique();
+            entity.HasIndex(order => order.VendorId);
+            entity.HasOne<Order>().WithMany().HasForeignKey(order => order.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<OrderItem>(entity =>
+        {
+            entity.ToTable("OrderItems", "orders", table =>
+                table.HasCheckConstraint("CK_OrderItems_PositiveQuantity", "\"Quantity\" > 0"));
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.ProductNameSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(item => item.SkuSnapshot).HasMaxLength(100);
+            entity.Property(item => item.UnitPrice).HasPrecision(12, 2);
+            entity.Property(item => item.LineTotal).HasPrecision(12, 2);
+            entity.Property(item => item.VatRate).HasPrecision(5, 2);
+            entity.Property(item => item.VatAmount).HasPrecision(12, 2);
+            entity.Property(item => item.VariantSnapshot).HasColumnType("jsonb");
+            entity.HasIndex(item => item.VendorOrderId);
+            entity.HasOne<VendorOrder>().WithMany().HasForeignKey(item => item.VendorOrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<OrderStatusHistory>(entity =>
+        {
+            entity.ToTable("OrderStatusHistory", "orders", table =>
+                table.HasCheckConstraint("CK_OrderStatusHistory_OneOrder",
+                    "(\"OrderId\" IS NOT NULL AND \"VendorOrderId\" IS NULL) OR (\"OrderId\" IS NULL AND \"VendorOrderId\" IS NOT NULL)"));
+            entity.HasKey(history => history.Id);
+            entity.Property(history => history.PreviousStatus).HasMaxLength(40);
+            entity.Property(history => history.NewStatus).HasMaxLength(40).IsRequired();
+            entity.Property(history => history.Reason).HasMaxLength(500);
+            entity.HasIndex(history => history.OrderId);
+            entity.HasIndex(history => history.VendorOrderId);
+            entity.HasOne<Order>().WithMany().HasForeignKey(history => history.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<VendorOrder>().WithMany().HasForeignKey(history => history.VendorOrderId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.ToTable("Payments", "payments", table =>
+                table.HasCheckConstraint("CK_Payments_PositiveAmount", "\"Amount\" > 0"));
+            entity.HasKey(payment => payment.Id);
+            entity.Property(payment => payment.Provider).HasMaxLength(80).IsRequired();
+            entity.Property(payment => payment.IdempotencyKey).HasMaxLength(200).IsRequired();
+            entity.Property(payment => payment.ProviderReference).HasMaxLength(200);
+            entity.Property(payment => payment.Amount).HasPrecision(12, 2);
+            entity.Property(payment => payment.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(payment => payment.Status).HasMaxLength(40).IsRequired();
+            entity.Property(payment => payment.HostedPaymentUrl).HasMaxLength(2000);
+            entity.HasIndex(payment => payment.IdempotencyKey).IsUnique();
+            entity.HasIndex(payment => new { payment.Provider, payment.ProviderReference })
+                .IsUnique().HasFilter("\"ProviderReference\" IS NOT NULL");
+            entity.HasIndex(payment => new { payment.OrderId, payment.CreatedAt });
+            entity.HasOne<Order>().WithMany().HasForeignKey(payment => payment.OrderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<WebhookEvent>(entity =>
+        {
+            entity.ToTable("WebhookEvents", "payments");
+            entity.HasKey(webhookEvent => webhookEvent.Id);
+            entity.Property(webhookEvent => webhookEvent.Provider).HasMaxLength(80).IsRequired();
+            entity.Property(webhookEvent => webhookEvent.ProviderEventId).HasMaxLength(200);
+            entity.Property(webhookEvent => webhookEvent.PayloadHash).HasMaxLength(128).IsRequired();
+            entity.Property(webhookEvent => webhookEvent.EventType).HasMaxLength(200).IsRequired();
+            entity.Property(webhookEvent => webhookEvent.Payload).HasColumnType("jsonb").IsRequired();
+            entity.Property(webhookEvent => webhookEvent.ProcessingError).HasMaxLength(1000);
+            entity.HasIndex(webhookEvent => new { webhookEvent.Provider, webhookEvent.ProviderEventId })
+                .IsUnique().HasFilter("\"ProviderEventId\" IS NOT NULL");
+            entity.HasIndex(webhookEvent => new { webhookEvent.Provider, webhookEvent.PayloadHash })
+                .IsUnique().HasFilter("\"ProviderEventId\" IS NULL");
+            entity.HasIndex(webhookEvent => new { webhookEvent.ProcessedAt, webhookEvent.ReceivedAt });
         });
     }
 }

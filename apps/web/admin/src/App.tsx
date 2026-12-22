@@ -6,6 +6,7 @@ import { AdminEnrollment } from './AdminEnrollment'
 import { AdminVendors } from './AdminVendors'
 import { AdminStores } from './AdminStores'
 import { AdminCatalogue } from './AdminCatalogue'
+import { AdminOrders, AdminOrderDetail } from './AdminOrders'
 import { SignIn } from './SignIn'
 
 function App() {
@@ -23,6 +24,10 @@ function App() {
       await queryClient.cancelQueries({ queryKey: adminSessionQueryKey })
       await queryClient.cancelQueries({ queryKey: adminUsersQueryKey })
       queryClient.removeQueries({ queryKey: adminUsersQueryKey })
+      await queryClient.cancelQueries({ queryKey: ['admin-orders'] })
+      await queryClient.cancelQueries({ queryKey: ['admin-order'] })
+      queryClient.removeQueries({ queryKey: ['admin-orders'] })
+      queryClient.removeQueries({ queryKey: ['admin-order'] })
       queryClient.setQueryData(adminSessionQueryKey, false)
     },
   })
@@ -44,7 +49,7 @@ function App() {
           <NavLink to="/admin/vendors">Vendors</NavLink>
           <NavLink to="/admin/stores">Stores</NavLink>
           <NavLink to="/admin/products">Catalogue</NavLink>
-          <span aria-disabled="true" title="Coming soon">Orders</span>
+          <NavLink to="/admin/orders">Orders</NavLink>
           <NavLink to="/admin/settings">Settings</NavLink>
         </nav>
       </aside>
@@ -52,6 +57,7 @@ function App() {
         <header><div><p>Admin portal</p><h1>{location.pathname.startsWith('/admin/vendors') ? 'Vendors' :
           location.pathname.startsWith('/admin/stores') ? 'Stores' :
             location.pathname.startsWith('/admin/products') ? 'Catalogue' :
+            location.pathname.startsWith('/admin/orders') ? 'Orders' :
             location.pathname === '/admin/settings' ? 'Settings' : 'Dashboard'}</h1></div>
           <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending}>{signOut.isPending ? 'Signing out…' : 'Sign out'}</button></header>
         {signOut.isError && <p className="login-error" role="alert">We could not sign you out. Please try again.</p>}
@@ -59,6 +65,8 @@ function App() {
           <Route path="/admin/vendors" element={<AdminVendors />} />
           <Route path="/admin/stores" element={<AdminStores />} />
           <Route path="/admin/products" element={<AdminCatalogue />} />
+          <Route path="/admin/orders" element={<AdminOrders />} />
+          <Route path="/admin/orders/:id" element={<AdminOrderDetail />} />
           <Route path="/admin/settings" element={<AdminUsers />} />
           <Route path="/admin/dashboard" element={<section className="content">
           <article><span>Pending vendors</span><strong>--</strong></article>

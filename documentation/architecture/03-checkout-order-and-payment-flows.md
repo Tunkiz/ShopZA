@@ -35,11 +35,15 @@ sequenceDiagram
 
 If any step fails (price changed, stock gone, quote expired), nothing is committed and the customer gets a specific problem response so the cart can be corrected. Step 9 onward in specification section 3.7 happens in the single transaction shown.
 
-The quote endpoint snapshots the current available cart lines and VAT categories. Customer-facing item prices remain VAT-inclusive with no separate VAT amount shown. Quotes are scoped to the signed-in customer or guest cart token and expire after 15 minutes. `IDeliveryQuoteProvider` is currently backed by an unavailable stub until Bob Go quote access is confirmed; click-and-collect can be quoted when every store supports it. Order confirmation is a later Phase 6 slice.
+The quote endpoint snapshots the current available cart lines and VAT categories. Customer-facing item prices remain VAT-inclusive with no separate VAT amount shown. Quotes are scoped to the signed-in customer or guest cart token and expire after 15 minutes. `IDeliveryQuoteProvider` is currently backed by an unavailable stub until Bob Go quote access is confirmed; click-and-collect can be quoted when every store supports it.
+
+Confirmation is customer-authenticated and idempotent. It revalidates the quote, cart and delivery quote, reserves inventory, creates one parent order with one vendor order per store, snapshots VAT per item, clears the purchased cart lines and writes `OrderCreated` to the transactional outbox. The configured standard VAT rate uses the technical defaults in ADR-0011; an adviser must confirm the rate and rounding before launch. Commission and vendor payable snapshots remain unset until the commission policy is configured. Confirmation does not initiate payment; that is Phase 7.
 
 ## 2. Payment
 
 The payment provider is Paystack with provider-native splits ([ADR-0012](../decisions/0012-payment-model-and-provider.md)); the flow below is provider-neutral so it does not change if the provider does. The browser redirect never marks an order paid; only a verified provider notification, or reconciliation, does.
+
+The Phase 7 persistence foundation adds payment records with idempotency keys and a webhook inbox de-duplicated by provider event ID or payload hash. It does not initiate payments or process webhook state transitions. Provider split/allocation, refund and reconciliation behavior remains gated on the written provider and commission confirmations; unverified notifications must never advance orders.
 
 ```mermaid
 sequenceDiagram
@@ -111,6 +115,10 @@ stateDiagram-v2
 ```
 
 The transition table with actors is in specification section 3.12 and stays the contract; this diagram is the same table drawn out. It follows D20 (payment first, then acceptance) and D25 (refunds by an administrator after delivery in the first release).
+
+The vendor order API lists only orders belonging to the authenticated, approved vendor. Each action locks the vendor order, validates the documented transition, records immutable status history and writes `VendorOrderStatusChanged` to the outbox in one transaction. Vendors can confirm collection only for `StoreCollection`; courier delivery statuses remain owned by delivery events. The customer and commission amounts are not exposed in this API.
+
+The delivery lifecycle boundary applies only normalized, verified updates to `Courier` vendor orders: courier collection, out-for-delivery, delivery completion or delivery failure. Repeated updates for the current status are no-ops, while invalid transitions are rejected. Each accepted change writes status history (with no user actor for system updates) and a `VendorOrderStatusChanged` outbox event atomically. A future provider adapter must verify and de-duplicate its webhook before calling this boundary; no Bob Go API, payload, booking, quote or tracking behavior is assumed while C7 remains open.
 
 ## 4. Parent order status (derived)
 

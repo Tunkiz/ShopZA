@@ -69,6 +69,11 @@ main header button { border: 1px solid var(--line-input); background: var(--surf
 .vendor-review-tools { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 14px; }
 .vendor-review-tools label { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; }
 .vendor-review-tools select, .review-document-actions input { border: 1px solid var(--line-input); border-radius: var(--radius-input); background: var(--surface); color: var(--ink); padding: 8px 10px; font: inherit; }
+.vendor-review-tools input { border: 1px solid var(--line-input); border-radius: var(--radius-input); background: var(--surface); color: var(--ink); padding: 8px 10px; font: inherit; min-width: 0; }
+.pill { display: inline-block; border-radius: var(--radius-pill); padding: 4px 8px; font-size: 11px; font-weight: 700; }
+.pill.open { color: var(--green); background: var(--green-light); }
+.pill.closed { color: var(--red); background: var(--red-light); }
+.pill.o { color: var(--orange-dark); background: var(--orange-light); }
 .vendor-review-layout { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); align-items: start; gap: 16px; }
 .vendor-list table { width: 100%; }
 .vendor-select { border: 0; padding: 0; background: none; color: var(--orange-dark); font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
@@ -98,6 +103,10 @@ main header button { border: 1px solid var(--line-input); background: var(--surf
 .vendor-store-review-list p { color: var(--muted); font-size: 13px; }
 @media (max-width: 1000px) { .vendor-review-layout { grid-template-columns: 1fr; } .vendor-list .admin-table-scroll { max-height: 280px; } }
 @media (max-width: 700px) { .vendor-facts, .vendor-store-review-list { grid-template-columns: 1fr; } .vendor-detail-heading { flex-direction: column; } .vendor-review-tools { align-items: flex-start; flex-wrap: wrap; } }
+.admin-order-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
+.admin-order-layout .vendor-detail { margin-top: 16px; }
+.admin-order-layout > div > .vendor-detail:first-child { margin-top: 0; }
+@media (max-width: 1000px) { .admin-order-layout { grid-template-columns: 1fr; } }
 .settings-tabs button { border: 0; padding: 10px 0; white-space: nowrap; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
 .settings-tabs button[aria-selected="true"] { color: var(--orange-dark); border-bottom: 2px solid var(--orange); font-weight: 700; }
 .admin-catalogue { max-width: 1500px; }

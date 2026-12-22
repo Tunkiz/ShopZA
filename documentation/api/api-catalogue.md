@@ -9,7 +9,7 @@ status: generated
 
 Base path `/api/v1`. Errors use RFC 9457 `application/problem+json`. Endpoints marked **Idempotency-Key** require that header. The "Access" column is the planned authorization rule: it is enforced on the backend, never only in the frontend (specification section 10.1). Vendor endpoints are resource-scoped: a vendor user can only reach their own vendor, stores, products and orders.
 
-Total endpoints: **141**.
+Total endpoints: **142**.
 
 
 ## 7.1 Authentication
@@ -180,7 +180,9 @@ Total endpoints: **141**.
 | POST | `/api/v1/admin/product-groups` | Administration | Administrator, SuperAdministrator |  |
 | PUT | `/api/v1/admin/product-groups/{id}` | Administration | Administrator, SuperAdministrator |  |
 | PUT | `/api/v1/admin/products/{id}/group` | Administration | Administrator, SuperAdministrator | manual assignment or removal |
-| GET | `/api/v1/admin/orders` | Administration | Administrator, SuperAdministrator |  |
+| GET | `/api/v1/admin/orders` | Administration | Administrator, SuperAdministrator | paged; exact order/payment status and search by order, vendor order, store or customer ID |
+| GET | `/api/v1/admin/orders/{id}` | Administration | Administrator, SuperAdministrator | order, vendor orders, item snapshots, status history and payment attempts; customer ID and delivery city only |
+| GET | `/api/v1/admin/orders/{id}` | Administration | Administrator, SuperAdministrator | Read-only order monitoring; customer ID and delivery city only |
 | GET | `/api/v1/admin/payments` | Administration | Administrator, SuperAdministrator |  |
 | GET | `/api/v1/admin/refunds` | Administration | Administrator, SuperAdministrator | **Idempotency-Key**. |
 | GET | `/api/v1/admin/deliveries` | Administration | Administrator, SuperAdministrator |  |

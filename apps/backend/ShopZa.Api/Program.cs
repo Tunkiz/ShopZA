@@ -16,15 +16,19 @@ using ShopZa.Api.Controllers;
 using ShopZa.Api.Inventory;
 using ShopZa.Api.Identity;
 using ShopZa.Application.Catalogue;
+using ShopZa.Application.Deliveries;
 using ShopZa.Application.Discovery;
 using ShopZa.Application.Identity;
 using ShopZa.Application.Inventory;
+using ShopZa.Application.Orders;
 using ShopZa.Application.Shopping;
 using ShopZa.Application.Vendors;
 using ShopZa.Infrastructure.Catalogue;
+using ShopZa.Infrastructure.Deliveries;
 using ShopZa.Infrastructure.Discovery;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Inventory;
+using ShopZa.Infrastructure.Orders;
 using ShopZa.Infrastructure.Persistence;
 using ShopZa.Infrastructure.Shopping;
 using ShopZa.Infrastructure.Vendors;
@@ -42,6 +46,10 @@ var reservationLifetimeMinutes = builder.Configuration.GetValue<int?>("Inventory
 if (reservationLifetimeMinutes is null or <= 0)
     throw new InvalidOperationException("Inventory:ReservationLifetimeMinutes must be positive.");
 builder.Services.AddSingleton(new StockReservationPolicy(TimeSpan.FromMinutes(reservationLifetimeMinutes.Value)));
+var standardVatRatePercent = builder.Configuration.GetValue<decimal?>("Tax:StandardVatRatePercent");
+if (standardVatRatePercent is null or <= 0 or > 100)
+    throw new InvalidOperationException("Tax:StandardVatRatePercent must be greater than 0 and no more than 100.");
+builder.Services.AddSingleton(new CheckoutVatPolicy(standardVatRatePercent.Value));
 builder.Services.AddSingleton(services =>
     VendorMfaSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton(services =>
@@ -331,6 +339,9 @@ builder.Services.AddScoped<IVendorOnboardingIdentity, VendorOnboardingIdentity>(
 builder.Services.AddScoped<IVendorOnboardingService, VendorOnboardingService>();
 builder.Services.AddSingleton<VendorDocumentStorage>();
 builder.Services.AddScoped<ICatalogueService, CatalogueService>();
+builder.Services.AddScoped<IVendorOrderService, VendorOrderService>();
+builder.Services.AddScoped<IAdminOrderService, AdminOrderService>();
+builder.Services.AddScoped<IDeliveryStatusService, DeliveryStatusService>();
 builder.Services.AddScoped<IDiscoveryService, DiscoveryService>();
 builder.Services.AddSingleton<ProductImageStorage>();
 builder.Services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();
