@@ -148,6 +148,7 @@ This review remains a snapshot of `main` at `259fa55`. Subsequent code status:
 | S4 | `feature/phase-11-security-basics` moves the development connection string out of base settings and rejects a missing or `shopza_dev` production connection string. |
 | S8 | `feature/phase-11-security-basics` uses an explicit development host list and rejects missing or wildcard production hosts; deployment must provide its real host names. |
 | S9 | `feature/phase-11-security-basics` removes the public weather template endpoint and its sample request. |
+| S5 | `feature/phase-11-security-scanning` adds least-privilege CI permissions, pinned actions, CodeQL, TruffleHog, Dependabot, and NuGet/npm vulnerability audits. Branch protection and required checks remain an administrator setting. |
 | S12 (NuGet) | `dotnet list ... package --vulnerable --include-transitive` reported no vulnerable packages from the current sources. |
 
-S2, S5-S7, S10-S11, and the S12 object-level access review remain open; completing this code slice does not make the system production-ready.
+S2, S6-S7, S10-S11, and the S12 object-level access review remain open; completing these code slices does not make the system production-ready.

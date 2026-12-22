@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,11 +27,11 @@ jobs:
     env:
       SHOPZA_TEST_CONNECTION: Host=localhost;Port=5432;Database=shopza_test;Username=shopza;Password=shopza_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: "10.0.x"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -38,9 +41,25 @@ jobs:
             apps/web/admin/package-lock.json
       - name: Build and test backend
         run: dotnet build apps/backend/ShopZa.slnx && dotnet test apps/backend/ShopZa.slnx --no-build
+      - name: Audit NuGet dependencies
+        run: dotnet list apps/backend/ShopZa.slnx package --vulnerable --include-transitive
       - name: Build customer app
-        run: npm --prefix apps/web/customer ci && npm --prefix apps/web/customer run build && npm --prefix apps/web/customer run lint
+        run: npm --prefix apps/web/customer ci && npm --prefix apps/web/customer audit --omit=dev && npm --prefix apps/web/customer run build && npm --prefix apps/web/customer run lint
       - name: Build vendor app
-        run: npm --prefix apps/web/vendor ci && npm --prefix apps/web/vendor run build && npm --prefix apps/web/vendor run lint
+        run: npm --prefix apps/web/vendor ci && npm --prefix apps/web/vendor audit --omit=dev && npm --prefix apps/web/vendor run build && npm --prefix apps/web/vendor run lint
       - name: Build admin app
-        run: npm --prefix apps/web/admin ci && npm --prefix apps/web/admin run build && npm --prefix apps/web/admin run lint
+        run: npm --prefix apps/web/admin ci && npm --prefix apps/web/admin audit --omit=dev && npm --prefix apps/web/admin run build && npm --prefix apps/web/admin run lint
+
+  secret-scan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: trufflesecurity/trufflehog@1b6c76a75e7c73c7b84fab503cc15fe4d3b1a821 # v3.100.2
+        with:
+          version: v3.100.2
