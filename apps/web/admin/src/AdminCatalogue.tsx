@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AdminApiError, assignAdminProductGroup, createAdminCategory, createAdminProductGroup,
   getAdminCategories, getAdminCatalogueProducts, getAdminProductsMissingParcelDetails,
@@ -27,7 +27,9 @@ export function AdminCatalogue() {
   const [categoryEdits, setCategoryEdits] = useState<Record<string, CategoryDraft>>({})
   const [groupDraft, setGroupDraft] = useState<GroupDraft>(blankGroup)
   const [groupEdits, setGroupEdits] = useState<Record<string, GroupDraft>>({})
-  const [reasons, setReasons] = useState<Record<string, string>>({})
+  const [rejecting, setRejecting] = useState<AdminCatalogueProduct | null>(null)
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('')
   const [message, setMessage] = useState('')
   const [pending, setPending] = useState(false)
   const client = useQueryClient()
@@ -42,6 +44,22 @@ export function AdminCatalogue() {
     queryKey: ['admin-products-missing-parcel-details'],
     queryFn: ({ signal }) => getAdminProductsMissingParcelDetails(signal),
     enabled: tab === 'products',
+  })
+  const review = useMutation({
+    mutationFn: ({ product, approved, reason }: { product: AdminCatalogueProduct; approved: boolean; reason: string | null }) =>
+      reviewAdminProduct(product.id, approved, reason),
+    onMutate: () => setMessage(''),
+    onSuccess: async (_, { approved }) => {
+      setRejecting(null)
+      setMessage(approved ? 'Product approved and published.' : 'Product rejected with review feedback.')
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['admin-catalogue-products'] }),
+        client.invalidateQueries({ queryKey: ['admin-products-missing-parcel-details'] }),
+      ])
+    },
+    onError: failure => setMessage(failure instanceof AdminApiError && failure.status === 409
+      ? 'This product cannot be approved or reviewed in its current state. Check its category, store, vendor, photos and parcel details, then refresh.'
+      : 'The review action failed. Please try again.'),
   })
 
   async function run(operation: () => Promise<unknown>, success: string): Promise<boolean> {
@@ -86,21 +104,15 @@ export function AdminCatalogue() {
     }
   }
 
-  function productReview(product: AdminCatalogueProduct, approved: boolean) {
-    const reason = reasons[product.id]?.trim() ?? ''
-    if (!approved && reason.length < 10) {
-      setMessage('Enter a rejection reason of at least 10 characters.')
-      return
-    }
-    void run(() => reviewAdminProduct(product.id, approved, approved ? null : reason),
-      approved ? 'Product approved and published.' : 'Product rejected with review feedback.')
-  }
-
   function changeGroup(product: AdminCatalogueProduct, value: string) {
     void run(() => assignAdminProductGroup(product.id, value || null), 'Product group assignment saved.')
   }
 
   const errorMessage = 'We could not load catalogue data. Please retry.'
+  const visibleProducts = products.data?.filter(product =>
+    (!category || product.categoryId === category) &&
+    [product.name, product.storeName, product.vendorName, product.gtin ?? '']
+      .some(value => value.toLowerCase().includes(search.trim().toLowerCase())))
 
   return <section className="settings-content admin-catalogue">
     <div className="settings-tabs" role="tablist" aria-label="Catalogue management">
@@ -113,6 +125,10 @@ export function AdminCatalogue() {
     {message && <p className="admin-message" role="status">{message}</p>}
 
     {tab === 'products' && <section>
+      <p>Moderate new listings. Approved listings appear in search; rejected ones tell the vendor why.</p>
+      {status === 'Pending approval' && Boolean(products.data?.length) && <p className="admin-message" role="status">
+        Check the category, price, photos and whether the item is allowed. A rejection reason is required and is shown to the vendor.
+      </p>}
       {parcelDetailsNeeded.data?.count ? <p className="admin-message" role="status">
         {parcelDetailsNeeded.data.count} approved {parcelDetailsNeeded.data.count === 1 ? 'listing is' : 'listings are'}
         {' '}missing parcel details. Vendors can add them to enable delivery.
@@ -121,6 +137,10 @@ export function AdminCatalogue() {
         The parcel details count is unavailable.
       </p>}
       <div className="admin-table-tools vendor-review-tools">
+        <label>Search products
+          <input type="search" placeholder="Search products, stores or barcodes" value={search}
+            onChange={event => setSearch(event.target.value)} />
+        </label>
         <label>Product status
           <select value={status} onChange={event => setStatus(event.target.value)}>
             <option value="Pending approval">Pending approval</option><option value="Approved">Approved</option>
@@ -128,22 +148,42 @@ export function AdminCatalogue() {
             <option value="Archived">Archived</option><option value="">All statuses</option>
           </select>
         </label>
-        <button className="admin-button ghost small" type="button" onClick={() => void products.refetch()}>Refresh</button>
+        <label>Category
+          <select value={category} disabled={categories.isPending || categories.isError}
+            onChange={event => setCategory(event.target.value)}>
+            <option value="">All categories</option>
+            {categories.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        <button className="admin-button ghost small" type="button" onClick={() => {
+          void products.refetch()
+          void parcelDetailsNeeded.refetch()
+        }}>Refresh</button>
       </div>
+      {categories.isError && <p className="admin-message login-error" role="alert">
+        Categories could not be loaded, so category filtering is unavailable.
+      </p>}
       {groups.isError && <p className="admin-message login-error" role="alert">
         Product groups could not be loaded, so product matching is unavailable.
       </p>}
       {products.isPending && <p className="admin-message" role="status">Loading products…</p>}
       {products.isError && <p className="admin-message login-error" role="alert">{errorMessage}</p>}
-      <div className="admin-product-list">
-        {products.data?.map(product => <ProductReviewCard key={product.id} product={product}
-          groups={groups.data ?? []} groupsUnavailable={groups.isPending || groups.isError}
-          reason={reasons[product.id] ?? ''}
-          setReason={value => setReasons(current => ({ ...current, [product.id]: value }))}
-          onReview={approved => productReview(product, approved)}
-          onGroup={value => changeGroup(product, value)} pending={pending} />)}
-        {!products.isPending && products.data?.length === 0 && <p className="panel">No products in this status.</p>}
-      </div>
+      {products.data?.length === 200 && <p className="admin-message">Showing up to 200 products in this status. Search and category filters apply to these results.</p>}
+      {products.data && <div className="admin-table">
+        <div className="admin-table-scroll"><table>
+          <thead><tr><th>Product</th><th>Store</th><th>Price</th><th>Parcel</th><th>Updated</th><th>Group</th><th>Status</th><th>Review</th></tr></thead>
+          <tbody>{visibleProducts?.map(product => <ProductReviewRow key={product.id} product={product}
+            groups={groups.data ?? []} groupsUnavailable={groups.isPending || groups.isError}
+            onApprove={() => review.mutate({ product, approved: true, reason: null })}
+            onReject={() => { setMessage(''); setRejecting(product) }}
+            onGroup={value => changeGroup(product, value)} pending={pending || review.isPending} />)}</tbody>
+        </table></div>
+        {visibleProducts?.length === 0 && <p className="admin-message">No products match these filters.</p>}
+      </div>}
+      {rejecting && <RejectProductDialog product={rejecting} pending={review.isPending}
+        error={review.isError ? message : ''}
+        onClose={() => { setRejecting(null); setMessage(''); review.reset() }}
+        onConfirm={reason => review.mutate({ product: rejecting, approved: false, reason })} />}
     </section>}
 
     {tab === 'categories' && <section className="admin-catalogue-layout">
@@ -210,52 +250,75 @@ export function AdminCatalogue() {
   </section>
 }
 
-function ProductReviewCard({
-  product, groups, groupsUnavailable, reason, setReason, onReview, onGroup, pending,
+function ProductReviewRow({
+  product, groups, groupsUnavailable, onApprove, onReject, onGroup, pending,
 }: {
-  product: AdminCatalogueProduct; groups: AdminProductGroup[]; groupsUnavailable: boolean; reason: string;
-  setReason: (value: string) => void; onReview: (approved: boolean) => void;
+  product: AdminCatalogueProduct; groups: AdminProductGroup[]; groupsUnavailable: boolean;
+  onApprove: () => void; onReject: () => void;
   onGroup: (value: string) => void; pending: boolean
 }) {
-  return <article className="panel admin-product-card">
-    <div className="admin-product-heading">
-      {product.images[0] && <img src={product.images[0].url} alt="" />}
-      <div><span className={`status-pill ${product.status === 'Rejected' ? 'status-rejected' : ''}`}>{product.status}</span>
-        <h2>{product.name}</h2><p>{product.vendorName} · {product.storeName} · {product.categoryName}</p>
-        <p>SKU {product.sku}{product.gtin ? ` · GTIN ${product.gtin}` : ''} · R {product.price.toFixed(2)}</p>
-        <p>Parcel: {product.collectionOnly ? 'Collection only' : product.hasParcelDetails
-          ? `${product.weightKg} kg · ${product.packedLengthCm} × ${product.packedWidthCm} × ${product.packedHeightCm} cm`
-          : 'Missing'}</p>
+  return <tr>
+    <td><strong>{product.name}</strong><small>{product.categoryName} · SKU {product.sku} · {product.gtin || 'no barcode'}</small>
+      <div className="admin-product-images">
+        {product.images.map((image, index) => <a key={image.id} href={image.url} target="_blank" rel="noreferrer"
+          aria-label={`Open ${product.name} photo ${index + 1}`}>
+          <img src={image.url} alt="" />
+        </a>)}
+        {product.images.length === 0 && <small>No images uploaded.</small>}
       </div>
-    </div>
-    <div className="admin-product-images">
-      {product.images.map(image => <a key={image.id} href={image.url} target="_blank" rel="noreferrer">
-        <img src={image.url} alt={`${product.name} product`} />
-      </a>)}
-      {product.images.length === 0 && <p className="admin-muted">No images uploaded.</p>}
-    </div>
-    {product.suggestedProductGroupName &&
-      <p className="admin-suggestion">Exact GTIN match suggested: <strong>{product.suggestedProductGroupName}</strong></p>}
-    {product.status === 'Approved' && <label className="admin-group-select">Product group
+    </td>
+    <td>{product.storeName}<small>{product.vendorName}</small></td>
+    <td>R {product.price.toFixed(2)}</td>
+    <td>{product.collectionOnly ? 'Collection only' : product.hasParcelDetails
+      ? <>{product.weightKg} kg<small>{product.packedLengthCm} × {product.packedWidthCm} × {product.packedHeightCm} cm</small></>
+      : 'Missing'}</td>
+    <td>{new Date(product.updatedAt).toLocaleDateString()}</td>
+    <td>{product.status === 'Approved' ? <label className="admin-group-select"><span className="sr-only">Product group for {product.name}</span>
       <select value={product.productGroupId ?? ''} disabled={pending || groupsUnavailable}
         onChange={event => onGroup(event.target.value)}>
         <option value="">Not grouped</option>
         {groups.filter(group => group.categoryId === product.categoryId).map(group =>
           <option value={group.id} key={group.id}>{group.name}{group.gtin ? ` · ${group.gtin}` : ''}</option>)}
       </select>
-    </label>}
-    {product.status === 'Pending approval' && <div className="vendor-reject">
-      <label htmlFor={`catalogue-reason-${product.id}`}>Reason if rejecting</label>
-      <textarea id={`catalogue-reason-${product.id}`} minLength={10} maxLength={1000} value={reason}
-        onChange={event => setReason(event.target.value)} />
-      <div className="admin-product-actions">
-        <button className="admin-button" type="button" disabled={pending}
-          onClick={() => onReview(true)}>Approve and publish</button>
-        <button className="admin-button ghost" type="button" disabled={pending || reason.trim().length < 10}
-          onClick={() => onReview(false)}>Reject</button>
+    </label> : product.suggestedProductGroupName ? `Suggested: ${product.suggestedProductGroupName}` : 'n/a'}</td>
+    <td><span className={`admin-product-status ${product.status === 'Approved' ? 'approved' : product.status === 'Rejected' ? 'rejected' : 'waiting'}`}>{product.status}</span>
+      {product.reviewReason && <small className="admin-review-reason">{product.reviewReason}</small>}</td>
+    <td>{product.status === 'Pending approval' && <div className="admin-product-actions">
+      <button className="admin-button small" type="button" disabled={pending} onClick={onApprove} title={pending ? 'A catalogue action is in progress.' : undefined}
+        aria-label={`Approve ${product.name}`}>Approve</button>
+      <button className="admin-button ghost small" type="button" disabled={pending} onClick={onReject} title={pending ? 'A catalogue action is in progress.' : undefined}
+        aria-label={`Reject ${product.name}`}>Reject</button>
+    </div>}</td>
+  </tr>
+}
+
+function RejectProductDialog({ product, pending, error, onClose, onConfirm }: {
+  product: AdminCatalogueProduct; pending: boolean; error: string;
+  onClose: () => void; onConfirm: (reason: string) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [reason, setReason] = useState('')
+  useEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    return () => { if (element?.open) element.close() }
+  }, [])
+  return <dialog ref={dialog} className="admin-dialog" aria-labelledby="reject-product-title"
+    onCancel={event => { event.preventDefault(); if (!pending) onClose() }}>
+    <h2 id="reject-product-title">Reject “{product.name}”?</h2>
+    <p>The vendor sees this reason and can edit and resubmit.</p>
+    <form onSubmit={event => { event.preventDefault(); if (reason.trim().length >= 10) onConfirm(reason.trim()) }}>
+      <label className="login-field" htmlFor="reject-product-reason"><span>Reason shown to the vendor</span></label>
+      <textarea id="reject-product-reason" autoFocus maxLength={1000} value={reason}
+        onChange={event => setReason(event.target.value)} aria-describedby="reject-product-help" />
+      <p id="reject-product-help">Enter at least 10 characters.</p>
+      {error && <p className="login-error" role="alert">{error}</p>}
+      <div className="dialog-actions">
+        <button className="admin-button ghost" type="button" disabled={pending} onClick={onClose}>Cancel</button>
+        <button className="admin-button" type="submit" disabled={pending || reason.trim().length < 10}>Reject product</button>
       </div>
-    </div>}
-  </article>
+    </form>
+  </dialog>
 }
 
 function CategoryFields({

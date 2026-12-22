@@ -68,7 +68,7 @@ main header button { border: 1px solid var(--line-input); background: var(--surf
 .vendor-review { max-width: 1500px; }
 .vendor-review-tools { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 14px; }
 .vendor-review-tools label { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; }
-.vendor-review-tools select, .review-document-actions input { border: 1px solid var(--line-input); border-radius: var(--radius-input); background: var(--surface); color: var(--ink); padding: 8px 10px; font: inherit; }
+.vendor-review-tools select, .vendor-review-tools input, .review-document-actions input { border: 1px solid var(--line-input); border-radius: var(--radius-input); background: var(--surface); color: var(--ink); padding: 8px 10px; font: inherit; }
 .vendor-review-layout { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); align-items: start; gap: 16px; }
 .vendor-list table { width: 100%; }
 .vendor-select { border: 0; padding: 0; background: none; color: var(--orange-dark); font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
@@ -123,6 +123,12 @@ main header button { border: 1px solid var(--line-input); background: var(--surf
 .admin-product-images { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
 .admin-product-images img { width: 48px; height: 48px; object-fit: cover; border: 1px solid var(--line); border-radius: var(--radius-input); }
 .admin-product-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-product-status { display: inline-block; padding: 4px 8px; border-radius: var(--radius-pill); background: var(--orange-light); color: var(--orange-dark); font-size: 12px; font-weight: 700; }
+.admin-product-status.approved { background: var(--green-light); color: var(--green); }
+.admin-product-status.rejected { background: var(--red-light); color: var(--red); }
+.admin-table td .admin-review-reason { max-width: 220px; white-space: normal; overflow-wrap: anywhere; }
+.admin-catalogue .admin-group-select { margin-top: 0; }
+.admin-catalogue .vendor-review-tools { flex-wrap: wrap; }
 .admin-suggestion { padding: 10px; background: var(--orange-light); border-radius: var(--radius-input); font-size: 13px; }
 .admin-group-select { display: grid; gap: 6px; margin-top: 14px; font-size: 13px; font-weight: 700; }
 .admin-group-select select { width: 100%; padding: 9px; border: 1px solid var(--line-input); border-radius: var(--radius-input); font: inherit; }
