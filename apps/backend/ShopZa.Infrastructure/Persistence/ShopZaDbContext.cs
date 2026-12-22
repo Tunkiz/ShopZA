@@ -31,6 +31,8 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<VendorOrder> VendorOrders => Set<VendorOrder>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
     public DbSet<VendorRegistration> VendorRegistrations => Set<VendorRegistration>();
     public DbSet<Vendor> Vendors => Set<Vendor>();
     public DbSet<VendorUser> VendorUsers => Set<VendorUser>();
@@ -596,6 +598,41 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
                 .OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<VendorOrder>().WithMany().HasForeignKey(history => history.VendorOrderId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.ToTable("Payments", "payments", table =>
+                table.HasCheckConstraint("CK_Payments_PositiveAmount", "\"Amount\" > 0"));
+            entity.HasKey(payment => payment.Id);
+            entity.Property(payment => payment.Provider).HasMaxLength(80).IsRequired();
+            entity.Property(payment => payment.IdempotencyKey).HasMaxLength(200).IsRequired();
+            entity.Property(payment => payment.ProviderReference).HasMaxLength(200);
+            entity.Property(payment => payment.Amount).HasPrecision(12, 2);
+            entity.Property(payment => payment.Currency).HasMaxLength(3).IsRequired();
+            entity.Property(payment => payment.Status).HasMaxLength(40).IsRequired();
+            entity.Property(payment => payment.HostedPaymentUrl).HasMaxLength(2000);
+            entity.HasIndex(payment => payment.IdempotencyKey).IsUnique();
+            entity.HasIndex(payment => new { payment.Provider, payment.ProviderReference })
+                .IsUnique().HasFilter("\"ProviderReference\" IS NOT NULL");
+            entity.HasIndex(payment => new { payment.OrderId, payment.CreatedAt });
+            entity.HasOne<Order>().WithMany().HasForeignKey(payment => payment.OrderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<WebhookEvent>(entity =>
+        {
+            entity.ToTable("WebhookEvents", "payments");
+            entity.HasKey(webhookEvent => webhookEvent.Id);
+            entity.Property(webhookEvent => webhookEvent.Provider).HasMaxLength(80).IsRequired();
+            entity.Property(webhookEvent => webhookEvent.ProviderEventId).HasMaxLength(200);
+            entity.Property(webhookEvent => webhookEvent.PayloadHash).HasMaxLength(128).IsRequired();
+            entity.Property(webhookEvent => webhookEvent.EventType).HasMaxLength(200).IsRequired();
+            entity.Property(webhookEvent => webhookEvent.Payload).HasColumnType("jsonb").IsRequired();
+            entity.Property(webhookEvent => webhookEvent.ProcessingError).HasMaxLength(1000);
+            entity.HasIndex(webhookEvent => new { webhookEvent.Provider, webhookEvent.ProviderEventId })
+                .IsUnique().HasFilter("\"ProviderEventId\" IS NOT NULL");
+            entity.HasIndex(webhookEvent => new { webhookEvent.Provider, webhookEvent.PayloadHash })
+                .IsUnique().HasFilter("\"ProviderEventId\" IS NULL");
+            entity.HasIndex(webhookEvent => new { webhookEvent.ProcessedAt, webhookEvent.ReceivedAt });
         });
     }
 }

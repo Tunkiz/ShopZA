@@ -43,6 +43,8 @@ Confirmation is customer-authenticated and idempotent. It revalidates the quote,
 
 The payment provider is Paystack with provider-native splits ([ADR-0012](../decisions/0012-payment-model-and-provider.md)); the flow below is provider-neutral so it does not change if the provider does. The browser redirect never marks an order paid; only a verified provider notification, or reconciliation, does.
 
+The Phase 7 persistence foundation adds payment records with idempotency keys and a webhook inbox de-duplicated by provider event ID or payload hash. It does not initiate payments or process webhook state transitions. Provider split/allocation, refund and reconciliation behavior remains gated on the written provider and commission confirmations; unverified notifications must never advance orders.
+
 ```mermaid
 sequenceDiagram
   autonumber
