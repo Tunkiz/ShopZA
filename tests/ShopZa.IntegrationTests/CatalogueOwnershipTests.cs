@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ShopZa.Application.Catalogue;
+using ShopZa.Application.Vendors;
 using ShopZa.Contracts.Catalogue;
+using ShopZa.Contracts.Vendors;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
 
@@ -78,6 +80,34 @@ public sealed class CatalogueOwnershipTests
                 Status = "Active"
             });
         await db.SaveChangesAsync();
+
+        var documentId = Guid.NewGuid();
+        db.VendorDocuments.Add(new VendorDocument
+        {
+            Id = documentId,
+            VendorId = ownerVendorId,
+            DocumentType = "BusinessRegistration",
+            StorageReference = "unreachable",
+            FileName = "registration.pdf",
+            ContentType = "application/pdf",
+            SizeBytes = 10,
+            VerificationStatus = "Pending",
+            SubmittedAt = now
+        });
+        await db.SaveChangesAsync();
+
+        var onboarding = scope.ServiceProvider.GetRequiredService<IVendorOnboardingService>();
+        var otherApplication = await onboarding.GetMyApplicationAsync(otherOwner.Id, CancellationToken.None);
+        Assert.NotNull(otherApplication);
+        Assert.Equal("Other Vendor", otherApplication.BusinessName);
+        Assert.Empty(otherApplication.Documents);
+        Assert.Null(await onboarding.OpenDocumentAsync(otherOwner.Id, null, documentId, CancellationToken.None));
+        var foreignStoreRequest = new VendorStoreRequest(
+            "Foreign Store", "2 Test Road", "Johannesburg", "Gauteng", null, "+27115550101",
+            "Food", true, new Dictionary<string, StoreOpeningHours>(),
+            [new StoreServiceAreaRequest("City", "Johannesburg")]);
+        Assert.Null(await onboarding.UpdateStoreAsync(
+            otherOwner.Id, storeId, foreignStoreRequest, CancellationToken.None));
 
         var catalogue = scope.ServiceProvider.GetRequiredService<ICatalogueService>();
         var request = new ProductSaveRequest(
