@@ -118,6 +118,7 @@ public sealed class VendorOnboardingTests
                 Assert.NotNull(ownerDocument);
                 await ownerDocument.Content.DisposeAsync();
                 Assert.Null(await onboarding.OpenDocumentAsync(staff.Id, null, documentId, CancellationToken.None));
+                Assert.Null(await onboarding.OpenDocumentAsync(null, null, documentId, CancellationToken.None));
             }
 
             using var submit = await client.PostAsJsonAsync("/api/v1/vendors/me/submit",

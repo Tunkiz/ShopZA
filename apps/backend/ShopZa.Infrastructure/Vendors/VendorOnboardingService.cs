@@ -216,6 +216,7 @@ public sealed class VendorOnboardingService(
     public async Task<VendorDocumentFile?> OpenDocumentAsync(
         Guid? ownerUserId, Guid? vendorId, Guid documentId, CancellationToken cancellationToken)
     {
+        if (ownerUserId is null && vendorId is null) return null;
         var document = await db.VendorDocuments.AsNoTracking().SingleOrDefaultAsync(item =>
             item.Id == documentId && (vendorId == null || item.VendorId == vendorId), cancellationToken);
         if (document is null) return null;
