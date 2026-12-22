@@ -151,5 +151,6 @@ This review remains a snapshot of `main` at `259fa55`. Subsequent code status:
 | S5 | `feature/phase-11-security-scanning` adds least-privilege CI permissions, pinned actions, CodeQL, TruffleHog, Dependabot, and NuGet/npm vulnerability audits. Branch protection and required checks remain an administrator setting. |
 | S11 | `feature/phase-11-pinned-images` pins .NET SDK/runtime and PostgreSQL images to current patch tags and verified OCI digests; Dependabot tracks Docker updates. |
 | S12 (NuGet) | `dotnet list ... package --vulnerable --include-transitive` reported no vulnerable packages from the current sources. |
+| S12 (object-level access) | `VendorOnboardingTests` checks cross-vendor application, document, and store access over HTTP; `CatalogueOwnershipTests` checks cross-vendor product, image, and inventory access. Existing customer profile/session and admin access tests cover their respective boundaries. |
 
-S2, S6-S7, S10, and the S12 object-level access review remain open; completing these code slices does not make the system production-ready.
+S2, S6-S7, and S10 remain open; completing these code slices does not make the system production-ready.
