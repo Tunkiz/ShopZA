@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ShopZa.Application.Inventory;
+using ShopZa.Contracts.Inventory;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Inventory;
 using ShopZa.Infrastructure.Persistence;
