@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ShopZa.Application.Inventory;
 using ShopZa.Application.Shopping;
+using ShopZa.Contracts.Inventory;
 using ShopZa.Contracts.Shopping;
 using ShopZa.Infrastructure.Persistence;
 
