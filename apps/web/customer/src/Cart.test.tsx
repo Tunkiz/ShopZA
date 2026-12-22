@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { CartPage } from './Cart'
+import { addCartItem, getCart, mergeGuestCart } from './cart-api'
 
 afterEach(() => {
   cleanup()
@@ -87,4 +88,63 @@ it('updates quantity with the cart controls and prevents concurrent updates', as
   finishUpdate(Response.json(cart(2)))
   await waitFor(() => expect((screen.getByRole('spinbutton', { name: 'Quantity of Apples' }) as HTMLInputElement).value).toBe('2'))
   expect(decrease.disabled).toBe(false)
+})
+
+it('does not restore a merged guest token from delayed cart responses', async () => {
+  localStorage.setItem('shopza.guestCartToken', 'guest-token')
+  let finishGet: (value: Response) => void = () => { throw new Error('Cart fetch was not started') }
+  const pendingGet = new Promise<Response>(resolve => { finishGet = resolve })
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url === '/api/v1/carts/me') return pendingGet
+    if (url === '/api/v1/auth/antiforgery') return Response.json({ token: 'csrf-token' })
+    if (url === '/api/v1/carts/me/merge') return Response.json({
+      id: 'customer-cart', guestCartToken: null, stores: [], subtotal: 0, itemCount: 0,
+    })
+    throw new Error(`Unexpected request: ${url}`)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  const get = getCart()
+  await mergeGuestCart()
+  expect(localStorage.getItem('shopza.guestCartToken')).toBeNull()
+  const guestCart = { id: 'guest-cart', guestCartToken: 'guest-token', stores: [], subtotal: 0, itemCount: 1 }
+  finishGet(Response.json(guestCart))
+  await get
+  expect(localStorage.getItem('shopza.guestCartToken')).toBeNull()
+})
+
+it('uses the newly created guest cart for concurrent additions', async () => {
+  let finishFirst: (value: Response) => void = () => { throw new Error('First add was not started') }
+  const pendingFirst = new Promise<Response>(resolve => { finishFirst = resolve })
+  const tokens: (string | null)[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
+    if (url === '/api/v1/auth/antiforgery') return Response.json({ token: 'csrf-token' })
+    if (url === '/api/v1/carts/me/items') {
+      tokens.push(new Headers(options?.headers).get('X-ShopZa-Cart-Token'))
+      if (tokens.length === 1) return pendingFirst
+      return Response.json({ id: 'guest-cart', guestCartToken: 'guest-token', stores: [], subtotal: 0, itemCount: 2 })
+    }
+    throw new Error(`Unexpected request: ${url}`)
+  }))
+  const first = addCartItem('first')
+  const second = addCartItem('second')
+  await waitFor(() => expect(tokens).toEqual([null]))
+  finishFirst(Response.json({ id: 'guest-cart', guestCartToken: 'guest-token', stores: [], subtotal: 0, itemCount: 1 }))
+  const results = await Promise.all([first, second])
+  expect(tokens).toEqual([null, 'guest-token'])
+  expect(results[1].itemCount).toBe(2)
+})
+
+it('continues processing cart mutations after a failed request', async () => {
+  let attempts = 0
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/v1/auth/antiforgery') return Response.json({ token: 'csrf-token' })
+    if (url === '/api/v1/carts/me/items') return ++attempts === 1
+      ? Response.json({ title: 'Out of stock' }, { status: 409 })
+      : Response.json({ id: 'guest-cart', guestCartToken: 'guest-token', stores: [], subtotal: 0, itemCount: 1 })
+    throw new Error(`Unexpected request: ${url}`)
+  }))
+  const first = addCartItem('first')
+  const second = addCartItem('second')
+  await expect(first).rejects.toThrow('Out of stock')
+  expect((await second).itemCount).toBe(1)
 })

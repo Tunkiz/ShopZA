@@ -62,7 +62,7 @@ it('requests per-store delivery quotes and supports collection when delivery is 
   await user.type(await screen.findByLabelText('Delivery city'), 'Johannesburg')
   await user.type(screen.getByLabelText('Province'), 'Gauteng')
   await user.click(screen.getByRole('button', { name: 'Get delivery price' }))
-  expect(await screen.findAllByText('A delivery price is not available yet.')).toHaveLength(2)
+  expect(await screen.findAllByText('A delivery price is not available yet.')).toHaveLength(1)
   expect(screen.queryByText(/^VAT$/i)).toBeNull()
   expect(screen.getByText(/Prices include VAT/)).toBeTruthy()
   expect(screen.getByText('A delivery price is unavailable. Choose collection or try again later.')).toBeTruthy()

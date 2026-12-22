@@ -271,6 +271,14 @@ public sealed class CatalogueTests
                 using var publicImage = await client.GetAsync($"/api/v1/products/{productId}/images/{imageId}");
                 Assert.Equal(HttpStatusCode.OK, publicImage.StatusCode);
 
+                var storedImagePath = Path.Combine(storagePath, await db.ProductImages.Where(item => item.Id == imageId)
+                    .Select(item => item.StorageReference).SingleAsync());
+                var storedImageBytes = await File.ReadAllBytesAsync(storedImagePath);
+                File.Delete(storedImagePath);
+                using var missingFileImage = await client.GetAsync($"/api/v1/products/{productId}/images/{imageId}");
+                Assert.Equal(HttpStatusCode.NotFound, missingFileImage.StatusCode);
+                await File.WriteAllBytesAsync(storedImagePath, storedImageBytes);
+
                 var inventoryId = await scope.ServiceProvider.GetRequiredService<ShopZaDbContext>()
                     .InventoryItems.Where(item => item.ProductId == productId)
                     .Select(item => item.Id).SingleAsync();

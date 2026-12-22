@@ -54,13 +54,20 @@ public sealed class ProductImageStorage
         return (reference, buffer.Length);
     }
 
-    public Task<Stream> OpenReadAsync(string reference)
+    public Task<Stream?> OpenReadAsync(string reference)
     {
         if (!Guid.TryParseExact(reference, "N", out _))
             throw new InvalidDataException("The stored image reference is invalid.");
-        Stream file = new FileStream(Path.Combine(rootPath, reference), FileMode.Open, FileAccess.Read,
-            FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        return Task.FromResult(file);
+        try
+        {
+            Stream file = new FileStream(Path.Combine(rootPath, reference), FileMode.Open, FileAccess.Read,
+                FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            return Task.FromResult<Stream?>(file);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return Task.FromResult<Stream?>(null);
+        }
     }
 
     public Task DeleteAsync(string reference)

@@ -99,10 +99,10 @@ export function CheckoutPage() {
                 </p>)}
                 <p>{quote.data.fulfilmentMethod === 'Collection' ? 'Collection' : 'Delivery'}
                   <span>{store.deliveryFee === null
-                    ? store.unavailableReason ?? 'Not available'
+                    ? 'Not available'
                     : money.format(store.deliveryFee)}</span>
                 </p>
-                {!store.available && <p className="form-error" role="alert">{store.unavailableReason}</p>}
+                {!store.available && <p className="form-error" role="alert">{store.unavailableReason ?? 'This option is not available.'}</p>}
               </div>)}
               <div className="checkout-total"><strong>Items</strong><strong>{money.format(quote.data.itemSubtotal)}</strong></div>
               {quote.data.grandTotal !== null

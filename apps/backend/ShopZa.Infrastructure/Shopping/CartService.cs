@@ -9,6 +9,7 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
 {
     public async Task<CartResult> GetAsync(Guid? customerId, string? guestCartToken, CancellationToken cancellationToken)
     {
+        guestCartToken = customerId.HasValue ? null : guestCartToken;
         var cart = await FindCartAsync(customerId, guestCartToken, cancellationToken);
         return cart is null
             ? new CartResult(new CartResponse(Guid.Empty, guestCartToken, [], 0m, 0), null)
@@ -17,6 +18,7 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
 
     public async Task<CartResult> AddAsync(Guid? customerId, string? guestCartToken, AddCartItemRequest request, CancellationToken cancellationToken)
     {
+        guestCartToken = customerId.HasValue ? null : guestCartToken;
         if (request.Quantity <= 0)
             return new CartResult(null, CartFailure.InvalidQuantity);
 
@@ -86,6 +88,7 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
 
     public async Task<CartResult> UpdateAsync(Guid? customerId, string? guestCartToken, Guid cartItemId, UpdateCartItemRequest request, CancellationToken cancellationToken)
     {
+        guestCartToken = customerId.HasValue ? null : guestCartToken;
         if (request.Quantity <= 0)
             return new CartResult(null, CartFailure.InvalidQuantity);
 
@@ -110,6 +113,7 @@ public sealed class CartService(ShopZaDbContext db) : ICartService
 
     public async Task<CartResult> RemoveAsync(Guid? customerId, string? guestCartToken, Guid cartItemId, CancellationToken cancellationToken)
     {
+        guestCartToken = customerId.HasValue ? null : guestCartToken;
         var cart = await FindCartAsync(customerId, guestCartToken, cancellationToken);
         var item = cart?.Items.SingleOrDefault(entry => entry.Id == cartItemId);
         if (cart is null || item is null)
