@@ -473,7 +473,7 @@ Module: **Orders** · Schema: `orders` · Specification: section 6.5
 | `VendorOrderId` | nullable (exactly one of OrderId and VendorOrderId must be set; enforce with a CHECK constraint) | `orders.VendorOrders` |
 | `PreviousStatus` |  |  |
 | `NewStatus` |  |  |
-| `ChangedBy` |  |  |
+| `ChangedBy` | nullable for system-originated status updates |  |
 | `Reason` |  |  |
 | `CreatedAt` |  |  |
 

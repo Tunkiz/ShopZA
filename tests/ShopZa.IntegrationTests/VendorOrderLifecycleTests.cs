@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using ShopZa.Application.Deliveries;
 using ShopZa.Application.Vendors;
+using ShopZa.Infrastructure.Deliveries;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
 using ShopZa.Infrastructure.Vendors;
@@ -9,6 +11,122 @@ namespace ShopZa.IntegrationTests;
 [Collection("PostgreSql")]
 public sealed class VendorOrderLifecycleTests
 {
+    [PostgreSqlFact]
+    public async Task VerifiedDeliveryUpdatesAdvanceCourierOrdersAndAreIdempotent()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")
+            ?? throw new InvalidOperationException("SHOPZA_TEST_CONNECTION is required for this test.");
+        var options = new DbContextOptionsBuilder<ShopZaDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+        var fixture = await SeedAsync(options, courierStatus: "ReadyForCollection");
+
+        try
+        {
+            await using (var db = new ShopZaDbContext(options))
+            {
+                var service = new DeliveryStatusService(db, TimeProvider.System);
+                Assert.Equal(DeliveryStatusFailure.InvalidRequest,
+                    (await service.ApplyVerifiedUpdateAsync(
+                        Guid.Empty, VerifiedDeliveryUpdate.CourierCollected,
+                        CancellationToken.None)).Failure);
+                Assert.Equal(DeliveryStatusFailure.InvalidState,
+                    (await service.ApplyVerifiedUpdateAsync(
+                        fixture.CollectionVendorOrderId, VerifiedDeliveryUpdate.CourierCollected,
+                        CancellationToken.None)).Failure);
+                Assert.Equal(DeliveryStatusFailure.InvalidState,
+                    (await service.ApplyVerifiedUpdateAsync(
+                        fixture.CourierVendorOrderId, VerifiedDeliveryUpdate.Delivered,
+                        CancellationToken.None)).Failure);
+
+                Assert.Null((await service.ApplyVerifiedUpdateAsync(
+                    fixture.CourierVendorOrderId, VerifiedDeliveryUpdate.CourierCollected,
+                    CancellationToken.None)).Failure);
+                Assert.Null((await service.ApplyVerifiedUpdateAsync(
+                    fixture.CourierVendorOrderId, VerifiedDeliveryUpdate.CourierCollected,
+                    CancellationToken.None)).Failure);
+                Assert.Null((await service.ApplyVerifiedUpdateAsync(
+                    fixture.CourierVendorOrderId, VerifiedDeliveryUpdate.OutForDelivery,
+                    CancellationToken.None)).Failure);
+                Assert.Null((await service.ApplyVerifiedUpdateAsync(
+                    fixture.CourierVendorOrderId, VerifiedDeliveryUpdate.Delivered,
+                    CancellationToken.None)).Failure);
+                Assert.Null((await service.ApplyVerifiedUpdateAsync(
+                    fixture.CourierVendorOrderId, VerifiedDeliveryUpdate.Delivered,
+                    CancellationToken.None)).Failure);
+                Assert.Equal(DeliveryStatusFailure.InvalidState,
+                    (await service.ApplyVerifiedUpdateAsync(
+                        fixture.CourierVendorOrderId, VerifiedDeliveryUpdate.DeliveryFailed,
+                        CancellationToken.None)).Failure);
+            }
+
+            await using (var verify = new ShopZaDbContext(options))
+            {
+                Assert.Equal("Delivered", await verify.VendorOrders
+                    .Where(item => item.Id == fixture.CourierVendorOrderId)
+                    .Select(item => item.Status).SingleAsync());
+                Assert.Equal("AwaitingVendorAcceptance", await verify.VendorOrders
+                    .Where(item => item.Id == fixture.CollectionVendorOrderId)
+                    .Select(item => item.Status).SingleAsync());
+                Assert.Equal(5, await verify.OrderStatusHistory
+                    .CountAsync(item => item.VendorOrderId == fixture.CourierVendorOrderId ||
+                        item.VendorOrderId == fixture.CollectionVendorOrderId));
+                Assert.Equal(3, await verify.OrderStatusHistory
+                    .CountAsync(item => item.VendorOrderId == fixture.CourierVendorOrderId &&
+                        item.ChangedBy == null));
+                var outboxMessages = await verify.OutboxMessages
+                    .Where(item => item.Type == "VendorOrderStatusChanged")
+                    .ToListAsync();
+                Assert.Equal(3, outboxMessages.Count(item =>
+                    item.Payload.Contains(fixture.CourierVendorOrderId.ToString())));
+            }
+        }
+        finally
+        {
+            await CleanupAsync(options, fixture);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task VerifiedDeliveryFailureIsRecordedForCourierOrders()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")
+            ?? throw new InvalidOperationException("SHOPZA_TEST_CONNECTION is required for this test.");
+        var options = new DbContextOptionsBuilder<ShopZaDbContext>()
+            .UseNpgsql(connectionString)
+            .Options;
+        var fixture = await SeedAsync(options, courierStatus: "ReadyForCollection");
+
+        try
+        {
+            await using (var db = new ShopZaDbContext(options))
+            {
+                var service = new DeliveryStatusService(db, TimeProvider.System);
+                Assert.Null((await service.ApplyVerifiedUpdateAsync(
+                    fixture.CourierVendorOrderId, VerifiedDeliveryUpdate.CourierCollected,
+                    CancellationToken.None)).Failure);
+                Assert.Null((await service.ApplyVerifiedUpdateAsync(
+                    fixture.CourierVendorOrderId, VerifiedDeliveryUpdate.OutForDelivery,
+                    CancellationToken.None)).Failure);
+                Assert.Null((await service.ApplyVerifiedUpdateAsync(
+                    fixture.CourierVendorOrderId, VerifiedDeliveryUpdate.DeliveryFailed,
+                    CancellationToken.None)).Failure);
+            }
+
+            await using var verify = new ShopZaDbContext(options);
+            Assert.Equal("DeliveryFailed", await verify.VendorOrders
+                .Where(item => item.Id == fixture.CourierVendorOrderId)
+                .Select(item => item.Status).SingleAsync());
+            Assert.Equal(3, await verify.OrderStatusHistory
+                .CountAsync(item => item.VendorOrderId == fixture.CourierVendorOrderId &&
+                    item.ChangedBy == null));
+        }
+        finally
+        {
+            await CleanupAsync(options, fixture);
+        }
+    }
+
     [PostgreSqlFact]
     public async Task VendorsCanAdvanceOnlyTheirOwnOrdersThroughAllowedTransitions()
     {
@@ -107,7 +225,8 @@ public sealed class VendorOrderLifecycleTests
     }
 
     private static async Task<VendorOrderFixture> SeedAsync(
-        DbContextOptions<ShopZaDbContext> options)
+        DbContextOptions<ShopZaDbContext> options,
+        string courierStatus = "AwaitingVendorAcceptance")
     {
         await using var db = new ShopZaDbContext(options);
         await db.Database.MigrateAsync();
@@ -148,10 +267,10 @@ public sealed class VendorOrderLifecycleTests
             NewVendorOrder(collectionVendorOrderId, orderId, firstVendorId, firstStoreId,
                 "SZ-TEST-A", "StoreCollection", now),
             NewVendorOrder(courierVendorOrderId, orderId, secondVendorId, secondStoreId,
-                "SZ-TEST-B", "Courier", now));
+                "SZ-TEST-B", "Courier", now, courierStatus));
         db.OrderStatusHistory.AddRange(
             NewHistory(collectionVendorOrderId, firstUserId, now),
-            NewHistory(courierVendorOrderId, secondUserId, now));
+            NewHistory(courierVendorOrderId, secondUserId, now, courierStatus));
         await db.SaveChangesAsync();
 
         return new VendorOrderFixture(
@@ -220,7 +339,8 @@ public sealed class VendorOrderLifecycleTests
 
     private static VendorOrder NewVendorOrder(
         Guid id, Guid orderId, Guid vendorId, Guid storeId,
-        string number, string deliveryMethod, DateTimeOffset now) => new()
+        string number, string deliveryMethod, DateTimeOffset now,
+        string status = "AwaitingVendorAcceptance") => new()
     {
         Id = id,
         OrderId = orderId,
@@ -230,17 +350,19 @@ public sealed class VendorOrderLifecycleTests
         Subtotal = 100m,
         DeliveryFee = 0m,
         DeliveryMethod = deliveryMethod,
-        Status = "AwaitingVendorAcceptance",
+        Status = status,
         CreatedAt = now,
         UpdatedAt = now
     };
 
-    private static OrderStatusHistory NewHistory(Guid vendorOrderId, Guid userId, DateTimeOffset now) => new()
+    private static OrderStatusHistory NewHistory(
+        Guid vendorOrderId, Guid userId, DateTimeOffset now,
+        string status = "AwaitingVendorAcceptance") => new()
     {
         Id = Guid.CreateVersion7(),
         VendorOrderId = vendorOrderId,
         PreviousStatus = null,
-        NewStatus = "AwaitingVendorAcceptance",
+        NewStatus = status,
         ChangedBy = userId,
         CreatedAt = now
     };

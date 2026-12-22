@@ -118,6 +118,8 @@ The transition table with actors is in specification section 3.12 and stays the 
 
 The vendor order API lists only orders belonging to the authenticated, approved vendor. Each action locks the vendor order, validates the documented transition, records immutable status history and writes `VendorOrderStatusChanged` to the outbox in one transaction. Vendors can confirm collection only for `StoreCollection`; courier delivery statuses remain owned by delivery events. The customer and commission amounts are not exposed in this API.
 
+The delivery lifecycle boundary applies only normalized, verified updates to `Courier` vendor orders: courier collection, out-for-delivery, delivery completion or delivery failure. Repeated updates for the current status are no-ops, while invalid transitions are rejected. Each accepted change writes status history (with no user actor for system updates) and a `VendorOrderStatusChanged` outbox event atomically. A future provider adapter must verify and de-duplicate its webhook before calling this boundary; no Bob Go API, payload, booking, quote or tracking behavior is assumed while C7 remains open.
+
 ## 4. Parent order status (derived)
 
 Never set directly. Computed from payment state and vendor order statuses:

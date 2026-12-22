@@ -980,7 +980,7 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("ChangedBy")
+                    b.Property<Guid?>("ChangedBy")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
