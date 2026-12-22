@@ -116,6 +116,8 @@ stateDiagram-v2
 
 The transition table with actors is in specification section 3.12 and stays the contract; this diagram is the same table drawn out. It follows D20 (payment first, then acceptance) and D25 (refunds by an administrator after delivery in the first release).
 
+The vendor order API lists only orders belonging to the authenticated, approved vendor. Each action locks the vendor order, validates the documented transition, records immutable status history and writes `VendorOrderStatusChanged` to the outbox in one transaction. Vendors can confirm collection only for `StoreCollection`; courier delivery statuses remain owned by delivery events. The customer and commission amounts are not exposed in this API.
+
 ## 4. Parent order status (derived)
 
 Never set directly. Computed from payment state and vendor order statuses:

@@ -335,6 +335,7 @@ builder.Services.AddScoped<IVendorOnboardingIdentity, VendorOnboardingIdentity>(
 builder.Services.AddScoped<IVendorOnboardingService, VendorOnboardingService>();
 builder.Services.AddSingleton<VendorDocumentStorage>();
 builder.Services.AddScoped<ICatalogueService, CatalogueService>();
+builder.Services.AddScoped<IVendorOrderService, VendorOrderService>();
 builder.Services.AddScoped<IDiscoveryService, DiscoveryService>();
 builder.Services.AddSingleton<ProductImageStorage>();
 builder.Services.AddScoped<IAdminBootstrapService, AdminBootstrapService>();

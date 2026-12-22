@@ -14,7 +14,7 @@ type Registration = {
 }
 type RequestData = { email: string; password: string } | { email: string } |
   { userId: string; token: string; password: string } | { userId: string; token: string } | Registration |
-  { code: string } | { password: string }
+  { code: string } | { password: string } | { reason: string }
 
 export async function post(path: string, data?: RequestData, expectedStatus: number | number[] = 204) {
   return write(`/api/v1/vendors/auth/${path}`, data, expectedStatus)
@@ -195,3 +195,77 @@ export async function uploadVendorProductImage(id: string, file: File) {
 export const updateVendorInventory = (
   id: string, data: { physicalQuantity: number; price: number; reason: string },
 ) => write(`/api/v1/vendors/me/inventory/${encodeURIComponent(id)}`, data, 204, 'PUT')
+
+export type VendorOrderStatus =
+  | 'PendingPayment' | 'PaymentFailed' | 'AwaitingVendorAcceptance' | 'Accepted'
+  | 'Preparing' | 'ReadyForCollection' | 'Collected' | 'OutForDelivery'
+  | 'Delivered' | 'DeliveryFailed' | 'Rejected' | 'Cancelled' | 'RefundPending' | 'Refunded'
+
+export type VendorOrderSummary = {
+  vendorOrderId: string
+  vendorOrderNumber: string
+  orderNumber: string
+  storeName: string
+  deliveryMethod: string
+  status: VendorOrderStatus
+  subtotal: number
+  createdAt: string
+}
+
+export type VendorOrderList = {
+  items: VendorOrderSummary[]
+  page: number
+  pageSize: number
+  totalCount: number
+}
+
+export type VendorOrder = VendorOrderSummary & {
+  storeId: string
+  deliveryFee: number
+  acceptanceDeadline: string | null
+  items: {
+    productName: string
+    sku: string | null
+    quantity: number
+    unitPrice: number
+    lineTotal: number
+    variantSnapshot: string | null
+  }[]
+  history: {
+    previousStatus: VendorOrderStatus | null
+    newStatus: VendorOrderStatus
+    reason: string | null
+    createdAt: string
+  }[]
+}
+
+export type VendorOrderAction = 'accept' | 'reject' | 'preparing' | 'ready' | 'collected' | 'cancel'
+
+async function getVendorOrdersJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(path, {
+    credentials: 'same-origin', cache: 'no-store', signal,
+  })
+  if (!response.ok) throw new ApiError(response.status)
+  return await response.json() as T
+}
+
+export function getVendorOrders(status?: VendorOrderStatus, page = 1, signal?: AbortSignal) {
+  const query = new URLSearchParams()
+  if (status) query.set('status', status)
+  if (page > 1) query.set('page', String(page))
+  const queryString = query.toString()
+  return getVendorOrdersJson<VendorOrderList>(
+    `/api/v1/vendors/me/orders${queryString ? `?${queryString}` : ''}`, signal,
+  )
+}
+
+export function getVendorOrder(id: string, signal?: AbortSignal) {
+  return getVendorOrdersJson<VendorOrder>(
+    `/api/v1/vendors/me/orders/${encodeURIComponent(id)}`, signal,
+  )
+}
+
+export function performVendorOrderAction(id: string, action: VendorOrderAction, reason?: string) {
+  const body = action === 'reject' || action === 'cancel' ? { reason: reason ?? '' } : undefined
+  return write(`/api/v1/vendors/me/orders/${encodeURIComponent(id)}/${action}`, body, 204)
+}

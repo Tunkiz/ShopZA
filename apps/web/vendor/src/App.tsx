@@ -6,6 +6,7 @@ import { VendorRegistration } from './VendorRegistration'
 import { VendorMfaSetup } from './VendorMfaSetup'
 import { VendorOnboarding } from './VendorOnboarding'
 import { VendorCatalogue } from './VendorCatalogue'
+import { VendorOrders } from './VendorOrders'
 
 function App() {
   if (window.location.pathname === '/forgot-password' || window.location.pathname === '/reset-password')
@@ -137,11 +138,16 @@ function VendorApp() {
       <nav aria-label="Vendor navigation">
         <a className={window.location.pathname === '/' ? 'active' : ''} href="/">Application and stores</a>
         <a className={window.location.pathname === '/products' ? 'active' : ''} href="/products">Products and inventory</a>
-        <span aria-disabled="true" title="Available after onboarding">Orders</span>
+        <a className={window.location.pathname.startsWith('/orders') ? 'active' : ''} href="/orders">Orders</a>
       </nav>
     </aside>
     <main>
-      {window.location.pathname === '/products'
+      {window.location.pathname === '/orders' || /^\/orders\/[^/]+$/.test(window.location.pathname)
+        ? <VendorOrders orderId={window.location.pathname === '/orders' ? undefined :
+          decodeURIComponent(window.location.pathname.slice('/orders/'.length))}
+          onSignOut={() => { void signOut() }} onMfaSetup={() => setSetup(true)}
+          pending={pending} signOutError={error} />
+        : window.location.pathname === '/products'
         ? <VendorCatalogue onSignOut={() => { void signOut() }} onMfaSetup={() => setSetup(true)}
           pending={pending} signOutError={error} />
         : <VendorOnboarding onSignOut={() => { void signOut() }} onMfaSetup={() => setSetup(true)}
