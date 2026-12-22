@@ -310,6 +310,7 @@ var dataProtection = builder.Services.AddDataProtection()
     .PersistKeysToDbContext<ShopZaDbContext>();
 if (!builder.Environment.IsDevelopment())
 {
+    ProductionConfigurationValidator.Validate(builder.Configuration);
     _ = SmtpVerificationEmailSender.GetSettings(builder.Configuration, builder.Environment);
     var certificatePath = builder.Configuration["DataProtection:CertificatePath"];
     if (string.IsNullOrWhiteSpace(certificatePath))

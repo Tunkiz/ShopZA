@@ -136,3 +136,18 @@ Severity is my judgement of risk if the code were deployed as it is.
 ## 5. Retest
 
 After the fixes, re-run: the build and all tests, `dotnet list package --vulnerable --include-transitive`, `npm audit` in each web app, the secret scan, and a check of the response headers on a running QA server.
+
+## 6. Follow-up status
+
+This review remains a snapshot of `main` at `259fa55`. Subsequent code status:
+
+| Finding | Follow-up |
+|---|---|
+| S1 | Trusted forwarded headers are configured from `ReverseProxy:TrustedNetworks` and applied before the rate limiter. |
+| S3 | The API container runs as the non-root `$APP_UID`. |
+| S4 | `feature/phase-11-security-basics` moves the development connection string out of base settings and rejects a missing or `shopza_dev` production connection string. |
+| S8 | `feature/phase-11-security-basics` uses an explicit development host list and rejects missing or wildcard production hosts; deployment must provide its real host names. |
+| S9 | `feature/phase-11-security-basics` removes the public weather template endpoint and its sample request. |
+| S12 (NuGet) | `dotnet list ... package --vulnerable --include-transitive` reported no vulnerable packages from the current sources. |
+
+S2, S5-S7, S10-S11, and the S12 object-level access review remain open; completing this code slice does not make the system production-ready.
