@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { getDiscoveryHome } from './discovery-api'
 import { useMarketplaceLocation } from './MarketplaceLocationContext'
-import { ProductGrid, StoreGrid } from './MarketplaceComponents'
+import { ProductArtwork, ProductGrid, StoreGrid } from './MarketplaceComponents'
 
 export function MarketplaceHome() {
   const { location } = useMarketplaceLocation()
@@ -17,7 +17,11 @@ export function MarketplaceHome() {
     <button className="button ghost" type="button" onClick={() => { void home.refetch() }}>Try again</button>
   </section>
 
-  const heroProducts = home.data.popularProducts.filter(product => product.images.length > 0).slice(0, 3)
+  const picturedProducts = [...home.data.popularProducts, ...home.data.recentProducts, ...home.data.deals]
+    .filter(product => product.images.length > 0)
+  const heroProducts = picturedProducts
+    .filter((product, index) => picturedProducts.findIndex(other => other.id === product.id) === index)
+    .slice(0, 5)
   return <div className="marketplace-home">
     <section className="marketplace-hero">
       <div>
@@ -30,7 +34,8 @@ export function MarketplaceHome() {
       </div>
       {heroProducts.length > 0 && <div className="marketplace-hero-products">
         {heroProducts.map(product => <Link className="marketplace-hero-product" key={product.id} to={`/products/${product.id}`}>
-          <img src={product.images[0].url} alt="" /><strong>{product.name}</strong><small>R {product.price.toFixed(2)}</small>
+          <ProductArtwork src={product.images[0].url} name={product.name} placeholderClass="marketplace-hero-placeholder" decorative />
+          <strong>{product.name}</strong><small>R {product.price.toFixed(2)}</small>
         </Link>)}
       </div>}
     </section>

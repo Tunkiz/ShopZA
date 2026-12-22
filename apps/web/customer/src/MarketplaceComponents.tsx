@@ -1,7 +1,25 @@
 import { Link } from 'react-router-dom'
+import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { addCartItem } from './cart-api'
 import type { DiscoveryProduct, StoreSummary } from './discovery-api'
+
+export function ProductArtwork({ src, name, imageClass, placeholderClass, decorative = false, lazy = false }: {
+  src?: string
+  name: string
+  imageClass?: string
+  placeholderClass: string
+  decorative?: boolean
+  lazy?: boolean
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  if (!src || src === failedSrc) return <div className={placeholderClass}
+    role={decorative ? undefined : 'img'}
+    aria-label={decorative ? undefined : `Image unavailable for ${name}`}
+    aria-hidden={decorative || undefined}>{src ? 'Image unavailable' : 'ShopZA'}</div>
+  return <img className={imageClass} src={src} alt={decorative ? '' : name}
+    loading={lazy ? 'lazy' : undefined} onError={() => setFailedSrc(src)} />
+}
 
 export function ProductGrid({ products }: { products: DiscoveryProduct[] }) {
   if (products.length === 0) return <p className="panel muted">No products are available in this section yet.</p>
@@ -18,9 +36,8 @@ export function ProductCard({ product }: { product: DiscoveryProduct }) {
   })
   return <article className="product-card">
     <Link className="product-card-media" to={`/products/${product.id}`} aria-label={`View ${product.name}`}>
-      {product.images[0]
-      ? <img className="product-card-image" src={product.images[0].url} alt={product.name} loading="lazy" />
-      : <div className="product-card-placeholder" aria-hidden="true">ShopZA</div>}
+      <ProductArtwork src={product.images[0]?.url} name={product.name} imageClass="product-card-image"
+        placeholderClass="product-card-placeholder" lazy />
       {product.offerCount > 1 && <span className="product-card-tag">{product.offerCount} stores</span>}
     </Link>
     <div className="product-card-content">

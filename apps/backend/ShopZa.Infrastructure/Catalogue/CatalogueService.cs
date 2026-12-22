@@ -632,7 +632,8 @@ public sealed class CatalogueService(
         var image = await db.ProductImages.AsNoTracking().SingleOrDefaultAsync(item =>
             item.Id == imageId && item.ProductId == productId, cancellationToken);
         if (image is null) return null;
-        return new ProductImageFile(await imageStorage.OpenReadAsync(image.StorageReference), image.ContentType);
+        var content = await imageStorage.OpenReadAsync(image.StorageReference);
+        return content is null ? null : new ProductImageFile(content, image.ContentType);
     }
 
     private async Task<VendorProductResponse> VendorProductResponseAsync(

@@ -5,7 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { getFilterOptions, getPublicProduct, searchDiscoveryProducts, searchStores } from './discovery-api'
 import type { Category, DiscoveryProduct, ProductSearch, PublicProduct } from './discovery-api'
 import { useMarketplaceLocation } from './MarketplaceLocationContext'
-import { ProductGrid } from './MarketplaceComponents'
+import { ProductArtwork, ProductGrid } from './MarketplaceComponents'
 import { addCartItem } from './cart-api'
 
 function useCategories() {
@@ -267,9 +267,8 @@ function ProductDetailContent({
   return <section className="product-detail-page">
     <Link className="product-back" to="/products">← Back to products</Link>
     <article className="product-detail-card">
-      {product.images[0]
-        ? <img className="product-detail-image" src={product.images[0].url} alt={product.name} />
-        : <div className="product-detail-placeholder" aria-hidden="true">ShopZA</div>}
+      <ProductArtwork src={product.images[0]?.url} name={product.name} imageClass="product-detail-image"
+        placeholderClass="product-detail-placeholder" />
       <div className="product-detail-info">
         <p className="product-card-category">{product.categoryName}</p>
         <h1>{product.name}</h1>

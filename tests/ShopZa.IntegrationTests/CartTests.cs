@@ -232,6 +232,69 @@ public sealed class CartTests
         }
     }
 
+    [PostgreSqlFact]
+    public async Task CustomerCartResponsesNeverEchoGuestTokenButGuestCartsStillReturnIt()
+    {
+        using var factory = new ShopZaApiFactory(Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+        await db.Database.MigrateAsync();
+        var storeId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var vendorId = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
+        AddVendorAndCategory(db, vendorId, categoryId);
+        db.Stores.Add(NewStore(storeId, vendorId, "Token Store"));
+        db.Products.Add(NewProduct(productId, storeId, categoryId, 10m));
+        db.InventoryItems.Add(new InventoryItem
+        {
+            Id = Guid.NewGuid(), ProductId = productId, StoreId = storeId,
+            PhysicalQuantity = 10, UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+        try
+        {
+            var service = scope.ServiceProvider.GetRequiredService<ICartService>();
+            const string consumedToken = "consumed-guest-token";
+
+            var emptyGet = await service.GetAsync(customerId, consumedToken, CancellationToken.None);
+            Assert.Null(emptyGet.Cart!.GuestCartToken);
+            var added = await service.AddAsync(customerId, consumedToken,
+                new AddCartItemRequest(productId, null, 1), CancellationToken.None);
+            Assert.Null(added.Cart!.GuestCartToken);
+            var populatedGet = await service.GetAsync(customerId, consumedToken, CancellationToken.None);
+            Assert.Null(populatedGet.Cart!.GuestCartToken);
+            Assert.Equal(1, populatedGet.Cart.ItemCount);
+            var lineId = Assert.Single(Assert.Single(populatedGet.Cart.Stores).Items).Id;
+            var updated = await service.UpdateAsync(customerId, consumedToken, lineId,
+                new UpdateCartItemRequest(2), CancellationToken.None);
+            Assert.Null(updated.Cart!.GuestCartToken);
+            Assert.Equal(2, updated.Cart.ItemCount);
+            var removed = await service.RemoveAsync(customerId, consumedToken, lineId, CancellationToken.None);
+            Assert.Null(removed.Cart!.GuestCartToken);
+
+            var guestAdded = await service.AddAsync(null, null, new AddCartItemRequest(productId, null, 1),
+                CancellationToken.None);
+            var guestToken = Assert.IsType<string>(guestAdded.Cart!.GuestCartToken);
+            var guestGet = await service.GetAsync(null, guestToken, CancellationToken.None);
+            Assert.Equal(guestToken, guestGet.Cart!.GuestCartToken);
+        }
+        finally
+        {
+            var affectedCarts = await db.Carts
+                .Where(cart => cart.CustomerId == customerId || cart.Items.Any(item => item.StoreId == storeId))
+                .ToListAsync();
+            db.Carts.RemoveRange(affectedCarts);
+            db.InventoryItems.RemoveRange(db.InventoryItems.Where(item => item.StoreId == storeId));
+            db.Products.RemoveRange(db.Products.Where(item => item.StoreId == storeId));
+            db.Stores.RemoveRange(db.Stores.Where(item => item.Id == storeId));
+            db.Vendors.RemoveRange(db.Vendors.Where(item => item.Id == vendorId));
+            db.Categories.RemoveRange(db.Categories.Where(item => item.Id == categoryId));
+            await db.SaveChangesAsync();
+        }
+    }
+
     private static void AddVendorAndCategory(ShopZaDbContext db, Guid vendorId, Guid categoryId)
     {
         db.Vendors.Add(new Vendor
