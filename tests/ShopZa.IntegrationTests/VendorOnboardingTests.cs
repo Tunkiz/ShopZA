@@ -46,6 +46,7 @@ public sealed class VendorOnboardingTests
             staff = await CreateApplicantAsync(users);
         }
         Guid? vendorId = null;
+        Guid? otherVendorId = null;
         try
         {
             using var client = Client(factory);
@@ -103,6 +104,33 @@ public sealed class VendorOnboardingTests
             await using (var scope = factory.Services.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+                otherVendorId = Guid.NewGuid();
+                db.Vendors.Add(new Vendor
+                {
+                    Id = otherVendorId.Value,
+                    BusinessName = "Other Test Vendor",
+                    TradingName = "Other Test Vendor",
+                    RegistrationNumber = $"OTHER-{otherVendorId:N}",
+                    BusinessType = "Company",
+                    ContactPerson = "Other Owner",
+                    Email = otherApplicant.Email!,
+                    PhoneNumber = "+27115550102",
+                    City = "Johannesburg",
+                    Province = "Gauteng",
+                    Status = "Approved",
+                    VerificationStatus = "Verified",
+                    AgreementVersion = "v1",
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow
+                });
+                db.VendorUsers.Add(new VendorUser
+                {
+                    Id = Guid.NewGuid(),
+                    VendorId = otherVendorId.Value,
+                    UserId = otherApplicant.Id,
+                    Role = "Owner",
+                    Status = "Active"
+                });
                 db.VendorUsers.Add(new VendorUser
                 {
                     Id = Guid.NewGuid(),
@@ -118,6 +146,7 @@ public sealed class VendorOnboardingTests
                 Assert.NotNull(ownerDocument);
                 await ownerDocument.Content.DisposeAsync();
                 Assert.Null(await onboarding.OpenDocumentAsync(staff.Id, null, documentId, CancellationToken.None));
+                Assert.Null(await onboarding.OpenDocumentAsync(otherApplicant.Id, null, documentId, CancellationToken.None));
                 Assert.Null(await onboarding.OpenDocumentAsync(null, null, documentId, CancellationToken.None));
             }
 
@@ -160,6 +189,11 @@ public sealed class VendorOnboardingTests
             using var otherLogin = await otherClient.PostAsJsonAsync("/api/v1/vendors/auth/login",
                 new LoginRequest(otherApplicant.Email!, Password));
             Assert.Equal(HttpStatusCode.NoContent, otherLogin.StatusCode);
+            await SetCsrfAsync(otherClient);
+            using var otherApplication = await otherClient.GetAsync("/api/v1/vendors/me");
+            Assert.Equal(HttpStatusCode.OK, otherApplication.StatusCode);
+            using var otherApplicationJson = JsonDocument.Parse(await otherApplication.Content.ReadAsStringAsync());
+            Assert.Equal("Other Test Vendor", otherApplicationJson.RootElement.GetProperty("businessName").GetString());
             using var privateDocument = await otherClient.GetAsync($"/api/v1/vendors/me/documents/{documentId}");
             Assert.Equal(HttpStatusCode.NotFound, privateDocument.StatusCode);
 
@@ -199,6 +233,11 @@ public sealed class VendorOnboardingTests
             Assert.Equal(HttpStatusCode.BadRequest, invalidRadius.StatusCode);
             using var createStore = await client.PostAsJsonAsync("/api/v1/vendors/me/stores", store);
             Assert.Equal(HttpStatusCode.Accepted, createStore.StatusCode);
+            using var createStoreJson = JsonDocument.Parse(await createStore.Content.ReadAsStringAsync());
+            var createdStoreId = createStoreJson.RootElement.GetProperty("id").GetGuid();
+            using var foreignStoreUpdate = await otherClient.PutAsJsonAsync(
+                $"/api/v1/vendors/me/stores/{createdStoreId}", store);
+            Assert.Equal(HttpStatusCode.NotFound, foreignStoreUpdate.StatusCode);
             using var adminClient = Client(factory);
             using var unauthorizedAdmin = await adminClient.GetAsync("/api/v1/admin/vendors");
             Assert.Equal(HttpStatusCode.Unauthorized, unauthorizedAdmin.StatusCode);
@@ -212,6 +251,8 @@ public sealed class VendorOnboardingTests
             {
                 await db.Vendors.Where(vendor => vendor.Id == id).ExecuteDeleteAsync();
             }
+            if (otherVendorId is { } otherId)
+                await db.Vendors.Where(vendor => vendor.Id == otherId).ExecuteDeleteAsync();
             var storedApplicant = await users.FindByIdAsync(applicant.Id.ToString());
             if (storedApplicant is not null) Assert.True((await users.DeleteAsync(storedApplicant)).Succeeded);
             var storedOther = await users.FindByIdAsync(otherApplicant.Id.ToString());
