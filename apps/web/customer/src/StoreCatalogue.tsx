@@ -31,9 +31,9 @@ export function StoreDirectory() {
   }
 
   return <section className="store-directory">
+    <nav className="breadcrumbs" aria-label="Breadcrumb"><Link to="/">Home</Link> › Stores</nav>
     <div className="store-page-heading">
-      <p className="eyebrow">ShopZA marketplace</p>
-      <h1>Browse stores</h1>
+      <h1>Shops on ShopZA</h1>
       <p>Explore approved local shops and the products they have listed.</p>
     </div>
     <form className="store-filters" role="search" onSubmit={event => {
@@ -100,7 +100,7 @@ export function StorePage() {
   return <section className="store-page">
     <Link className="product-back" to="/stores">← All stores</Link>
     <header className="store-detail-header">
-      <div className="store-card-mark" aria-hidden="true">S</div>
+      <div className="store-card-mark" aria-hidden="true">{store.data.name.charAt(0).toUpperCase()}</div>
       <div><p className="eyebrow">Store · {store.data.mainCategory}</p>
         <h1>{store.data.name}</h1>
         <p>{store.data.address}, {store.data.city}, {store.data.province}</p>

@@ -38,6 +38,7 @@ function renderCatalogue() {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return client
 }
 
 afterEach(() => {
@@ -47,6 +48,34 @@ afterEach(() => {
 })
 
 describe('product detail offers', () => {
+  it('adds a catalogue card to the cart and exposes stock errors', async () => {
+    let fail = false
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url === '/api/v1/categories') return Response.json([])
+      if (url === '/api/v1/discovery/filters') return Response.json({ brands: [], cities: [], provinces: [] })
+      if (url.startsWith('/api/v1/discovery/stores?')) return Response.json({ items: [], page: 1, pageSize: 48, totalCount: 0 })
+      if (url.startsWith('/api/v1/discovery/products?')) return Response.json({
+        items: [{ ...product, storeSlug: 'corner-shop', storeCity: 'Johannesburg', storeProvince: 'Gauteng',
+          collectionEnabled: true, offerCount: 1, deliveryAvailability: 'Not selected' }],
+        page: 1, pageSize: 24, totalCount: 1,
+      })
+      if (url === '/api/v1/auth/antiforgery') return Response.json({ token: 'csrf-token' })
+      if (url === '/api/v1/carts/me/items') return fail
+        ? Response.json({ title: 'Insufficient stock' }, { status: 409 })
+        : Response.json({ id: 'cart', guestCartToken: 'guest-token', stores: [], subtotal: 20, itemCount: 1 })
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    const client = renderCatalogue()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Add to cart' }))
+    expect(await screen.findByRole('link', { name: 'View cart' })).toBeTruthy()
+    expect(client.getQueryData<{ itemCount: number }>(['cart'])?.itemCount).toBe(1)
+    fail = true
+    await user.click(screen.getByRole('button', { name: 'Add to cart' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Insufficient stock')
+  })
+
   it('applies category and stock filters to the paginated discovery query', async () => {
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
       const url = String(input)

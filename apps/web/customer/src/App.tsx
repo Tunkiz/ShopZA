@@ -16,7 +16,8 @@ import type { Category } from './discovery-api'
 import { useMarketplaceLocation } from './MarketplaceLocationContext'
 import { CartPage } from './Cart'
 import { CheckoutPage } from './Checkout'
-import { mergeGuestCart } from './cart-api'
+import { getCart, mergeGuestCart } from './cart-api'
+import { Icon } from './Icons'
 
 function SignedOutPage() {
   const state: unknown = useLocation().state
@@ -53,6 +54,12 @@ function App() {
     queryKey: ['cart-merge'],
     queryFn: ({ signal }) => mergeGuestCart(signal),
     enabled: session.data === true,
+    retry: false,
+  })
+  const cart = useQuery({
+    queryKey: ['cart'],
+    queryFn: getCart,
+    enabled: marketplaceActive && session.isSuccess && (!session.data || cartMerge.isSuccess),
     retry: false,
   })
   useEffect(() => {
@@ -123,7 +130,7 @@ function App() {
           </select>
           <input aria-label="Search products" placeholder="Search products, brands or shops" maxLength={100}
             value={searchText} onChange={event => setSearchText(event.target.value)} />
-          <button type="submit" aria-label="Search">Search</button>
+          <button type="submit" aria-label="Search"><Icon name="search" /></button>
         </form>
         <form className="header-location" aria-label="Delivery location" onSubmit={event => {
           event.preventDefault()
@@ -133,6 +140,7 @@ function App() {
             province: String(values.get('province') ?? ''),
           })
         }}>
+          <Icon name="pin" />
           <label>
             <span>Delivery city</span>
             <select name="city" defaultValue={deliveryLocation.city}>
@@ -150,11 +158,17 @@ function App() {
           <button type="submit" title="Save your delivery location">Set</button>
         </form>
         <nav className="header-actions" aria-label="Account">
-          <Link to={session.data === true ? '/account/profile' : '/login'} title={session.data === true ? 'My account' : 'Sign in'}>Account</Link>
+          <Link className="header-action" to={session.data === true ? '/account/profile' : '/login'} aria-label="Account" title={session.data === true ? 'My account' : 'Sign in'}>
+            <Icon name="user" /><span>Account</span>
+          </Link>
           {session.data === true && <button type="button" onClick={() => signOut.mutate()} disabled={signOut.isPending || signOutEverywhere.isPending}>
             {signOut.isPending ? 'Signing out…' : 'Sign out'}
           </button>}
-          <Link to="/cart">Cart</Link>
+          <Link className="header-action" to="/cart" aria-label={cart.isError ? 'Cart, item count unavailable' : cart.data?.itemCount
+            ? `Cart, ${cart.data.itemCount} ${cart.data.itemCount === 1 ? 'item' : 'items'}` : 'Cart'}>
+            <Icon name="cart" /><span>Cart</span>
+            {!cart.isError && Boolean(cart.data?.itemCount) && <span className="cart-badge" aria-hidden="true">{cart.data?.itemCount}</span>}
+          </Link>
         </nav>
       </header>
       <nav className="category-nav" aria-label="Shop categories">
@@ -169,6 +183,12 @@ function App() {
       {filterOptions.isError && <p className="location-storage-warning" role="status">
         Delivery locations are unavailable right now. Product browsing remains available nationwide.
       </p>}
+      {marketplaceActive && cart.isError && <div className="auth-page session-feedback">
+        <div className="panel">
+          <p className="form-error" role="alert">We could not load your cart count.</p>
+          <button type="button" className="button ghost" onClick={() => { void cart.refetch() }} disabled={cart.isFetching}>Retry</button>
+        </div>
+      </div>}
       {(session.isError || signOut.isError || signOut.isPending || cartMerge.isError) && <div className="auth-page session-feedback">
         <div className="panel">
           {cartMerge.isError && <>
@@ -211,6 +231,16 @@ function App() {
           <Route path="*" element={<MarketplaceHome />} />
         </Routes>
       </main>
+      <footer className="site-footer">
+        <div className="site-footer-content">
+          <div><Link className="logo" to="/">Shop<b>ZA</b></Link>
+            <p>South Africa's multi-vendor marketplace. Products from real shops across the country, in one cart.</p></div>
+          <div><h2>Shop</h2><Link to="/products">All products</Link><Link to="/stores">Stores</Link>
+            <Link to="/products?dealsOnly=true">Best deals</Link></div>
+          <div><h2>Account</h2><Link to="/account/profile">My account</Link><Link to="/cart">Cart</Link></div>
+        </div>
+        <div className="site-footer-copy">© ShopZA</div>
+      </footer>
     </div>
   )
 }

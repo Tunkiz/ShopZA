@@ -30,6 +30,37 @@ afterEach(() => {
 })
 
 describe('customer session', () => {
+  it('shows the shared cart quantity in the prototype header', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })))
+    const client = renderApp()
+    await waitFor(() => expect(client.getQueryData(customerSessionQueryKey)).toBe(false))
+    act(() => client.setQueryData(['cart'], { id: 'cart', stores: [], subtotal: 0, itemCount: 3 }))
+    expect((await screen.findByRole('link', { name: 'Cart, 3 items' })).textContent).toContain('3')
+    act(() => client.setQueryData(['cart'], { id: 'cart', stores: [], subtotal: 0, itemCount: 0 }))
+    await waitFor(() => expect(screen.getByRole('navigation', { name: 'Account' }).querySelector('.cart-badge')).toBeNull())
+  })
+
+  it('reports an unavailable cart count and retries it', async () => {
+    let cartAttempts = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/v1/auth/session') return new Response(null, { status: 401 })
+      if (url === '/api/v1/categories') return Response.json([])
+      if (url === '/api/v1/discovery/filters') return Response.json({ brands: [], cities: [], provinces: [] })
+      if (url.startsWith('/api/v1/discovery/stores?')) return Response.json({ items: [], page: 1, pageSize: 48, totalCount: 0 })
+      if (url.startsWith('/api/v1/discovery/products?')) return Response.json({ items: [], page: 1, pageSize: 24, totalCount: 0 })
+      if (url === '/api/v1/carts/me') return ++cartAttempts === 1
+        ? new Response(null, { status: 503 })
+        : Response.json({ id: 'cart', guestCartToken: null, stores: [], subtotal: 0, itemCount: 2 })
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    renderApp('/products')
+    expect((await screen.findByRole('alert')).textContent).toContain('could not load your cart count')
+    expect(screen.getByRole('link', { name: 'Cart, item count unavailable' })).toBeTruthy()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('link', { name: 'Cart, 2 items' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('retries a failed guest-cart merge and clears cart caches on sign out', async () => {
     localStorage.setItem('shopza.guestCartToken', 'guest-token')
     let attempts = 0

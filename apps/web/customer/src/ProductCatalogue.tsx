@@ -91,17 +91,6 @@ export function ProductCatalogue() {
     queryFn: ({ signal }) => searchDiscoveryProducts(request, signal),
   })
 
-  function applySearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const searchText = String(new FormData(event.currentTarget).get('search') ?? '').trim()
-    setSearchParams(current => {
-      if (searchText) current.set('search', searchText)
-      else current.delete('search')
-      current.delete('page')
-      return current
-    })
-  }
-
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
@@ -132,20 +121,10 @@ export function ProductCatalogue() {
   }
 
   return <section className="product-catalogue">
-    <div className="catalogue-heading">
-      <div>
-        <p className="eyebrow">ShopZA marketplace</p>
-        <h1>{search ? `Results for “${search}”` : 'Shop products'}</h1>
-      </div>
-      <form className="catalogue-filters" role="search" key={search} onSubmit={applySearch}>
-        <label className="sr-only" htmlFor="catalogue-search">Search products, brands, categories or stores</label>
-        <input id="catalogue-search" name="search" defaultValue={search} maxLength={100}
-          placeholder="Search products, brands or shops"
-        />
-        <button className="button" type="submit">Search</button>
-      </form>
-    </div>
-
+    <nav className="catalogue-breadcrumbs" aria-label="Breadcrumb"><Link to="/">Home</Link> › Products</nav>
+    <div className="catalogue-layout">
+    <details className="catalogue-sidebar" open>
+      <summary>Filters</summary>
     <form className="discovery-filter-panel"
       key={`${searchParams.get('minPrice') ?? ''}:${searchParams.get('maxPrice') ?? ''}`}
       onSubmit={applyFilters}>
@@ -188,15 +167,6 @@ export function ProductCatalogue() {
         <input type="number" min="0" step="0.01" name="maxPrice"
           defaultValue={searchParams.get('maxPrice') ?? ''} onChange={() => setPriceError(false)} placeholder="No limit" />
       </label>
-      <label>Sort by
-        <select value={sort} onChange={event => updateFilter('sort', event.target.value)}>
-          <option value="relevance">Relevance</option>
-          <option value="price-low-to-high">Lowest price</option>
-          <option value="price-high-to-low">Highest price</option>
-          <option value="popular">Most compared</option>
-          <option value="recent">Recently added</option>
-        </select>
-      </label>
       <div className="discovery-filter-options">
         <label className="check-filter"><input type="checkbox" checked={searchParams.get('inStockOnly') === 'true'}
           onChange={event => updateFilter('inStockOnly', event.target.checked ? 'true' : '')} /> In stock</label>
@@ -213,12 +183,29 @@ export function ProductCatalogue() {
     </form>
     {priceError && <p className="form-error" role="alert">Minimum price must not exceed maximum price.</p>}
     {filterOptions.isError && <p className="form-error" role="alert">Some filter options could not be loaded.</p>}
+    </details>
+    <div className="catalogue-results">
+    <div className="catalogue-heading">
+      <h1>{search ? `Results for “${search}”` : 'All products'}
+        {products.data && <small> · {products.data.totalCount} {products.data.totalCount === 1 ? 'product' : 'products'}</small>}
+      </h1>
+      <label className="catalogue-sort">Sort by
+        <select value={sort} onChange={event => updateFilter('sort', event.target.value)}>
+          <option value="relevance">Best match</option>
+          <option value="price-low-to-high">Price: low to high</option>
+          <option value="price-high-to-low">Price: high to low</option>
+          <option value="popular">Most compared</option>
+          <option value="recent">Recently added</option>
+        </select>
+      </label>
+    </div>
     {products.isError && <p className="form-error" role="alert">We could not load catalogue results. Please try again.</p>}
     {products.isPending && <p className="muted" role="status">Loading products…</p>}
     {products.data && <>
-      <p className="product-result-count">{products.data.totalCount} matching products</p>
-      {products.data.items.length === 0 && <p className="panel muted">No approved products match these filters.</p>}
-      <ProductGrid products={products.data.items} />
+      {products.data.items.length === 0
+        ? <div className="catalogue-empty"><h2>No products match</h2><p>Try removing a filter or searching for something else.</p>
+          <Link className="button" to="/products">Clear all filters</Link></div>
+        : <ProductGrid products={products.data.items} />}
       <div className="pagination">
         <button className="button ghost" type="button" disabled={page <= 1}
           onClick={() => updateFilter('page', String(page - 1))}>Previous</button>
@@ -228,6 +215,8 @@ export function ProductCatalogue() {
           onClick={() => updateFilter('page', String(page + 1))}>Next</button>
       </div>
     </>}
+    </div>
+    </div>
   </section>
 }
 
