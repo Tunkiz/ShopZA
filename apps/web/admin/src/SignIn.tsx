@@ -37,7 +37,11 @@ export function SignIn() {
       onSuccess: async () => {
         await queryClient.cancelQueries({ queryKey: adminSessionQueryKey })
         await queryClient.cancelQueries({ queryKey: adminUsersQueryKey })
+        await queryClient.cancelQueries({ queryKey: ['admin-orders'] })
+        await queryClient.cancelQueries({ queryKey: ['admin-order'] })
         queryClient.removeQueries({ queryKey: adminUsersQueryKey })
+        queryClient.removeQueries({ queryKey: ['admin-orders'] })
+        queryClient.removeQueries({ queryKey: ['admin-order'] })
         queryClient.setQueryData(adminSessionQueryKey, true)
         code.reset()
         verify.reset()

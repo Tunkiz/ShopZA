@@ -5,12 +5,88 @@ using ShopZa.Infrastructure.Deliveries;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
 using ShopZa.Infrastructure.Vendors;
+using ShopZa.Infrastructure.Orders;
+using System.Text.Json;
 
 namespace ShopZa.IntegrationTests;
 
 [Collection("PostgreSql")]
 public sealed class VendorOrderLifecycleTests
 {
+    [PostgreSqlFact]
+    public async Task AdminMonitoringReturnsPersistedDataAndExcludesSensitiveFields()
+    {
+        var options = new DbContextOptionsBuilder<ShopZaDbContext>()
+            .UseNpgsql(Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!).Options;
+        var fixture = await SeedAsync(options);
+        try
+        {
+            await using var db = new ShopZaDbContext(options);
+            var order = await db.Orders.SingleAsync(o => o.Id == fixture.OrderId);
+            order.DeliveryAddressSnapshot = """{"city":"Pretoria","street":"private street","phone":"private phone","email":"private email"}""";
+            db.OrderItems.Add(new OrderItem
+            {
+                Id = Guid.NewGuid(), VendorOrderId = fixture.CollectionVendorOrderId,
+                ProductId = Guid.NewGuid(), ProductNameSnapshot = "Snapshot item", SkuSnapshot = "SKU",
+                Quantity = 2, UnitPrice = 50, LineTotal = 100, VatRate = 15, VatAmount = 13.04m
+            });
+            db.Payments.Add(new Payment
+            {
+                Id = Guid.NewGuid(), OrderId = fixture.OrderId, Provider = "Recorded provider",
+                IdempotencyKey = Guid.NewGuid().ToString(), ProviderReference = null,
+                HostedPaymentUrl = "https://private.example", Amount = 200, Status = "Pending",
+                CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+            });
+            db.OrderStatusHistory.Add(new OrderStatusHistory
+            {
+                Id = Guid.NewGuid(), OrderId = fixture.OrderId, NewStatus = "Processing",
+                Reason = "private reason", CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync();
+
+            var service = new AdminOrderService(db);
+            var actorId = Guid.NewGuid();
+            var number = order.OrderNumber;
+            var list = await service.ListAsync(actorId, 1, 1, "Processing", "Succeeded", number, CancellationToken.None);
+            Assert.NotNull(list);
+            Assert.Equal(1, list.TotalCount);
+            Assert.Equal(fixture.OrderId, Assert.Single(list.Items).Id);
+            Assert.Empty((await service.ListAsync(actorId, 1, 10, "Other", null, number, CancellationToken.None))!.Items);
+            Assert.Empty((await service.ListAsync(actorId, 1, 10, null, "Other", number, CancellationToken.None))!.Items);
+            Assert.Empty((await service.ListAsync(actorId, 2, 1, null, null, number, CancellationToken.None))!.Items);
+            Assert.Null(await service.ListAsync(actorId, int.MaxValue, 100, null, null, null, CancellationToken.None));
+            Assert.Null(await service.GetAsync(actorId, Guid.NewGuid(), CancellationToken.None));
+            var detail = await service.GetAsync(actorId, fixture.OrderId, CancellationToken.None);
+            Assert.NotNull(detail);
+            Assert.Equal("Pretoria", detail.DeliveryCity);
+            Assert.Equal("Processing", detail.OrderStatus);
+            Assert.Equal(2, detail.VendorOrders.Count);
+            Assert.Equal("Snapshot item", Assert.Single(detail.VendorOrders.Single(v => v.Id == fixture.CollectionVendorOrderId).Items).ProductName);
+            Assert.Equal(3, detail.History.Count);
+            Assert.Equal("Recorded provider", Assert.Single(detail.Payments).Provider);
+            Assert.Null(detail.Payments[0].ProviderReference);
+            var json = JsonSerializer.Serialize(detail);
+            Assert.DoesNotContain("private", json);
+            Assert.DoesNotContain("Commission", json);
+            Assert.DoesNotContain("Idempotency", json);
+            var accessEvents = await db.AdminSecurityEvents.AsNoTracking()
+                .Where(e => e.TargetId == fixture.OrderId && e.Event == "AdministratorOrderViewed")
+                .ToListAsync();
+            Assert.True(accessEvents.Count >= 2);
+            Assert.All(accessEvents, e => Assert.Equal(actorId, e.ActorId));
+        }
+        finally
+        {
+            await using (var db = new ShopZaDbContext(options))
+            {
+                db.Payments.RemoveRange(db.Payments.Where(p => p.OrderId == fixture.OrderId));
+                db.AdminSecurityEvents.RemoveRange(db.AdminSecurityEvents.Where(e => e.TargetId == fixture.OrderId));
+                await db.SaveChangesAsync();
+            }
+            await CleanupAsync(options, fixture);
+        }
+    }
+
     [PostgreSqlFact]
     public async Task VerifiedDeliveryUpdatesAdvanceCourierOrdersAndAreIdempotent()
     {

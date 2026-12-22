@@ -112,6 +112,40 @@ public sealed class AdminSignInTests
     }
 
     [PostgreSqlFact]
+    public async Task OrderMonitoringRequiresAnMfaAuthenticatedAdmin()
+    {
+        using var root = new ShopZaApiFactory(Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!);
+        using var factory = EnabledFactory(root);
+        var (id, email, key) = await CreateAdminAsync(factory);
+        string? cookie = null;
+        try
+        {
+            using var client = Client(factory);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/admin/orders")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync($"/api/v1/admin/orders/{Guid.NewGuid()}")).StatusCode);
+            await CsrfAsync(client);
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync(
+                "/api/v1/admin/auth/login", new LoginRequest(email, Password))).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/admin/orders")).StatusCode);
+            await CsrfAsync(client);
+            using var verified = await client.PostAsJsonAsync("/api/v1/admin/auth/verify",
+                new AdminMfaRequest(AdminBootstrapTests.CurrentCode(key)));
+            Assert.Equal(HttpStatusCode.NoContent, verified.StatusCode);
+            cookie = Assert.Single(verified.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith("__Host-ShopZa.AdminSession=", StringComparison.Ordinal)).Split(';')[0];
+            using var orders = await client.GetAsync("/api/v1/admin/orders?page=1&pageSize=10");
+            Assert.Equal(HttpStatusCode.OK, orders.StatusCode);
+            Assert.Equal("no-store", orders.Headers.CacheControl?.ToString());
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/admin/orders/{Guid.NewGuid()}")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/v1/admin/orders?page=0")).StatusCode);
+        }
+        finally
+        {
+            await CleanupAsync(factory, id, cookie);
+        }
+    }
+
+    [PostgreSqlFact]
     public async Task AdminFailuresLockAccountAcrossInstances()
     {
         using var root = new ShopZaApiFactory(Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!);

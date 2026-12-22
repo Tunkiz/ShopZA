@@ -38,6 +38,8 @@ Source: specification [section 8.4](../requirements/ShopZA-Specification-v1.2.md
 
 Added beyond the specification's route list: Product groups (the specification has the endpoints and the matching decision D29 but no route), Audit log, and Roles and permissions, all under Settings or the Marketplace group.
 
+The Phase 10 implementation is a bounded read-only subset of the order screens: it searches order number, vendor order number, store or exact customer ID, and filters exact persisted order/payment statuses. Detail includes item snapshots, persisted payment attempts and status history; customer data is limited to ID and delivery city. Each returned order is recorded in the administrator security-event log. Refunds and delivery retries are not implemented.
+
 ## 3. Rules every admin screen follows
 
 1. **Sensitive actions need a written reason** of at least 10 characters: reject, suspend, refund, change a commission rate, hold or release a vendor's settlements, resolve a dispute, disable an admin. The reason goes into the audit log with who did it and when.
