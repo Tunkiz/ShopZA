@@ -35,3 +35,22 @@ public sealed record CheckoutQuoteLineResponse(
     decimal UnitPrice,
     int Quantity,
     decimal LineTotal);
+
+public sealed record CheckoutConfirmRequest(Guid CheckoutSessionId);
+
+public sealed record CheckoutConfirmResponse(
+    Guid OrderId,
+    string OrderNumber,
+    decimal GrandTotal,
+    string Currency,
+    string PaymentStatus,
+    IReadOnlyList<CheckoutConfirmedVendorOrderResponse> VendorOrders);
+
+public sealed record CheckoutConfirmedVendorOrderResponse(
+    Guid VendorOrderId,
+    string VendorOrderNumber,
+    Guid StoreId,
+    decimal Subtotal,
+    decimal DeliveryFee,
+    string DeliveryMethod,
+    string Status);

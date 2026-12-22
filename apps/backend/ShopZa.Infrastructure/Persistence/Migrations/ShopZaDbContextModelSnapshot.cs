@@ -25,6 +25,9 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("OrderNumberSequence", "orders")
+                .StartsAt(10001L);
+
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
                 {
                     b.Property<int>("Id")
@@ -650,6 +653,13 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("QuoteExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -665,6 +675,10 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("GuestTokenHash");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
 
                     b.HasIndex("QuoteExpiresAt");
 
@@ -829,6 +843,177 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.ToTable("InventoryItems", "inventory", t =>
                         {
                             t.HasCheckConstraint("CK_InventoryItems_Quantities", "\"PhysicalQuantity\" >= 0 AND \"ReservedQuantity\" >= 0 AND \"PhysicalQuantity\" >= \"ReservedQuantity\"");
+                        });
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.Order", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CheckoutSessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DeliveryAddressSnapshot")
+                        .HasColumnType("jsonb");
+
+                    b.Property<decimal>("DeliveryTotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal>("DiscountTotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal>("GrandTotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("OrderNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("OrderStatus")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("VatTotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CheckoutSessionId")
+                        .IsUnique();
+
+                    b.HasIndex("OrderNumber")
+                        .IsUnique();
+
+                    b.ToTable("Orders", "orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_Orders_NonNegativeTotals", "\"Subtotal\" >= 0 AND \"DeliveryTotal\" >= 0 AND \"DiscountTotal\" >= 0 AND \"VatTotal\" >= 0 AND \"GrandTotal\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.OrderItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("LineTotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProductNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SkuSnapshot")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("VariantSnapshot")
+                        .HasColumnType("jsonb");
+
+                    b.Property<decimal>("VatAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal>("VatRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<Guid>("VendorOrderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorOrderId");
+
+                    b.ToTable("OrderItems", "orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_OrderItems_PositiveQuantity", "\"Quantity\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.OrderStatusHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChangedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("VendorOrderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("VendorOrderId");
+
+                    b.ToTable("OrderStatusHistory", "orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_OrderStatusHistory_OneOrder", "(\"OrderId\" IS NOT NULL AND \"VendorOrderId\" IS NULL) OR (\"OrderId\" IS NULL AND \"VendorOrderId\" IS NOT NULL)");
                         });
                 });
 
@@ -1566,6 +1751,77 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.ToTable("VendorMfaStates", "identity");
                 });
 
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AcceptanceDeadline")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("CommissionAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("DeliveryFee")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("DeliveryMethod")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("VendorOrderNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal?>("VendorPayableAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.HasIndex("VendorOrderNumber")
+                        .IsUnique();
+
+                    b.HasIndex("OrderId", "StoreId")
+                        .IsUnique();
+
+                    b.ToTable("VendorOrders", "orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_VendorOrders_NonNegativeAmounts", "\"Subtotal\" >= 0 AND \"DeliveryFee\" >= 0 AND (\"CommissionAmount\" IS NULL OR \"CommissionAmount\" >= 0) AND (\"VendorPayableAmount\" IS NULL OR \"VendorPayableAmount\" >= 0)");
+                        });
+                });
+
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorRegistration", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1848,6 +2104,28 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.OrderItem", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Persistence.VendorOrder", null)
+                        .WithMany()
+                        .HasForeignKey("VendorOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.OrderStatusHistory", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Persistence.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("ShopZa.Infrastructure.Persistence.VendorOrder", null)
+                        .WithMany()
+                        .HasForeignKey("VendorOrderId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("ShopZa.Infrastructure.Persistence.Product", b =>
                 {
                     b.HasOne("ShopZa.Infrastructure.Persistence.Category", null)
@@ -1974,6 +2252,15 @@ namespace ShopZa.Infrastructure.Persistence.Migrations
                     b.HasOne("ShopZa.Infrastructure.Identity.ShopZaUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ShopZa.Infrastructure.Persistence.VendorOrder", b =>
+                {
+                    b.HasOne("ShopZa.Infrastructure.Persistence.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

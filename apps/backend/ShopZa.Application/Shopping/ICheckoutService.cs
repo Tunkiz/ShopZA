@@ -3,6 +3,7 @@ using ShopZa.Contracts.Shopping;
 namespace ShopZa.Application.Shopping;
 
 public sealed record CheckoutQuoteResult(CheckoutQuoteResponse? Quote, CheckoutQuoteFailure? Failure);
+public sealed record CheckoutVatPolicy(decimal StandardRatePercent);
 
 public enum CheckoutQuoteFailure
 {
@@ -13,6 +14,24 @@ public enum CheckoutQuoteFailure
     QuoteExpired
 }
 
+public sealed record CheckoutConfirmationResult(
+    CheckoutConfirmResponse? Confirmation,
+    CheckoutConfirmationFailure? Failure);
+
+public enum CheckoutConfirmationFailure
+{
+    InvalidRequest,
+    QuoteNotFound,
+    QuoteExpired,
+    CartChanged,
+    CartUnavailable,
+    DeliveryQuoteExpired,
+    InsufficientStock,
+    ReservationConflict,
+    IdempotencyConflict,
+    CheckoutNotQuoted
+}
+
 public interface ICheckoutService
 {
     Task<CheckoutQuoteResult> CreateQuoteAsync(
@@ -21,6 +40,10 @@ public interface ICheckoutService
 
     Task<CheckoutQuoteResult> GetQuoteAsync(
         Guid? customerId, string? guestCartToken, Guid quoteId, CancellationToken cancellationToken);
+
+    Task<CheckoutConfirmationResult> ConfirmAsync(
+        Guid customerId, Guid checkoutSessionId, string? idempotencyKey,
+        CancellationToken cancellationToken);
 }
 
 public sealed record DeliveryQuoteProviderResult(

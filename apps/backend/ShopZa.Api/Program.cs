@@ -42,6 +42,10 @@ var reservationLifetimeMinutes = builder.Configuration.GetValue<int?>("Inventory
 if (reservationLifetimeMinutes is null or <= 0)
     throw new InvalidOperationException("Inventory:ReservationLifetimeMinutes must be positive.");
 builder.Services.AddSingleton(new StockReservationPolicy(TimeSpan.FromMinutes(reservationLifetimeMinutes.Value)));
+var standardVatRatePercent = builder.Configuration.GetValue<decimal?>("Tax:StandardVatRatePercent");
+if (standardVatRatePercent is null or <= 0 or > 100)
+    throw new InvalidOperationException("Tax:StandardVatRatePercent must be greater than 0 and no more than 100.");
+builder.Services.AddSingleton(new CheckoutVatPolicy(standardVatRatePercent.Value));
 builder.Services.AddSingleton(services =>
     VendorMfaSettings.FromConfiguration(services.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton(services =>

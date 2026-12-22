@@ -35,7 +35,9 @@ sequenceDiagram
 
 If any step fails (price changed, stock gone, quote expired), nothing is committed and the customer gets a specific problem response so the cart can be corrected. Step 9 onward in specification section 3.7 happens in the single transaction shown.
 
-The quote endpoint snapshots the current available cart lines and VAT categories. Customer-facing item prices remain VAT-inclusive with no separate VAT amount shown. Quotes are scoped to the signed-in customer or guest cart token and expire after 15 minutes. `IDeliveryQuoteProvider` is currently backed by an unavailable stub until Bob Go quote access is confirmed; click-and-collect can be quoted when every store supports it. Order confirmation is a later Phase 6 slice.
+The quote endpoint snapshots the current available cart lines and VAT categories. Customer-facing item prices remain VAT-inclusive with no separate VAT amount shown. Quotes are scoped to the signed-in customer or guest cart token and expire after 15 minutes. `IDeliveryQuoteProvider` is currently backed by an unavailable stub until Bob Go quote access is confirmed; click-and-collect can be quoted when every store supports it.
+
+Confirmation is customer-authenticated and idempotent. It revalidates the quote, cart and delivery quote, reserves inventory, creates one parent order with one vendor order per store, snapshots VAT per item, clears the purchased cart lines and writes `OrderCreated` to the transactional outbox. The configured standard VAT rate uses the technical defaults in ADR-0011; an adviser must confirm the rate and rounding before launch. Commission and vendor payable snapshots remain unset until the commission policy is configured. Confirmation does not initiate payment; that is Phase 7.
 
 ## 2. Payment
 
