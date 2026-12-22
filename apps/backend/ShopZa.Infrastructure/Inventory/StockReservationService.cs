@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using ShopZa.Application.Inventory;
+using ShopZa.Contracts.Inventory;
 using ShopZa.Infrastructure.Persistence;
 
 namespace ShopZa.Infrastructure.Inventory;
