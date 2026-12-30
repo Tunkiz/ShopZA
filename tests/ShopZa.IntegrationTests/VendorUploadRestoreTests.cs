@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -10,6 +9,7 @@ using ShopZa.Contracts.Identity;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
 using ShopZa.Infrastructure.Uploads;
+using static ShopZa.IntegrationTests.PodmanTestProcess;
 
 namespace ShopZa.IntegrationTests;
 
@@ -97,7 +97,7 @@ public sealed partial class VendorOnboardingTests
                 Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
             using var image = await sellerClient.GetAsync($"/api/v1/vendors/me/products/{productId}/images/{imageId}");
             Assert.Equal(HttpStatusCode.OK, image.StatusCode);
-            Assert.Equal("image/png", image.Content.Headers.ContentType?.MediaType);
+            Assert.Equal("image/jpeg", image.Content.Headers.ContentType?.MediaType);
             Assert.Equal(sourceImage, await image.Content.ReadAsByteArrayAsync());
         }
         finally
@@ -122,44 +122,5 @@ public sealed partial class VendorOnboardingTests
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(path, target);
         }
-    }
-
-    private static async Task RunPodmanAsync(string[] arguments, string? input = null, string? output = null)
-    {
-        var start = new ProcessStartInfo("podman")
-        {
-            UseShellExecute = false, RedirectStandardInput = input is not null,
-            RedirectStandardOutput = true, RedirectStandardError = true
-        };
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start Podman.");
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        var stderr = process.StandardError.ReadToEndAsync();
-        await using var target = output is null ? null : File.Create(output);
-        var stdout = target is null
-            ? process.StandardOutput.ReadToEndAsync()
-            : process.StandardOutput.BaseStream.CopyToAsync(target, timeout.Token);
-        try
-        {
-            if (input is not null)
-            {
-                await using var source = File.OpenRead(input);
-                await source.CopyToAsync(process.StandardInput.BaseStream, timeout.Token);
-                process.StandardInput.Close();
-            }
-            await process.WaitForExitAsync(timeout.Token);
-            await stdout;
-        }
-        catch
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync();
-            }
-            throw;
-        }
-        var error = await stderr;
-        if (process.ExitCode != 0) throw new InvalidOperationException($"Podman restore drill failed: {error}");
     }
 }

@@ -125,11 +125,13 @@ try {
   await expect(sellerPage.getByRole('heading', { name: 'Browser image test' })).toBeVisible()
   const imageInput = sellerPage.getByLabel('Add image for Browser image test')
   const imagePath = `/api/v1/vendors/me/products/${process.env.SHOPZA_E2E_PRODUCT}/images`
+  const imageWithGps = Buffer.from(process.env.SHOPZA_E2E_IMAGE, 'base64')
+  expect(imageWithGps.includes(Buffer.from('Exif\0\0'))).toBe(true)
   await writeFile(process.env.SHOPZA_E2E_SCANNER_FLAG, '')
   response = sellerPage.waitForResponse(item =>
     item.url().endsWith(imagePath) && item.request().method() === 'POST')
   await imageInput.setInputFiles({
-    name: 'product.png', mimeType: 'image/png', buffer: Buffer.from(process.env.SHOPZA_E2E_PNG, 'base64'),
+    name: 'product.jpg', mimeType: 'image/jpeg', buffer: imageWithGps,
   })
   expect((await response).status()).toBe(202)
   await expect(sellerPage.getByText('Image safety check pending')).toBeVisible()
@@ -151,9 +153,18 @@ try {
   }, process.env.SHOPZA_E2E_PRODUCT)
   expect(cleanImage.scanStatus).toBe('Clean')
   expect(await imageStatus(sellerPage, cleanImage.url)).toBe(200)
+  const servedImage = await sellerPage.evaluate(async url => {
+    const result = await fetch(url)
+    if (!result.ok) throw new Error(`Could not download image: ${result.status}`)
+    return Array.from(new Uint8Array(await result.arrayBuffer()))
+  }, cleanImage.url)
+  expect(Buffer.from(servedImage).includes(Buffer.from('Exif\0\0'))).toBe(false)
   expect([403, 404]).toContain(await imageStatus(page, cleanImage.url))
   await other.close()
   await owner.close()
+} catch (error) {
+  console.error(error)
+  process.exitCode = 1
 } finally {
   await browser?.close()
   await server.close()

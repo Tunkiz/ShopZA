@@ -24,7 +24,7 @@ Status: baseline. Source: specification section 12.
 4. Test data is generated; no real personal data anywhere outside production.
 5. Flaky tests are fixed or removed, not ignored.
 
-The upload scanner integration test runs against a local ClamAV instance when `SHOPZA_TEST_CLAMAV_PORT` is set; it checks both clean content and the standard EICAR test file. PostgreSQL integration tests require `SHOPZA_TEST_CONNECTION` pointing to an isolated test database, never a shared development or production database. The Playwright tests currently cover app and API-proxy smoke checks only, not the upload journey.
+The upload scanner integration test runs against a local ClamAV instance when `SHOPZA_TEST_CLAMAV_PORT` is set; it checks both clean content and the standard EICAR test file. PostgreSQL integration tests require `SHOPZA_TEST_CONNECTION` pointing to an isolated test database, never a shared development or production database. Playwright covers app and API-proxy smoke checks and an opt-in browser upload journey; see [upload safeguards](09-upload-safeguards.md#browser-upload-test) for its setup and limitations.
 
 ## Must-have cases (from specification section 12.4)
 

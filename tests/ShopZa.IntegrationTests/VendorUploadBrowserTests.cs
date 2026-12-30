@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Text;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -13,7 +14,6 @@ using Microsoft.Extensions.DependencyInjection;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
 using ShopZa.Infrastructure.Uploads;
-using SkiaSharp;
 
 namespace ShopZa.IntegrationTests;
 
@@ -126,10 +126,7 @@ public sealed partial class VendorOnboardingTests
             start.Environment["SHOPZA_E2E_OWNER"] = owner.Email!;
             start.Environment["SHOPZA_E2E_OTHER"] = other.Email!;
             start.Environment["SHOPZA_E2E_PRODUCT"] = productId.ToString();
-            using var bitmap = new SKBitmap(1, 1);
-            bitmap.Erase(SKColors.White);
-            using var image = bitmap.Encode(SKEncodedImageFormat.Png, 100);
-            start.Environment["SHOPZA_E2E_PNG"] = Convert.ToBase64String(image.ToArray());
+            start.Environment["SHOPZA_E2E_IMAGE"] = Convert.ToBase64String(UploadTestImages.JpegWithGps());
             start.Environment["SHOPZA_E2E_PASSWORD"] = Password;
             start.Environment["SHOPZA_E2E_SCANNER_FLAG"] = scannerFlag;
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start browser test.");
@@ -146,7 +143,18 @@ public sealed partial class VendorOnboardingTests
                 await process.WaitForExitAsync();
                 throw;
             }
-            Assert.True(process.ExitCode == 0, $"Browser journey failed:\n{await stdout}\n{await stderr}");
+            Assert.True(process.ExitCode == 0,
+                $"Browser journey failed with exit code {process.ExitCode}:\n{await stdout}\n{await stderr}");
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+                var reference = await db.ProductImages.Where(item => item.ProductId == productId &&
+                    item.ScanStatus == UploadScanStatus.Clean).Select(item => item.StorageReference).SingleAsync();
+                var stored = await File.ReadAllBytesAsync(Path.Combine(storagePath, "images", reference));
+                var thumbnail = await File.ReadAllBytesAsync(Path.Combine(storagePath, "images", reference + ".thumb"));
+                Assert.DoesNotContain("Exif\0\0", Encoding.Latin1.GetString(stored));
+                Assert.DoesNotContain("Exif\0\0", Encoding.Latin1.GetString(thumbnail));
+            }
             var restoreContainer = Environment.GetEnvironmentVariable("SHOPZA_RESTORE_POSTGRES_CONTAINER");
             if (!string.IsNullOrWhiteSpace(restoreContainer))
                 await VerifyIsolatedRestoreAsync(factory, storagePath, owner, seller, productId, restoreContainer);
