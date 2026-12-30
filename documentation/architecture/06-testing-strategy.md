@@ -24,6 +24,8 @@ Status: baseline. Source: specification section 12.
 4. Test data is generated; no real personal data anywhere outside production.
 5. Flaky tests are fixed or removed, not ignored.
 
+The upload scanner integration test runs against a local ClamAV instance when `SHOPZA_TEST_CLAMAV_PORT` is set; it checks both clean content and the standard EICAR test file. PostgreSQL integration tests require `SHOPZA_TEST_CONNECTION` pointing to an isolated test database, never a shared development or production database. The Playwright tests currently cover app and API-proxy smoke checks only, not the upload journey.
+
 ## Must-have cases (from specification section 12.4)
 
 - One vendor rejects an order; others are unaffected.
@@ -35,6 +37,10 @@ Status: baseline. Source: specification section 12.
 - A vendor does not respond within the acceptance window.
 - A delivery quote expires between quote and confirmation.
 - The same checkout confirmation is sent twice with one idempotency key.
+
+## Reviews cases (proposed)
+
+When the Reviews module is built: only the owner of a delivered order line can review it, once; pending, rejected and hidden reviews and their photos never reach public endpoints; vendors see only their own stores' reviews and cannot change them; uploaded images are re-encoded with location data removed and unsafe files are refused; rating summaries stay correct after every moderation action and after a product group change. Details in the [Reviews design](08-reviews-module.md), section 7.
 
 ## Critical journey (end to end)
 

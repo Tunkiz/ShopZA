@@ -21,6 +21,18 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  clamav:
+    image: clamav/clamav:1.4
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - shopza_clamdb:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
   api:
     build:
       context: ../..
@@ -32,13 +44,24 @@ services:
       Database__ApplyMigrationsOnStartup: "true"
       Email__Smtp__Host: mailpit
       EmailVerification__HashKey: "${EmailVerification__HashKey:?Set EmailVerification__HashKey to the development verification key}"
+      Uploads__ScannerHost: clamav
+      Uploads__ScannerPort: "3310"
+      ProductImages__StoragePath: /app/uploads/product-images
+      VendorDocuments__StoragePath: /app/uploads/vendor-documents
+      Uploads__QuarantinePath: /app/uploads/quarantine
     ports:
       - "127.0.0.1:5000:8080"
+    volumes:
+      - shopza_uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
       mailpit:
         condition: service_started
+      clamav:
+        condition: service_healthy
 
 volumes:
   shopza_postgres:
+  shopza_clamdb:
+  shopza_uploads:

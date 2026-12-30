@@ -19,11 +19,11 @@ Status: baseline. Each module owns its tables in its own PostgreSQL schema ([ADR
 | Deliveries | Provider abstraction, quotes, bookings, tracking, events | `deliveries`: DeliveryProviders, DeliveryQuotes, Deliveries, DeliveryEvents | 9 |
 | Notifications | Email and in-app notifications, device tokens | `notifications` (planned) | 6 to 8 |
 | Finance | Commission rules, ledger, vendor payout accounts (bank and last four digits, status, Paystack reference), settlement records read from Paystack, refund recovery, earnings | `finance` (planned): LedgerEntries, VendorPayouts, CommissionRules | 7 and 10 |
-| Reviews | Product and store reviews and ratings (specification section 3.15) | `reviews` (planned) | Not in the roadmap yet; schedule it |
+| Reviews | Verified-purchase product reviews with optional customer photos, moderation, rating summaries ([design](08-reviews-module.md), D35, D37) | `reviews` (proposed): Reviews, ReviewPhotos, ReviewReports, ProductRatingSummaries | 9a (proposed; needs delivered orders and security finding S10 implemented) |
 | Administration | Admin workflows across modules, audit log, disputes, analytics | `administration` (planned): AuditLogs, disputes | 3 and 10 |
 | Platform (shared kernel) | Outbox, idempotency, clock, id generation, file storage abstraction | `platform`: OutboxMessages | 1 |
 
-Reviews (section 3.15) and promotions have no phase in the specification's roadmap. Decide when they are scheduled; the module boundaries leave room for them.
+Reviews have approved screens (D35), a technical design and a proposed Phase 9a. Its open points are settled (D37) and it needs the [upload safeguards](09-upload-safeguards.md) first. Promotions have no phase in the specification's roadmap; the module boundaries leave room for them. Schema changes decided after specification v1.2 (parcel details, commission rules, reviews) are in [schema additions](../database/schema-additions-since-spec-v1.2.md).
 
 ## Allowed dependencies
 
@@ -36,12 +36,13 @@ A module may call another only through that module's public interface. This tabl
 | Stores | Vendors |
 | Catalogue | Stores, Vendors (is the vendor approved?) |
 | Inventory | Catalogue, Stores |
-| Discovery | Catalogue, Inventory, Stores (read only) |
+| Discovery | Catalogue, Inventory, Stores, Reviews (rating summaries; read only) |
 | Shopping | Catalogue, Inventory, Stores, Deliveries (quotes), Customers |
 | Orders | Shopping (confirmed checkout), Inventory, Payments (status), Deliveries |
 | Payments | none (reacts to `OrderCreated` and similar events) |
 | Deliveries | none (reacts to vendor order events) |
 | Finance | Orders, Payments |
+| Reviews (proposed) | Orders (is the line delivered and the customer's own?), Catalogue, Stores |
 | Notifications | Reacts to events from all modules; calls none |
 | Administration | Any module's admin interface |
 
@@ -67,6 +68,9 @@ Published through the outbox ([ADR-0007](../decisions/0007-outbox-idempotency-an
 | `VendorOrderReadyForCollection` | Orders | Deliveries | Book the courier |
 | `DeliveryStatusChanged` | Deliveries | Orders, Notifications | Advance vendor order, notify |
 | `RefundCompleted` | Payments | Orders, Finance, Notifications | Mark refunded, ledger entry |
+| `ReviewSubmitted` (proposed) | Reviews | Notifications, Administration | Tell administrators a review is waiting |
+| `ReviewApproved` / `ReviewRejected` / `ReviewHidden` / `ReviewShown` (proposed) | Reviews | Notifications, Discovery | Tell the customer, refresh rating summaries |
+| `ProductGroupChanged` (proposed) | Catalogue | Reviews | Rebuild rating summaries |
 
 Event names and payloads are provisional until each phase designs them; they live in `ShopZa.Contracts`.
 
@@ -81,5 +85,7 @@ Event names and payloads are provisional until each phase designs them; they liv
 | Checkout session expiry | Shopping | Expire stale checkout sessions and quotes |
 | Delivery status sync | Deliveries | Poll providers where webhooks are missing |
 | Payout run | Finance | Prepare vendor payouts according to the settlement model |
+| Review photo cleanup (proposed) | Reviews | Delete photos uploaded more than 24 hours ago and never attached to a review |
+| Rating summary rebuild (proposed) | Reviews | Recompute rating summaries nightly and after product group changes |
 
 Every job is idempotent and safe to run twice.

@@ -101,6 +101,20 @@ export function VendorOnboarding({ onSignOut, onMfaSetup, pending, signOutError 
     return () => controller.abort()
   }, [application?.status])
 
+  useEffect(() => {
+    if (!documents.some(document => document.scanStatus === 'Pending')) return
+    const controller = new AbortController()
+    const timer = window.setInterval(() => {
+      getVendorApplication(controller.signal).then(result => {
+        setApplication(result)
+        setDocuments(result?.documents ?? [])
+      }).catch(() => {
+        if (!controller.signal.aborted) setError('We could not refresh the document safety checks. Please reload.')
+      })
+    }, 10000)
+    return () => { controller.abort(); window.clearInterval(timer) }
+  }, [documents])
+
   const title = application?.status === 'Approved' ? 'Stores' :
     application?.status === 'Submitted' || application?.status === 'UnderReview' ? 'Application status' :
       application?.status === 'Rejected' && !editing ? 'Application status' : 'Apply to sell'
@@ -125,8 +139,8 @@ export function VendorOnboarding({ onSignOut, onMfaSetup, pending, signOutError 
         setStep(1)
       } else if (step === 1) {
         const required = documentTypes.filter(item => item.required || (item.type === 'VatCertificate' && business.vatNumber.trim()))
-        if (required.some(item => !documents.some(doc => doc.documentType === item.type))) {
-          setError('Upload each required document before continuing.')
+        if (required.some(item => !documents.some(doc => doc.documentType === item.type && doc.scanStatus === 'Clean'))) {
+          setError('Upload each required document and wait for its safety check before continuing.')
           return
         }
         setStep(2)
@@ -169,13 +183,21 @@ export function VendorOnboarding({ onSignOut, onMfaSetup, pending, signOutError 
     }
     setUploading(type)
     try {
-      await uploadVendorDocument(type, file)
+      const response = await uploadVendorDocument(type, file)
       const current = await getVendorApplication()
       setApplication(current)
       setDocuments(current?.documents ?? [])
-      setNotice(`${file.name} uploaded securely.`)
-    } catch {
-      setError('This document could not be uploaded. Check that it is a valid PDF, JPG or PNG under 5 MB.')
+      setNotice(response.status === 202
+        ? `${file.name} is awaiting a safety check.`
+        : `${file.name} uploaded securely.`)
+    } catch (failure) {
+      setError(failure instanceof ApiError && failure.status === 429
+        ? 'Too many uploads. Wait a minute before trying again.'
+        : failure instanceof ApiError && failure.status === 409
+          ? 'The application changed or a document is awaiting a safety check. Refresh and try again.'
+        : failure instanceof ApiError && failure.status === 503
+          ? 'The safety check is unavailable. Please try uploading again later.'
+          : 'This document could not be uploaded. Check that it is a valid PDF, JPG or PNG under 5 MB.')
     } finally {
       setUploading(null)
     }
@@ -226,7 +248,7 @@ export function VendorOnboarding({ onSignOut, onMfaSetup, pending, signOutError 
       {error && <p className="portal-alert" role="alert">{error}</p>}
       {notice && <p className="portal-notice" role="status">{notice}</p>}
       {application?.status === 'Submitted' || application?.status === 'UnderReview'
-        ? <ApplicationStatus application={application} />
+        ? <ApplicationStatus application={application} onUpload={upload} uploading={uploading} />
         : application?.status === 'Rejected' && !editing
           ? <RejectedStatus application={application} onEdit={startEditing} />
           : application?.status === 'Approved'
@@ -239,6 +261,9 @@ export function VendorOnboarding({ onSignOut, onMfaSetup, pending, signOutError 
                 }}>{addingStore ? 'Cancel' : 'Add store'}</button></div>
               {addingStore && <StoreEditor fields={store} onChange={setStore} onSubmit={addStore} saving={saving}
                 title={editingStoreId ? 'Edit store' : 'New store'} />}
+              {application.documents.some(document => document.scanStatus !== 'Clean' ||
+                document.verificationStatus !== 'Verified') &&
+                <ApplicationStatus application={application} onUpload={upload} uploading={uploading} />}
               <StoreList stores={stores} onEdit={item => {
                 setStore(storeFieldsFrom(item))
                 setEditingStoreId(item.id)
@@ -314,7 +339,8 @@ function DocumentsForm({ documents, uploading, onUpload, vatNumber }: {
         const required = documentType.required || (documentType.type === 'VatCertificate' && vatNumber.trim().length > 0)
         return <div className="document-row" key={documentType.type}>
           <div><strong>{documentType.label}</strong><small>{uploaded
-            ? `${uploaded.fileName} · ${uploaded.verificationStatus}`
+            ? `${uploaded.fileName} · ${uploaded.scanStatus === 'Pending' ? 'Safety check pending' :
+              uploaded.scanStatus === 'Failed' ? 'Safety check failed' : uploaded.verificationStatus}`
             : required ? 'Required' : 'Optional if you are not VAT registered'}</small>
             {uploaded?.reviewNote && <small className="review-note">{uploaded.reviewNote}</small>}
           </div>
@@ -402,12 +428,33 @@ function AgreementStep({ version, unavailable, accepted, onAccept }: {
   </div>
 }
 
-function ApplicationStatus({ application }: { application: VendorApplication }) {
+function ApplicationStatus({ application, onUpload, uploading }: {
+  application: VendorApplication
+  onUpload: (type: string, file?: File) => Promise<void>
+  uploading: string | null
+}) {
   return <section className="portal-content"><article className="panel status-panel">
-    <span className="status-pill">{application.status === 'Submitted' ? 'Waiting for review' : 'Under review'}</span>
-    <h2>Your application is with ShopZA</h2>
-    <p>We will review your business details and documents. You can sign in to check the status at any time.</p>
-    <p>Submitted {application.submittedAt ? new Date(application.submittedAt).toLocaleDateString() : 'recently'}</p>
+    {application.status === 'Approved'
+      ? <><h2>Verification documents</h2><p>Replace failed or rejected documents for review.</p></>
+      : <><span className="status-pill">{application.status === 'Submitted' ? 'Waiting for review' : 'Under review'}</span>
+        <h2>Your application is with ShopZA</h2>
+        <p>We will review your business details and documents. You can sign in to check the status at any time.</p>
+        <p>Submitted {application.submittedAt ? new Date(application.submittedAt).toLocaleDateString() : 'recently'}</p></>}
+    {application.documents.filter(document => document.scanStatus !== 'Clean' ||
+      document.verificationStatus !== 'Verified').map(document => <div key={document.id}>
+      <p>{document.fileName} · {document.scanStatus === 'Pending' ? 'Safety check pending' :
+        document.scanStatus === 'Failed' ? 'Safety check failed' : document.verificationStatus}</p>
+      {document.reviewNote && <p className="review-note">{document.reviewNote}</p>}
+      {document.scanStatus === 'Failed' ||
+        (document.scanStatus === 'Clean' && document.verificationStatus === 'Rejected')
+        ? <label>Replace {document.documentType}
+          <input type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={uploading !== null}
+            onChange={event => {
+              void onUpload(document.documentType, event.currentTarget.files?.[0])
+              event.currentTarget.value = ''
+            }} />
+        </label> : null}
+    </div>)}
   </article></section>
 }
 

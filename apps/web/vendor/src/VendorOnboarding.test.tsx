@@ -59,5 +59,41 @@ describe('vendor onboarding', () => {
       expect(new Headers(request?.[1]?.headers).get('X-CSRF-TOKEN')).toBe('csrf-token')
       expect(JSON.parse(String(request?.[1]?.body)).businessName).toBe(application.businessName)
     })
+
+  })
+
+  it.each(['Submitted', 'UnderReview', 'Approved'])('lets a %s vendor replace a document that failed its safety check', async status => {
+    let rateLimited = true
+    const application = {
+      status, businessName: 'Test Foods', tradingName: 'Test Foods', registrationNumber: '123',
+      vatNumber: null, businessType: 'Company', contactPerson: 'Test Owner', email: 'owner@example.test',
+      phoneNumber: '+27115550100', businessAddress: null, city: 'Johannesburg', province: 'Gauteng',
+      submittedAt: '2026-12-20T10:00:00Z', firstStore: null,
+      documents: [{
+        id: '1', documentType: 'BankConfirmation', fileName: 'bank.pdf', scanStatus: 'Failed',
+        verificationStatus: 'Pending', submittedAt: '2026-12-20T10:00:00Z', reviewNote: null,
+      }],
+    }
+    vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
+      if (url.endsWith('/antiforgery')) return Response.json({ token: 'csrf-token' })
+      if (url.endsWith('/api/v1/vendors/me/stores')) return Response.json([])
+      if (url.endsWith('/api/v1/vendors/me/documents') && options?.method === 'POST') {
+        if (rateLimited) return new Response(null, { status: 429 })
+        application.documents[0].scanStatus = 'Clean'
+        return Response.json({})
+      }
+      if (url.endsWith('/api/v1/vendors/me')) return Response.json(application)
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    const user = userEvent.setup()
+    render(<VendorOnboarding onSignOut={() => {}} onMfaSetup={() => {}} pending={false} signOutError="" />)
+
+    expect(await screen.findByText('bank.pdf · Safety check failed')).toBeTruthy()
+    await user.upload(screen.getByLabelText('Replace BankConfirmation'), new File(['%PDF'], 'first.pdf'))
+    expect(await screen.findByText('Too many uploads. Wait a minute before trying again.')).toBeTruthy()
+    rateLimited = false
+    await user.upload(screen.getByLabelText('Replace BankConfirmation'), new File(['%PDF'], 'replacement.pdf'))
+    expect(await screen.findByText('replacement.pdf uploaded securely.')).toBeTruthy()
+    expect(screen.queryByText('bank.pdf · Safety check failed')).toBeNull()
   })
 })

@@ -23,7 +23,7 @@ Conventions that apply to every table (specification section 6 and [ADR-0011](..
 | Deliveries | `deliveries` | DeliveryProviders, DeliveryQuotes, Deliveries, DeliveryEvents |
 | Platform | `platform` | OutboxMessages |
 
-Planned but not yet specified in detail (section 6.8): Notifications, DeviceTokens, ProductReviews, StoreReviews, Promotions, Discounts, AuditLogs, VendorPayouts, LedgerEntries, CommissionRules. They are added to the specification when their phase starts.
+Planned but not yet specified in detail (section 6.8): Notifications, DeviceTokens, ProductReviews, StoreReviews, Promotions, Discounts, AuditLogs, VendorPayouts, LedgerEntries, CommissionRules. They are added to the specification when their phase starts. Changes decided after specification v1.2 are listed in [schema additions](schema-additions-since-spec-v1.2.md).
 
 Note: the specification has no separate `Customers` table. Every `CustomerId` column refers to `Identity.Users.Id` for a user holding the Customer role.
 

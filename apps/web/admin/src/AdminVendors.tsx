@@ -42,7 +42,8 @@ export function AdminVendors() {
   const vendor = detail.data
   const allRequiredVerified = Boolean(vendor &&
     [...requiredDocuments, ...(vendor.vatNumber ? ['VatCertificate'] : [])].every(type =>
-      vendor.documents.some(document => document.documentType === type && document.verificationStatus === 'Verified')))
+      vendor.documents.some(document => document.documentType === type && document.scanStatus === 'Clean' &&
+        document.verificationStatus === 'Verified')))
 
   return <section className="settings-content vendor-review">
     <div className="admin-table-tools vendor-review-tools">
@@ -93,13 +94,14 @@ export function AdminVendors() {
         <h3>Verification documents</h3>
         <div className="review-document-list">
           {vendor.documents.map(document => <div className="review-document" key={document.id}>
-            <div><strong>{document.documentType}</strong><small>{document.fileName} · {document.verificationStatus}</small>
+            <div><strong>{document.documentType}</strong><small>{document.fileName} · {document.scanStatus === 'Pending'
+              ? 'Safety check pending' : document.scanStatus === 'Failed' ? 'Safety check failed' : document.verificationStatus}</small>
               {document.reviewNote && <small className="review-note">{document.reviewNote}</small>}
             </div>
             <div className="review-document-actions">
-              <a className="admin-button ghost small" href={`/api/v1/admin/vendors/${vendor.id}/documents/${document.id}`}
-                target="_blank" rel="noreferrer">Open privately</a>
-              {document.verificationStatus !== 'Verified' && <>
+              {document.scanStatus === 'Clean' && <a className="admin-button ghost small" href={`/api/v1/admin/vendors/${vendor.id}/documents/${document.id}`}
+                target="_blank" rel="noreferrer">Open privately</a>}
+              {document.scanStatus === 'Clean' && document.verificationStatus !== 'Verified' && <>
                 <button className="admin-button small" disabled={action.isPending}
                   onClick={() => action.mutate(() => verifyVendorDocument(vendor.id, document.id))}>Verify</button>
                 <input aria-label={`Reason for rejecting ${document.documentType}`} minLength={10} maxLength={1000}

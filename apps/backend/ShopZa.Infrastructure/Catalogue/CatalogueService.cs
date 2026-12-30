@@ -2,12 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using ShopZa.Application.Catalogue;
 using ShopZa.Contracts.Catalogue;
 using ShopZa.Infrastructure.Persistence;
+using ShopZa.Infrastructure.Uploads;
 
 namespace ShopZa.Infrastructure.Catalogue;
 
 public sealed class CatalogueService(
     ShopZaDbContext db,
-    ProductImageStorage imageStorage) : ICatalogueService
+    ProductImageStorage imageStorage,
+    PendingUploadQueue uploadQueue) : ICatalogueService
 {
     private const string Draft = "Draft";
     private const string Pending = "Pending approval";
@@ -162,8 +164,12 @@ public sealed class CatalogueService(
         if (!ValidProduct(request)) return null;
         var vendor = await GetApprovedVendorAsync(userId, cancellationToken);
         if (vendor is null) return null;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await LockProductAsync(productId, cancellationToken);
         var product = await db.Products.SingleOrDefaultAsync(item => item.Id == productId &&
             db.Stores.Any(store => store.Id == item.StoreId && store.VendorId == vendor.Id), cancellationToken);
+        if (product is not null) await db.Entry(product).ReloadAsync(cancellationToken);
+        if (product is not null && db.Entry(product).State == EntityState.Detached) return null;
         if (product is null || product.Status is Pending or Archived or "Suspended" ||
             request.StoreId != product.StoreId ||
             !await IsApprovedStoreAsync(vendor.Id, request.StoreId, cancellationToken) ||
@@ -218,6 +224,7 @@ public sealed class CatalogueService(
         }
         product.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return await VendorProductResponseAsync(product, cancellationToken);
     }
 
@@ -226,14 +233,22 @@ public sealed class CatalogueService(
     {
         var vendor = await GetApprovedVendorAsync(userId, cancellationToken);
         if (vendor is null) return CatalogueResult.Forbidden;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await LockProductAsync(productId, cancellationToken);
         var product = await db.Products.SingleOrDefaultAsync(item => item.Id == productId &&
             db.Stores.Any(store => store.Id == item.StoreId && store.VendorId == vendor.Id), cancellationToken);
         if (product is null) return CatalogueResult.NotFound;
+        await db.Entry(product).ReloadAsync(cancellationToken);
+        if (db.Entry(product).State == EntityState.Detached) return CatalogueResult.NotFound;
         if (product.Status is not (Draft or Rejected)) return CatalogueResult.InvalidState;
         if (!await IsApprovedStoreAsync(vendor.Id, product.StoreId, cancellationToken) ||
             !await db.Categories.AnyAsync(category => category.Id == product.CategoryId && category.IsActive, cancellationToken))
             return CatalogueResult.InvalidState;
-        if (!await db.ProductImages.AnyAsync(image => image.ProductId == product.Id, cancellationToken))
+        if (!await db.ProductImages.AnyAsync(image =>
+                image.ProductId == product.Id && image.ScanStatus == UploadScanStatus.Clean, cancellationToken))
+            return CatalogueResult.ImagesIncomplete;
+        if (await db.PendingUploads.AnyAsync(upload => upload.TargetId == productId &&
+                upload.Kind == PendingUploadQueue.Image && upload.Status == UploadScanStatus.Pending, cancellationToken))
             return CatalogueResult.ImagesIncomplete;
         if (!product.CollectionOnly && !HasParcelDetails(product))
             return CatalogueResult.ParcelDetailsIncomplete;
@@ -243,6 +258,7 @@ public sealed class CatalogueService(
         product.ReviewedAt = null;
         product.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return CatalogueResult.Success;
     }
 
@@ -251,13 +267,18 @@ public sealed class CatalogueService(
     {
         var vendor = await GetApprovedVendorAsync(userId, cancellationToken);
         if (vendor is null) return CatalogueResult.Forbidden;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await LockProductAsync(productId, cancellationToken);
         var product = await db.Products.SingleOrDefaultAsync(item => item.Id == productId &&
             db.Stores.Any(store => store.Id == item.StoreId && store.VendorId == vendor.Id), cancellationToken);
         if (product is null) return CatalogueResult.NotFound;
+        await db.Entry(product).ReloadAsync(cancellationToken);
+        if (db.Entry(product).State == EntityState.Detached) return CatalogueResult.NotFound;
         if (product.Status == Archived) return CatalogueResult.InvalidState;
         product.Status = Archived;
         product.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return CatalogueResult.Success;
     }
 
@@ -272,42 +293,113 @@ public sealed class CatalogueService(
             db.Stores.Any(store => store.Id == item.StoreId && store.VendorId == vendor.Id), cancellationToken);
         if (product is null || product.Status is Pending or Archived or "Suspended") return null;
         var imageCount = await db.ProductImages.CountAsync(image => image.ProductId == productId, cancellationToken);
-        if (imageCount >= MaximumProductImages) return null;
+        var failedImage = await db.ProductImages.Where(image => image.ProductId == productId &&
+                image.ScanStatus == UploadScanStatus.Failed)
+            .OrderBy(image => image.DisplayOrder).FirstOrDefaultAsync(cancellationToken);
+        if (imageCount >= MaximumProductImages && failedImage is null) return null;
         var safeFileName = Path.GetFileName(fileName);
         if (string.IsNullOrWhiteSpace(safeFileName) || safeFileName.Length > 255 ||
             safeFileName.Any(char.IsControl))
             return null;
 
-        var stored = await imageStorage.SaveAsync(content, contentType, cancellationToken);
-        var image = new ProductImage
-        {
-            Id = Guid.NewGuid(),
-            ProductId = productId,
-            StorageReference = stored.Reference,
-            ContentType = contentType,
-            DisplayOrder = imageCount,
-            IsPrimary = imageCount == 0
-        };
-        db.ProductImages.Add(image);
-        if (product.Status == Approved)
-        {
-            product.Status = Pending;
-            product.ReviewReason = null;
-            product.ReviewedBy = null;
-            product.ReviewedAt = null;
-        }
-        product.UpdatedAt = DateTimeOffset.UtcNow;
+        await using var buffer = await PendingUploadQueue.BufferAsync(content, cancellationToken);
+        ProcessedUpload prepared;
         try
         {
+            prepared = await imageStorage.PrepareAsync(buffer, cancellationToken);
+        }
+        catch (UploadScannerUnavailableException)
+        {
+            buffer.Position = 0;
+            var pending = await uploadQueue.EnqueueAsync(userId, productId, PendingUploadQueue.Image, safeFileName,
+                contentType, null, failedImage?.StorageReference, buffer, cancellationToken);
+            return new ProductImageResponse(pending.Id, null, imageCount, imageCount == 0,
+                UploadScanStatus.Pending);
+        }
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var committing = false;
+        string? storedReference = null;
+        string? oldReference = null;
+        ProductImage image;
+        try
+        {
+            await UploadStorageLock.AcquireSharedAsync(db, cancellationToken);
+            var stored = await imageStorage.StoreAsync(prepared, cancellationToken);
+            storedReference = stored.Reference;
+            await LockProductAsync(productId, cancellationToken);
+            await db.Entry(product).ReloadAsync(cancellationToken);
+            var stillOwned = await (from store in db.Stores
+                join owner in db.Vendors on store.VendorId equals owner.Id
+                join member in db.VendorUsers on owner.Id equals member.VendorId
+                where store.Id == product.StoreId && owner.Status == Approved &&
+                      member.UserId == userId && member.Status == "Active"
+                select member.Id).AnyAsync(cancellationToken);
+            imageCount = await db.ProductImages.CountAsync(item => item.ProductId == productId, cancellationToken);
+            var pendingNew = await db.PendingUploads.CountAsync(item => item.TargetId == productId &&
+                item.Kind == PendingUploadQueue.Image && item.ExpectedReference == null &&
+                item.Status == UploadScanStatus.Pending, cancellationToken);
+            var currentFailed = await db.ProductImages.AsNoTracking().Where(item => item.ProductId == productId &&
+                    item.ScanStatus == UploadScanStatus.Failed)
+                .OrderBy(item => item.DisplayOrder).FirstOrDefaultAsync(cancellationToken);
+            var sameFailed = failedImage?.Id == currentFailed?.Id &&
+                failedImage?.StorageReference == currentFailed?.StorageReference;
+            var replacementPending = currentFailed is not null && await db.PendingUploads.AnyAsync(item =>
+                item.TargetId == productId && item.Kind == PendingUploadQueue.Image &&
+                item.ExpectedReference == currentFailed.StorageReference && item.Status == UploadScanStatus.Pending,
+                cancellationToken);
+            if (db.Entry(product).State == EntityState.Detached || !stillOwned ||
+                product.Status is Pending or Archived or "Suspended" || !sameFailed || replacementPending ||
+                (currentFailed is null && imageCount + pendingNew >= MaximumProductImages))
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                await imageStorage.DeleteAsync(stored.Reference);
+                return null;
+            }
+            if (currentFailed is not null)
+            {
+                oldReference = currentFailed.StorageReference;
+                var updated = await db.ProductImages.Where(item => item.Id == currentFailed.Id &&
+                        item.ScanStatus == UploadScanStatus.Failed && item.StorageReference == oldReference)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(item => item.StorageReference, stored.Reference)
+                        .SetProperty(item => item.ContentType, stored.ContentType)
+                        .SetProperty(item => item.ScanStatus, UploadScanStatus.Clean), cancellationToken);
+                if (updated != 1) throw new InvalidOperationException("The failed image changed during replacement.");
+                image = currentFailed;
+            }
+            else
+            {
+                image = new ProductImage
+                {
+                    Id = Guid.NewGuid(), ProductId = productId, StorageReference = stored.Reference,
+                    ContentType = stored.ContentType, ScanStatus = UploadScanStatus.Clean,
+                    DisplayOrder = imageCount, IsPrimary = imageCount == 0
+                };
+                db.ProductImages.Add(image);
+            }
+            await db.PendingUploads.Where(upload => upload.TargetId == productId &&
+                    upload.Kind == PendingUploadQueue.Image && upload.ExpectedReference == oldReference &&
+                    upload.Status == UploadScanStatus.Failed).ExecuteDeleteAsync(cancellationToken);
+            if (product.Status == Approved)
+            {
+                product.Status = Pending;
+                product.ReviewReason = null;
+                product.ReviewedBy = null;
+                product.ReviewedAt = null;
+            }
+            product.UpdatedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(cancellationToken);
+            committing = true;
+            await transaction.CommitAsync(cancellationToken);
         }
         catch
         {
-            await imageStorage.DeleteAsync(stored.Reference);
+            if (!committing && storedReference is not null) await imageStorage.DeleteAsync(storedReference);
             throw;
         }
+        if (oldReference is not null) await imageStorage.DeleteAsync(oldReference);
         return new ProductImageResponse(image.Id, VendorImageUrl(productId, image.Id),
-            image.DisplayOrder, image.IsPrimary);
+            image.DisplayOrder, image.IsPrimary, UploadScanStatus.Clean);
     }
 
     public async Task<ProductImageFile?> OpenVendorImageAsync(
@@ -433,15 +525,22 @@ public sealed class CatalogueService(
     {
         if (!approved && (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length < 10))
             return CatalogueResult.InvalidReason;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await LockProductAsync(productId, cancellationToken);
         var product = await db.Products.SingleOrDefaultAsync(item => item.Id == productId, cancellationToken);
         if (product is null) return CatalogueResult.NotFound;
+        await db.Entry(product).ReloadAsync(cancellationToken);
+        if (db.Entry(product).State == EntityState.Detached) return CatalogueResult.NotFound;
         if (product.Status != Pending) return CatalogueResult.InvalidState;
         if (approved && (!await db.Categories.AnyAsync(category =>
                 category.Id == product.CategoryId && category.IsActive, cancellationToken) ||
             !await db.Stores.AnyAsync(store => store.Id == product.StoreId && store.Status == Approved &&
                 db.Vendors.Any(vendor => vendor.Id == store.VendorId && vendor.Status == Approved),
                 cancellationToken) ||
-            !await db.ProductImages.AnyAsync(image => image.ProductId == productId, cancellationToken) ||
+            !await db.ProductImages.AnyAsync(image =>
+                image.ProductId == productId && image.ScanStatus == UploadScanStatus.Clean, cancellationToken) ||
+            await db.PendingUploads.AnyAsync(upload => upload.TargetId == productId &&
+                upload.Kind == PendingUploadQueue.Image && upload.Status == UploadScanStatus.Pending, cancellationToken) ||
             (!product.CollectionOnly && !HasParcelDetails(product))))
             return CatalogueResult.InvalidState;
         product.Status = approved ? Approved : Rejected;
@@ -450,6 +549,7 @@ public sealed class CatalogueService(
         product.ReviewedAt = DateTimeOffset.UtcNow;
         product.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return CatalogueResult.Success;
     }
 
@@ -563,7 +663,7 @@ public sealed class CatalogueService(
         var inventory = await db.InventoryItems.AsNoTracking().Where(item =>
             productIds.Contains(item.ProductId) && item.VariantId == null).ToListAsync(cancellationToken);
         var images = await db.ProductImages.AsNoTracking().Where(image =>
-                productIds.Contains(image.ProductId))
+                productIds.Contains(image.ProductId) && image.ScanStatus == UploadScanStatus.Clean)
             .OrderByDescending(image => image.IsPrimary).ThenBy(image => image.DisplayOrder)
             .ToListAsync(cancellationToken);
         return offers.Select(offer =>
@@ -606,7 +706,8 @@ public sealed class CatalogueService(
     {
         if (rows.Count == 0) return [];
         var productIds = rows.Select(row => row.Product.Id).ToArray();
-        var images = await db.ProductImages.AsNoTracking().Where(image => productIds.Contains(image.ProductId))
+        var images = await db.ProductImages.AsNoTracking().Where(image =>
+                productIds.Contains(image.ProductId) && image.ScanStatus == UploadScanStatus.Clean)
             .OrderBy(image => image.DisplayOrder).ToListAsync(cancellationToken);
         var inventory = await db.InventoryItems.AsNoTracking().Where(item =>
             productIds.Contains(item.ProductId) && item.VariantId == null).ToListAsync(cancellationToken);
@@ -621,7 +722,7 @@ public sealed class CatalogueService(
                 stock is null ? 0 : stock.PhysicalQuantity - stock.ReservedQuantity,
                 images.Where(image => image.ProductId == row.Product.Id)
                     .Select(image => new ProductImageResponse(image.Id,
-                        PublicImageUrl(row.Product.Id, image.Id), image.DisplayOrder, image.IsPrimary))
+                        PublicImageUrl(row.Product.Id, image.Id), image.DisplayOrder, image.IsPrimary, image.ScanStatus))
                     .ToArray(), row.Product.CollectionOnly, HasParcelDetails(row.Product));
         }).ToArray();
     }
@@ -630,7 +731,8 @@ public sealed class CatalogueService(
         Guid productId, Guid imageId, CancellationToken cancellationToken)
     {
         var image = await db.ProductImages.AsNoTracking().SingleOrDefaultAsync(item =>
-            item.Id == imageId && item.ProductId == productId, cancellationToken);
+            item.Id == imageId && item.ProductId == productId &&
+            item.ScanStatus == UploadScanStatus.Clean, cancellationToken);
         if (image is null) return null;
         var content = await imageStorage.OpenReadAsync(image.StorageReference);
         return content is null ? null : new ProductImageFile(content, image.ContentType);
@@ -659,9 +761,24 @@ public sealed class CatalogueService(
     {
         var images = await db.ProductImages.AsNoTracking().Where(image => image.ProductId == productId)
             .OrderBy(image => image.DisplayOrder).ToListAsync(cancellationToken);
-        return images.Select(image => new ProductImageResponse(image.Id,
-            admin ? AdminImageUrl(productId, image.Id) : VendorImageUrl(productId, image.Id),
-            image.DisplayOrder, image.IsPrimary)).ToArray();
+        var responses = images.Select(image => new ProductImageResponse(image.Id,
+            image.ScanStatus != UploadScanStatus.Clean ? null :
+                admin ? AdminImageUrl(productId, image.Id) : VendorImageUrl(productId, image.Id),
+            image.DisplayOrder, image.IsPrimary, image.ScanStatus)).ToList();
+        var pending = await db.PendingUploads.AsNoTracking().Where(upload => upload.TargetId == productId &&
+                upload.Kind == PendingUploadQueue.Image)
+            .OrderBy(upload => upload.CreatedAt).ToListAsync(cancellationToken);
+        foreach (var upload in pending)
+        {
+            if (upload.ExpectedReference is not null)
+            {
+                var replaced = images.Find(image => image.StorageReference == upload.ExpectedReference);
+                if (replaced is not null) responses.RemoveAll(image => image.Id == replaced.Id);
+            }
+            responses.Add(new ProductImageResponse(upload.Id, null, responses.Count, responses.Count == 0,
+                upload.Status));
+        }
+        return responses;
     }
 
     private async Task<ProductGroup?> SuggestedGroupAsync(Product product, CancellationToken cancellationToken)
@@ -680,6 +797,10 @@ public sealed class CatalogueService(
         return new ProductGroupResponse(group.Id, group.Name, group.Gtin, group.CategoryId,
             categoryName, count, group.CreatedAt);
     }
+
+    private Task<int> LockProductAsync(Guid productId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM catalogue.\"Products\" WHERE \"Id\" = {productId} FOR UPDATE", cancellationToken);
 
     private async Task<Vendor?> GetApprovedVendorAsync(Guid userId, CancellationToken cancellationToken) =>
         await db.VendorUsers.Where(member => member.UserId == userId && member.Status == "Active")

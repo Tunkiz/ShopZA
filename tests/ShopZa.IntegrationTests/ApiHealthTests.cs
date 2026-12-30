@@ -97,6 +97,7 @@ public sealed class ShopZaApiFactory : WebApplicationFactory<Program>
             {
                 ["ConnectionStrings:ShopZa"] = _connectionString,
                 ["Database:ApplyMigrationsOnStartup"] = "false",
+                ["Uploads:RetryEnabled"] = "false",
                 ["EmailVerification:HashKey"] = VerificationKey
             });
         });

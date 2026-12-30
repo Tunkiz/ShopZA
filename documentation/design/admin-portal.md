@@ -78,6 +78,16 @@ The Products list shows each listing's weight and packed size, "Collection only"
 
 The fee comparison table and the "still to be decided" warning on Commissions are out of date now that ShopZA pays the payment fee (D34). A time-limited offer (for example the early-vendor programme) needs a rule "until" date, and possibly a vendor-level rule and a minimum commission per order (O17). These come back to you as a prototype change before they are built.
 
+## 4c. Reviews moderation (approved 22 December 2026, D35)
+
+A **Reviews** page in the Marketplace menu, with a count of reviews waiting. Both roles can use it (no SuperAdministrator restriction proposed).
+
+- **List.** Stars, title and the start of the text, number of photos, product and store, customer first name and initial with the order link and "verified purchase", date sent, status. Filters for Pending, Approved, Rejected, Hidden and Reported. Notices at the top count reviews waiting and published reviews that were reported.
+- **Check screen.** Shows the full text, every photo, the order, and automatic checks (phone number, email or link; insulting or accusing language; copy of another review). The checks only help; the administrator decides.
+- **Actions on a pending review.** Approve; **Approve text only** (leaves the photos out, reason required, for example when a photo shows another person's face); Reject (choose a category, and write a message that the customer sees; the customer can change and resend). Rejection and text-only approval need a reason of at least 10 characters.
+- **Actions on a published review.** Hide from customers (reason required, the customer is not told, it can be shown again). Reports from vendors or customers are listed with the review. Hidden reviews leave the rating average.
+- Every action is written to the audit log.
+
 ## 5. Security notes for the build
 
 - No default administrator and no default password. The first SuperAdministrator is created once during setup (spec Phase 2, "admin seeding with MFA"), with the password and authenticator set by that person. Invited admins choose their own password from an emailed link.

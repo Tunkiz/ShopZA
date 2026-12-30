@@ -17,11 +17,14 @@ Everything about ShopZA that is not code. Updated 18 December 2026.
 5. [Infrastructure and environments](architecture/05-infrastructure-and-environments.md)
 6. [Testing strategy](architecture/06-testing-strategy.md)
 7. [Coding standards](architecture/07-coding-standards.md)
+8. [Reviews module](architecture/08-reviews-module.md) (designs approved D35, points settled D37)
+9. [Upload safeguards](architecture/09-upload-safeguards.md) (S10, approved design; implementation open)
 
 ## Database and API
 
 - [Database design](database/database-design.md), [ERDs](database/erd.md) (generated), [data dictionary](database/data-dictionary.md) (generated).
 - [API catalogue](api/api-catalogue.md) (generated).
+- [Schema additions since specification v1.2](database/schema-additions-since-spec-v1.2.md): changes decided after the specification (parcel details, commission rules, reviews). Fold into the specification when each phase starts, then regenerate.
 
 ## Design
 

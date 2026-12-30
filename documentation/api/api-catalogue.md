@@ -11,6 +11,8 @@ Base path `/api/v1`. Errors use RFC 9457 `application/problem+json`. Endpoints m
 
 Total endpoints: **142**.
 
+Endpoints decided after specification v1.2 (customer reviews, proposed) are listed in the [Reviews module design](../architecture/08-reviews-module.md), section 5.
+
 
 ## 7.1 Authentication
 
@@ -125,8 +127,8 @@ Total endpoints: **142**.
 | PUT | `/api/v1/vendors/me` | Vendors | VendorApplicant (own application) |  |
 | POST | `/api/v1/vendors/me/submit` | Vendors | VendorApplicant (own application) | accepts the configured vendor-agreement version |
 | GET | `/api/v1/vendors/me/agreement` | Vendors | VendorApplicant (own application) |  |
-| POST | `/api/v1/vendors/me/documents` | Vendors | VendorApplicant (own application) | PDF/JPG/PNG, private storage, maximum 5 MB |
-| GET | `/api/v1/vendors/me/documents/{documentId}` | Vendors | VendorApplicant, Vendor (owner only) | owner only |
+| POST | `/api/v1/vendors/me/documents` | Vendors | VendorApplicant (own application) | PDF/JPG/PNG, private storage, maximum 5 MB; `200` clean or `202` pending retry, `409` on a conflicting upload or changed state, `429` on rate or pending quota; response includes `scanStatus` |
+| GET | `/api/v1/vendors/me/documents/{documentId}` | Vendors | VendorApplicant, Vendor (owner only) | owner only; clean files only |
 | GET | `/api/v1/vendors/me/stores` | Vendors | VendorApplicant, Vendor, VendorStaff (vendor-scoped) |  |
 | POST | `/api/v1/vendors/me/stores` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
 | PUT | `/api/v1/vendors/me/stores/{id}` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
@@ -135,7 +137,7 @@ Total endpoints: **142**.
 | PUT | `/api/v1/vendors/me/products/{id}` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
 | DELETE | `/api/v1/vendors/me/products/{id}` | Vendors | Vendor, VendorStaff (vendor-scoped) | archives the product; products with order history are never physically deleted |
 | POST | `/api/v1/vendors/me/products/{id}/submit` | Vendors | Vendor, VendorStaff (vendor-scoped) | submits a complete draft for approval |
-| POST | `/api/v1/vendors/me/products/{id}/images` | Vendors | Vendor, VendorStaff (vendor-scoped) | JPEG/PNG/WebP, up to 5 MB; maximum six images |
+| POST | `/api/v1/vendors/me/products/{id}/images` | Vendors | Vendor, VendorStaff (vendor-scoped) | JPEG/PNG/WebP, up to 5 MB; maximum six images; `200` clean or `202` pending retry, `409` on a conflicting upload or changed state, `429` on rate or pending quota; image summaries contain `scanStatus` and a URL only when clean |
 | GET | `/api/v1/vendors/me/products/{id}/images/{imageId}` | Vendors | Vendor, VendorStaff (vendor-scoped) | private image access for the owning vendor |
 | GET | `/api/v1/vendors/me/inventory` | Vendors | Vendor, VendorStaff (vendor-scoped) |  |
 | PUT | `/api/v1/vendors/me/inventory/{id}` | Vendors | Vendor, VendorStaff (vendor-scoped) | stock and price; stock change reason required; stock changes are recorded |
@@ -164,7 +166,7 @@ Total endpoints: **142**.
 | POST | `/api/v1/admin/auth/invitation/confirm` | Administration | Public (single-use invitation token) | Public; CSRF, valid invitation token and authenticator code |
 | GET | `/api/v1/admin/vendors` | Administration | Administrator, SuperAdministrator |  |
 | GET | `/api/v1/admin/vendors/{id}` | Administration | Administrator, SuperAdministrator |  |
-| GET | `/api/v1/admin/vendors/{id}/documents/{documentId}` | Administration | Administrator, SuperAdministrator | private document review |
+| GET | `/api/v1/admin/vendors/{id}/documents/{documentId}` | Administration | Administrator, SuperAdministrator | private document review; clean files only |
 | POST | `/api/v1/admin/vendors/{id}/documents/{documentId}/verify` | Administration | Administrator, SuperAdministrator |  |
 | POST | `/api/v1/admin/vendors/{id}/documents/{documentId}/reject` | Administration | Administrator, SuperAdministrator | reason required |
 | POST | `/api/v1/admin/vendors/{id}/approve` | Administration | Administrator, SuperAdministrator |  |

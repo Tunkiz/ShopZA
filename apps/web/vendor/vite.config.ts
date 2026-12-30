@@ -5,11 +5,14 @@ import { defineConfig } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 
 const devCertificate = process.env.SHOPZA_DEV_CERT_PATH
-const apiProxy = {
-  target: process.env.SHOPZA_API_TARGET ?? 'https://localhost:7213',
-  agent: new Agent({ ca: devCertificate ? readFileSync(devCertificate) : undefined }),
-  secure: true,
-}
+const apiTarget = process.env.SHOPZA_API_TARGET ?? 'https://localhost:7213'
+const apiProxy = apiTarget.startsWith('https://')
+  ? {
+      target: apiTarget,
+      agent: new Agent({ ca: devCertificate ? readFileSync(devCertificate) : undefined }),
+      secure: true,
+    }
+  : { target: apiTarget }
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

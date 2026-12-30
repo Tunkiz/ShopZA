@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using ShopZa.Api.Identity;
+using ShopZa.Api.Filters;
 using ShopZa.Application.Vendors;
 using ShopZa.Contracts.Vendors;
 using ShopZa.Infrastructure.Identity;
+using ShopZa.Infrastructure.Uploads;
 
 namespace ShopZa.Api.Controllers;
 
@@ -56,8 +58,10 @@ public sealed class VendorOnboardingController(
     }
 
     [HttpPost("documents")]
+    [ServiceFilter(typeof(UploadRateLimitFilter))]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(5_500_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 5_500_000)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UploadDocument(
         [FromForm] string documentType, [FromForm] IFormFile file, CancellationToken cancellationToken)
@@ -72,11 +76,28 @@ public sealed class VendorOnboardingController(
                 file.ContentType, file.Length, stream, cancellationToken);
             return document is null
                 ? Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid document or application state")
-                : Ok(document);
+                : document.ScanStatus == UploadScanStatus.Pending ? Accepted(document) : Ok(document);
         }
         catch (InvalidDataException)
         {
             return Problem(statusCode: StatusCodes.Status400BadRequest, title: "The document is invalid");
+        }
+        catch (UploadScannerUnavailableException)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "The document could not be scanned right now");
+        }
+        catch (UploadQueueFullException)
+        {
+            return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Too many pending uploads");
+        }
+        catch (UploadAlreadyPendingException)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "A document is already awaiting a safety check");
+        }
+        catch (UploadStateChangedException)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "The application changed; reload and try again");
         }
     }
 

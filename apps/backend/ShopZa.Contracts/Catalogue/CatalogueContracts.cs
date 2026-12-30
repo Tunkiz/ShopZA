@@ -30,7 +30,7 @@ public sealed record ProductSaveRequest(
     [Range(typeof(decimal), "0.01", "120")] decimal? PackedHeightCm = null,
     bool CollectionOnly = false);
 
-public sealed record ProductImageResponse(Guid Id, string Url, int DisplayOrder, bool IsPrimary);
+public sealed record ProductImageResponse(Guid Id, string? Url, int DisplayOrder, bool IsPrimary, string ScanStatus);
 
 public sealed record VendorProductResponse(
     Guid Id, Guid StoreId, string StoreName, Guid CategoryId, string CategoryName,

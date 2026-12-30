@@ -10,6 +10,8 @@ using ShopZa.Contracts.Catalogue;
 using ShopZa.Contracts.Discovery;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
+using ShopZa.Infrastructure.Uploads;
+using SkiaSharp;
 
 namespace ShopZa.IntegrationTests;
 
@@ -20,12 +22,18 @@ public sealed class CatalogueTests
     public async Task ProductLifecyclePublishesApprovedListingAndKeepsPriceAndStockImmediate()
     {
         var storagePath = Path.Combine(Path.GetTempPath(), $"shopza-product-images-{Guid.NewGuid():N}");
+        var scanner = new CoordinatedUploadScanner();
         using var root = new ShopZaApiFactory(Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!);
-        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
-            configuration.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ProductImages:StoragePath"] = storagePath
-            })));
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ProductImages:StoragePath"] = storagePath,
+                    ["Uploads:QuarantinePath"] = Path.Combine(storagePath, "quarantine")
+                }));
+            builder.ConfigureServices(services => services.AddSingleton<IUploadScanner>(scanner));
+        });
         await using (var scope = factory.Services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<ShopZaDbContext>().Database.MigrateAsync();
 
@@ -138,16 +146,32 @@ public sealed class CatalogueTests
                 await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
                 db.Entry(mismatchedInventory).State = EntityState.Detached;
 
-                var pngSignature = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+                using var bitmap = new SKBitmap(1, 1);
+                bitmap.Erase(SKColors.White);
+                using var encodedImage = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+                var pngImage = encodedImage.ToArray();
                 await using (var invalidImage = new MemoryStream(new byte[] { 1, 2, 3 }))
                     await Assert.ThrowsAsync<InvalidDataException>(() => service.UploadProductImageAsync(
                         vendorUserId, productId, "not-an-image.png", "image/png", 3,
                         invalidImage, CancellationToken.None));
-                await using var imageStream = new MemoryStream(pngSignature);
-                var image = await service.UploadProductImageAsync(vendorUserId, productId,
-                    "milk.png", "image/png", pngSignature.Length, imageStream, CancellationToken.None);
-                Assert.NotNull(image);
-                imageId = image.Id;
+                scanner.Failure = new UploadScannerUnavailableException("Test scanner unavailable.");
+                await using (var imageStream = new MemoryStream(pngImage))
+                {
+                    var pending = await service.UploadProductImageAsync(vendorUserId, productId,
+                        "milk.png", "image/png", pngImage.Length, imageStream, CancellationToken.None);
+                    Assert.NotNull(pending);
+                    Assert.Equal(UploadScanStatus.Pending, pending.ScanStatus);
+                    Assert.Null(pending.Url);
+                    Assert.Null(await service.OpenVendorImageAsync(vendorUserId, productId, pending.Id, CancellationToken.None));
+                }
+                Assert.Equal(CatalogueResult.ImagesIncomplete,
+                    await service.SubmitProductAsync(vendorUserId, productId, CancellationToken.None));
+                scanner.Failure = null;
+                await using (var retryScope = factory.Services.CreateAsyncScope())
+                    Assert.True(await retryScope.ServiceProvider.GetRequiredService<PendingUploadProcessor>()
+                        .ProcessOneAsync(CancellationToken.None));
+                imageId = await db.ProductImages.Where(item => item.ProductId == productId)
+                    .Select(item => item.Id).SingleAsync();
                 Assert.Equal(CatalogueResult.ParcelDetailsIncomplete,
                     await service.SubmitProductAsync(vendorUserId, productId, CancellationToken.None));
                 var parcelSaved = await service.UpdateProductAsync(
@@ -180,9 +204,9 @@ public sealed class CatalogueTests
                 Assert.True(secondProduct.CollectionOnly);
                 Assert.False(secondProduct.HasParcelDetails);
                 secondProductId = secondProduct.Id;
-                await using (var secondImage = new MemoryStream(pngSignature))
+                await using (var secondImage = new MemoryStream(pngImage))
                     Assert.NotNull(await service.UploadProductImageAsync(vendorUserId, secondProductId,
-                        "milk-second.png", "image/png", pngSignature.Length, secondImage, CancellationToken.None));
+                        "milk-second.png", "image/png", pngImage.Length, secondImage, CancellationToken.None));
                 Assert.Equal(CatalogueResult.Success,
                     await service.SubmitProductAsync(vendorUserId, secondProductId, CancellationToken.None));
                 Assert.Equal(CatalogueResult.Success,
@@ -271,6 +295,30 @@ public sealed class CatalogueTests
                 using var publicImage = await client.GetAsync($"/api/v1/products/{productId}/images/{imageId}");
                 Assert.Equal(HttpStatusCode.OK, publicImage.StatusCode);
 
+                var legacyReference = await db.ProductImages.Where(item => item.Id == imageId)
+                    .Select(item => item.StorageReference).SingleAsync();
+                await db.ProductImages.Where(item => item.Id == imageId)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ScanStatus, UploadScanStatus.Pending));
+                var vendorView = await service.GetVendorProductAsync(vendorUserId, productId, CancellationToken.None);
+                Assert.NotNull(vendorView);
+                var pendingImage = Assert.Single(vendorView.Images);
+                Assert.Equal(UploadScanStatus.Pending, pendingImage.ScanStatus);
+                Assert.Null(pendingImage.Url);
+                var adminView = (await service.ListAdminProductsAsync(null, CancellationToken.None))
+                    .Single(item => item.Id == productId);
+                Assert.Null(Assert.Single(adminView.Images).Url);
+                using (var quarantined = await client.GetAsync($"/api/v1/products/{productId}/images/{imageId}"))
+                    Assert.Equal(HttpStatusCode.NotFound, quarantined.StatusCode);
+                var migration = scope.ServiceProvider.GetRequiredService<LegacyUploadMigration>();
+                Assert.Equal(0, await migration.RunAsync(CancellationToken.None));
+                Assert.Equal(0, await migration.RunAsync(CancellationToken.None));
+                var migratedReference = await db.ProductImages.Where(item => item.Id == imageId)
+                    .Select(item => item.StorageReference).SingleAsync();
+                Assert.NotEqual(legacyReference, migratedReference);
+                Assert.False(File.Exists(Path.Combine(storagePath, legacyReference)));
+                using (var migrated = await client.GetAsync($"/api/v1/products/{productId}/images/{imageId}"))
+                    Assert.Equal(HttpStatusCode.OK, migrated.StatusCode);
+
                 var storedImagePath = Path.Combine(storagePath, await db.ProductImages.Where(item => item.Id == imageId)
                     .Select(item => item.StorageReference).SingleAsync());
                 var storedImageBytes = await File.ReadAllBytesAsync(storedImagePath);
@@ -338,7 +386,91 @@ public sealed class CatalogueTests
                 using var hiddenImageAfterChange = await client.GetAsync(
                     $"/api/v1/products/{productId}/images/{imageId}");
                 Assert.Equal(HttpStatusCode.NotFound, hiddenImageAfterChange.StatusCode);
+
+                var failedId = await db.ProductImages.Where(item => item.ProductId == secondProductId)
+                    .Select(item => item.Id).SingleAsync();
+                await db.ProductImages.Where(item => item.Id == failedId)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ScanStatus, UploadScanStatus.Failed));
+                for (var order = 1; order < 6; order++)
+                    db.ProductImages.Add(new ProductImage
+                    {
+                        Id = Guid.NewGuid(), ProductId = secondProductId, StorageReference = Guid.NewGuid().ToString("N"),
+                        ContentType = "image/png", ScanStatus = UploadScanStatus.Failed, DisplayOrder = order
+                    });
+                await db.SaveChangesAsync();
+                db.ChangeTracker.Clear();
+                await using var replacementStream = new MemoryStream(pngImage);
+                var replacement = await service.UploadProductImageAsync(vendorUserId, secondProductId,
+                    "replacement.png", "image/png", pngImage.Length, replacementStream, CancellationToken.None);
+                Assert.NotNull(replacement);
+                Assert.Equal(failedId, replacement.Id);
+                Assert.Equal(UploadScanStatus.Clean, replacement.ScanStatus);
+                Assert.Equal(6, await db.ProductImages.CountAsync(item => item.ProductId == secondProductId));
+
+                await db.Products.Where(item => item.Id == secondProductId)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, "Approved"));
+                await db.ProductImages.Where(item => item.Id == failedId)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ScanStatus, UploadScanStatus.Failed));
+                db.ChangeTracker.Clear();
+                scanner.GateNextTwo();
+                async Task<ProductImageResponse?> ReplaceConcurrently()
+                {
+                    await using var concurrentScope = factory.Services.CreateAsyncScope();
+                    var concurrentService = concurrentScope.ServiceProvider.GetRequiredService<ICatalogueService>();
+                    await using var content = new MemoryStream(pngImage);
+                    return await concurrentService.UploadProductImageAsync(vendorUserId, secondProductId,
+                        "concurrent.png", "image/png", pngImage.Length, content, CancellationToken.None);
+                }
+                var concurrent = await Task.WhenAll(ReplaceConcurrently(), ReplaceConcurrently());
+                Assert.Single(concurrent, item => item is not null);
+                Assert.Equal(1, await db.ProductImages.CountAsync(item => item.ProductId == secondProductId &&
+                    item.ScanStatus == UploadScanStatus.Clean));
+                await db.ProductImages.Where(item => item.ProductId == secondProductId &&
+                    item.ScanStatus != UploadScanStatus.Clean).ExecuteDeleteAsync();
+                await db.Products.Where(item => item.Id == secondProductId)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, "Approved"));
+                scanner.Failure = new UploadScannerUnavailableException("Test scanner unavailable.");
+                for (var index = 0; index < 2; index++)
+                {
+                    await using var uploadScope = factory.Services.CreateAsyncScope();
+                    await using var input = new MemoryStream(pngImage);
+                    var pending = await uploadScope.ServiceProvider.GetRequiredService<ICatalogueService>()
+                        .UploadProductImageAsync(vendorUserId, secondProductId, $"pending-{index}.png",
+                            "image/png", pngImage.Length, input, CancellationToken.None);
+                    Assert.Equal(UploadScanStatus.Pending, pending?.ScanStatus);
+                }
+                scanner.Failure = null;
+                await using (var retry = factory.Services.CreateAsyncScope())
+                    Assert.True(await retry.ServiceProvider.GetRequiredService<PendingUploadProcessor>()
+                        .ProcessOneAsync(CancellationToken.None));
+                await using (var review = factory.Services.CreateAsyncScope())
+                    Assert.Equal(CatalogueResult.InvalidState,
+                        await review.ServiceProvider.GetRequiredService<ICatalogueService>()
+                            .ReviewProductAsync(adminUserId, secondProductId, true, null, CancellationToken.None));
+                await using (var retry = factory.Services.CreateAsyncScope())
+                    Assert.True(await retry.ServiceProvider.GetRequiredService<PendingUploadProcessor>()
+                        .ProcessOneAsync(CancellationToken.None));
+                await using (var review = factory.Services.CreateAsyncScope())
+                    Assert.Equal(CatalogueResult.Success,
+                        await review.ServiceProvider.GetRequiredService<ICatalogueService>()
+                            .ReviewProductAsync(adminUserId, secondProductId, true, null, CancellationToken.None));
+
+                await db.Products.Where(item => item.Id == secondProductId)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, "Draft"));
+                for (var index = 0; index < 2; index++)
+                {
+                    await using var uploadScope = factory.Services.CreateAsyncScope();
+                    await using var input = new MemoryStream(pngImage);
+                    Assert.NotNull(await uploadScope.ServiceProvider.GetRequiredService<ICatalogueService>()
+                        .UploadProductImageAsync(vendorUserId, secondProductId, $"extra-{index}.png",
+                            "image/png", pngImage.Length, input, CancellationToken.None));
+                }
+                scanner.GateNextTwo();
+                var additions = await Task.WhenAll(ReplaceConcurrently(), ReplaceConcurrently());
+                Assert.Single(additions, item => item is not null);
+                Assert.Equal(6, await db.ProductImages.CountAsync(item => item.ProductId == secondProductId));
             }
+
         }
         finally
         {
@@ -378,6 +510,29 @@ public sealed class CatalogueTests
                 if (user is not null) Assert.True((await users.DeleteAsync(user)).Succeeded);
             }
             if (Directory.Exists(storagePath)) Directory.Delete(storagePath, recursive: true);
+        }
+    }
+
+    private sealed class CoordinatedUploadScanner : IUploadScanner
+    {
+        private readonly TestUploadScanner scanner = new();
+        public Exception? Failure { get => scanner.Failure; set => scanner.Failure = value; }
+        private TaskCompletionSource? gate;
+        private int arrivals;
+
+        public void GateNextTwo()
+        {
+            arrivals = 0;
+            gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        public async Task ScanAsync(Stream content, CancellationToken cancellationToken)
+        {
+            await scanner.ScanAsync(content, cancellationToken);
+            var current = gate;
+            if (current is null) return;
+            if (Interlocked.Increment(ref arrivals) == 2) current.TrySetResult();
+            await current.Task.WaitAsync(cancellationToken);
         }
     }
 

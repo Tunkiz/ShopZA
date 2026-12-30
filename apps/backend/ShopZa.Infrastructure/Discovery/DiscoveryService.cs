@@ -4,6 +4,7 @@ using ShopZa.Application.Discovery;
 using ShopZa.Contracts.Catalogue;
 using ShopZa.Contracts.Discovery;
 using ShopZa.Infrastructure.Persistence;
+using ShopZa.Infrastructure.Uploads;
 
 namespace ShopZa.Infrastructure.Discovery;
 
@@ -213,7 +214,7 @@ public sealed class DiscoveryService(ShopZaDbContext db, ICatalogueService catal
         var productIds = rows.Select(row => row.Product.Id).ToArray();
         var storeIds = rows.Select(row => row.Store.Id).Distinct().ToArray();
         var images = await db.ProductImages.AsNoTracking()
-            .Where(image => productIds.Contains(image.ProductId))
+            .Where(image => productIds.Contains(image.ProductId) && image.ScanStatus == UploadScanStatus.Clean)
             .OrderBy(image => image.DisplayOrder).ToListAsync(cancellationToken);
         var inventory = await db.InventoryItems.AsNoTracking().Where(item =>
             productIds.Contains(item.ProductId) && storeIds.Contains(item.StoreId) && item.VariantId == null)
@@ -240,7 +241,7 @@ public sealed class DiscoveryService(ShopZaDbContext db, ICatalogueService catal
             var productImages = images.Where(image => image.ProductId == row.Product.Id)
                 .Select(image => new ProductImageResponse(image.Id,
                     $"/api/v1/products/{row.Product.Id}/images/{image.Id}",
-                    image.DisplayOrder, image.IsPrimary)).ToArray();
+                    image.DisplayOrder, image.IsPrimary, image.ScanStatus)).ToArray();
             var areas = serviceAreas.Where(area => area.StoreId == row.Store.Id).ToArray();
             var delivery = row.Product.CollectionOnly ? "Collection only" :
                 row.Product.WeightKg is null || row.Product.PackedLengthCm is null ||

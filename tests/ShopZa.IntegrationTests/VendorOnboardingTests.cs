@@ -13,11 +13,12 @@ using ShopZa.Contracts.Identity;
 using ShopZa.Contracts.Vendors;
 using ShopZa.Infrastructure.Identity;
 using ShopZa.Infrastructure.Persistence;
+using ShopZa.Infrastructure.Uploads;
 
 namespace ShopZa.IntegrationTests;
 
 [Collection("PostgreSql")]
-public sealed class VendorOnboardingTests
+public sealed partial class VendorOnboardingTests
 {
     private const string Password = "ValidPass1!";
 
@@ -25,14 +26,22 @@ public sealed class VendorOnboardingTests
     public async Task ApplicantCanSubmitPrivatelyAndAdminApprovalEnablesStoreManagement()
     {
         var storagePath = Path.Combine(Path.GetTempPath(), $"shopza-vendor-documents-{Guid.NewGuid():N}");
+        var scanner = new TestUploadScanner();
         using var root = new ShopZaApiFactory(Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!);
-        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
-            configuration.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["VendorAuthentication:Mode"] = "PasswordOnly",
-                ["VendorOnboarding:AgreementVersion"] = "agreement-v1",
-                ["VendorDocuments:StoragePath"] = storagePath
-            })));
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["VendorAuthentication:Mode"] = "PasswordOnly",
+                    ["VendorOnboarding:AgreementVersion"] = "agreement-v1",
+                    ["VendorDocuments:StoragePath"] = storagePath,
+                    ["Uploads:QuarantinePath"] = Path.Combine(storagePath, "quarantine")
+                }));
+            builder.ConfigureServices(services => services.AddSingleton<IUploadScanner>(scanner));
+            builder.ConfigureServices(services =>
+                services.AddTransient<Microsoft.AspNetCore.Hosting.IStartupFilter, BrowserClientAddressFilter>());
+        });
         await using (var scope = factory.Services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<ShopZaDbContext>().Database.MigrateAsync();
         ShopZaUser applicant;
@@ -95,14 +104,106 @@ public sealed class VendorOnboardingTests
                 Assert.True(upload.StatusCode == HttpStatusCode.OK,
                     $"Document upload failed with {upload.StatusCode}: {await upload.Content.ReadAsStringAsync()}");
                 using var uploadJson = JsonDocument.Parse(await upload.Content.ReadAsStringAsync());
+                Assert.Equal("Clean", uploadJson.RootElement.GetProperty("scanStatus").GetString());
                 documentId = uploadJson.RootElement.GetProperty("id").GetGuid();
             }
             using (var invalid = await UploadDocumentAsync(client, "BankConfirmation", "not a pdf"))
                 Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
 
+            if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SHOPZA_TEST_CLAMAV_PORT")))
+            {
+                var eicar = "X5O!P%@AP[4\\PZX54(P^)7CC)7}" + "$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+                var infectedPdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n" +
+                    "2 0 obj\n<< /Type /Pages /Count 0 /Kids [] >>\nendobj\n" +
+                    $"3 0 obj\n<< /Length {eicar.Length} >>\nstream\n{eicar}\nendstream\nendobj\n" +
+                    "trailer\n<< /Root 1 0 R >>\n%%EOF\n";
+                using var infected = await UploadDocumentAsync(client, "BankConfirmation", infectedPdf);
+                Assert.Equal(HttpStatusCode.BadRequest, infected.StatusCode);
+            }
+
+            scanner.Failure = new UploadScannerUnavailableException("Test scanner unavailable.");
+            using (var unavailable = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\nproof"))
+            {
+                Assert.Equal(HttpStatusCode.Accepted, unavailable.StatusCode);
+                using var pending = JsonDocument.Parse(await unavailable.Content.ReadAsStringAsync());
+                Assert.Equal(UploadScanStatus.Pending, pending.RootElement.GetProperty("scanStatus").GetString());
+                using var blocked = await client.GetAsync($"/api/v1/vendors/me/documents/{pending.RootElement.GetProperty("id").GetGuid()}");
+                Assert.Equal(HttpStatusCode.NotFound, blocked.StatusCode);
+            }
+            await using (var scope = factory.Services.CreateAsyncScope())
+                await Assert.ThrowsAsync<UploadScannerUnavailableException>(() =>
+                    scope.ServiceProvider.GetRequiredService<PendingUploadProcessor>().ProcessOneAsync(CancellationToken.None));
+            scanner.Failure = null;
+            using (var competing = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\nnew proof"))
+                Assert.Equal(HttpStatusCode.Conflict, competing.StatusCode);
+            await using (var scope = factory.Services.CreateAsyncScope())
+                Assert.True(await scope.ServiceProvider.GetRequiredService<PendingUploadProcessor>()
+                    .ProcessOneAsync(CancellationToken.None));
+
+            scanner.Failure = new UploadScannerUnavailableException("Test scanner unavailable.");
+            Guid pendingId;
+            using (var pendingResponse = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\nproof"))
+            {
+                Assert.Equal(HttpStatusCode.Accepted, pendingResponse.StatusCode);
+                using var pending = JsonDocument.Parse(await pendingResponse.Content.ReadAsStringAsync());
+                pendingId = pending.RootElement.GetProperty("id").GetGuid();
+            }
+            scanner.Failure = new InvalidDataException("Test malware detected.");
             await using (var scope = factory.Services.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+                var queued = await db.PendingUploads.AsNoTracking().SingleAsync(item => item.Id == pendingId);
+                var original = await db.VendorDocuments.AsNoTracking().SingleAsync(item =>
+                    item.VendorId == vendorId && item.DocumentType == "BankConfirmation");
+                Assert.True(await scope.ServiceProvider.GetRequiredService<PendingUploadProcessor>()
+                    .ProcessOneAsync(CancellationToken.None));
+                Assert.False(File.Exists(Path.Combine(storagePath, "quarantine", queued.StorageReference)));
+                Assert.Equal(UploadScanStatus.Failed, await db.PendingUploads.AsNoTracking()
+                    .Where(item => item.Id == pendingId).Select(item => item.Status).SingleAsync());
+                Assert.True(File.Exists(Path.Combine(storagePath, original.StorageReference)));
+            }
+            scanner.Failure = null;
+            using (var replacement = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\nproof"))
+                Assert.Equal(HttpStatusCode.OK, replacement.StatusCode);
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+                var legacyReference = await db.VendorDocuments.Where(item => item.Id == documentId)
+                    .Select(item => item.StorageReference).SingleAsync();
+                await db.VendorDocuments.Where(item => item.Id == documentId)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ScanStatus, UploadScanStatus.Pending));
+                var onboarding = scope.ServiceProvider.GetRequiredService<IVendorOnboardingService>();
+                Assert.Null(await onboarding.OpenDocumentAsync(applicant.Id, null, documentId, CancellationToken.None));
+                var migration = scope.ServiceProvider.GetRequiredService<LegacyUploadMigration>();
+                var legacyPath = Path.Combine(storagePath, legacyReference);
+                File.Move(legacyPath, legacyPath + ".test");
+                Assert.Equal(1, await migration.RunAsync(CancellationToken.None));
+                File.Move(legacyPath + ".test", legacyPath);
+                scanner.Failure = new UploadScannerUnavailableException("Test scanner unavailable.");
+                await Assert.ThrowsAsync<UploadScannerUnavailableException>(
+                    () => migration.RunAsync(CancellationToken.None));
+                scanner.Failure = null;
+                Assert.Equal(UploadScanStatus.Pending, await db.VendorDocuments.Where(item => item.Id == documentId)
+                    .Select(item => item.ScanStatus).SingleAsync());
+                Assert.True(File.Exists(Path.Combine(storagePath, legacyReference)));
+                Assert.Equal(0, await migration.RunAsync(CancellationToken.None));
+                Assert.False(File.Exists(Path.Combine(storagePath, legacyReference)));
+
+                var invalidDocument = await db.VendorDocuments.AsNoTracking().SingleAsync(item =>
+                    item.VendorId == vendorId && item.DocumentType == "BankConfirmation");
+                var invalidPath = Path.Combine(storagePath, invalidDocument.StorageReference);
+                await File.WriteAllTextAsync(invalidPath, "invalid document");
+                await db.VendorDocuments.Where(item => item.Id == invalidDocument.Id)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ScanStatus, UploadScanStatus.Pending));
+                Assert.Equal(1, await migration.RunAsync(CancellationToken.None));
+                Assert.Equal(UploadScanStatus.Failed, await db.VendorDocuments.Where(item => item.Id == invalidDocument.Id)
+                    .Select(item => item.ScanStatus).SingleAsync());
+                Assert.False(File.Exists(invalidPath));
+                using (var replacement = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\nproof"))
+                    Assert.Equal(HttpStatusCode.OK, replacement.StatusCode);
+                Assert.Equal(0, await migration.RunAsync(CancellationToken.None));
+
                 db.VendorUsers.Add(new VendorUser
                 {
                     Id = Guid.NewGuid(),
@@ -112,7 +213,6 @@ public sealed class VendorOnboardingTests
                     Status = "Active"
                 });
                 await db.SaveChangesAsync();
-                var onboarding = scope.ServiceProvider.GetRequiredService<IVendorOnboardingService>();
                 var ownerDocument = await onboarding.OpenDocumentAsync(
                     applicant.Id, null, documentId, CancellationToken.None);
                 Assert.NotNull(ownerDocument);
@@ -123,6 +223,41 @@ public sealed class VendorOnboardingTests
             using var submit = await client.PostAsJsonAsync("/api/v1/vendors/me/submit",
                 new { agreementVersion = "agreement-v1" });
             Assert.Equal(HttpStatusCode.NoContent, submit.StatusCode);
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+                await db.VendorDocuments.Where(document => document.VendorId == vendorId &&
+                        document.DocumentType == "BankConfirmation")
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(document => document.ScanStatus, UploadScanStatus.Failed));
+            }
+            using (var application = await client.GetAsync("/api/v1/vendors/me"))
+            {
+                using var applicationJson = JsonDocument.Parse(await application.Content.ReadAsStringAsync());
+                var failed = applicationJson.RootElement.GetProperty("documents").EnumerateArray()
+                    .Single(document => document.GetProperty("documentType").GetString() == "BankConfirmation");
+                Assert.Equal("Failed", failed.GetProperty("scanStatus").GetString());
+            }
+            using (var replacement = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\nproof"))
+                Assert.Equal(HttpStatusCode.OK, replacement.StatusCode);
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+                await db.Vendors.Where(vendor => vendor.Id == vendorId)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(vendor => vendor.Status, "UnderReview"));
+            }
+            using (var replacement = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\nproof"))
+                Assert.Equal(HttpStatusCode.BadRequest, replacement.StatusCode);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+                await db.VendorDocuments.Where(document => document.VendorId == vendorId &&
+                        document.DocumentType == "BankConfirmation")
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(document => document.ScanStatus, UploadScanStatus.Failed));
+            }
+            using (var replacement = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\nproof"))
+                Assert.Equal(HttpStatusCode.OK, replacement.StatusCode);
 
             await using (var scope = factory.Services.CreateAsyncScope())
             {
@@ -153,6 +288,55 @@ public sealed class VendorOnboardingTests
             Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
             using var approvedJson = JsonDocument.Parse(await approved.Content.ReadAsStringAsync());
             Assert.Equal("Approved", approvedJson.RootElement.GetProperty("status").GetString());
+            client.DefaultRequestHeaders.Add("X-Test-Client-Address", "127.0.0.4");
+
+            using (var unneeded = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\nproof"))
+                Assert.Equal(HttpStatusCode.BadRequest, unneeded.StatusCode);
+            Guid bankDocumentId;
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+                bankDocumentId = await db.VendorDocuments.Where(item => item.VendorId == vendorId &&
+                    item.DocumentType == "BankConfirmation").Select(item => item.Id).SingleAsync();
+                await db.VendorDocuments.Where(item => item.Id == bankDocumentId)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ScanStatus, UploadScanStatus.Failed));
+            }
+            scanner.Failure = new UploadScannerUnavailableException("Test scanner unavailable.");
+            using (var pending = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\nreplacement"))
+                Assert.Equal(HttpStatusCode.Accepted, pending.StatusCode);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var vendor = await scope.ServiceProvider.GetRequiredService<ShopZaDbContext>().Vendors
+                    .AsNoTracking().SingleAsync(item => item.Id == vendorId);
+                Assert.Equal("Approved", vendor.Status);
+                Assert.Equal("Pending", vendor.VerificationStatus);
+            }
+            scanner.Failure = null;
+            await using (var scope = factory.Services.CreateAsyncScope())
+                Assert.True(await scope.ServiceProvider.GetRequiredService<PendingUploadProcessor>()
+                    .ProcessOneAsync(CancellationToken.None));
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var onboarding = scope.ServiceProvider.GetRequiredService<IVendorOnboardingService>();
+                Assert.Equal(VendorReviewResult.Success, await onboarding.ReviewDocumentAsync(
+                    Guid.NewGuid(), vendorId!.Value, bankDocumentId, false, "Replacement needs correction",
+                    CancellationToken.None));
+                var vendor = await scope.ServiceProvider.GetRequiredService<ShopZaDbContext>().Vendors
+                    .AsNoTracking().SingleAsync(item => item.Id == vendorId);
+                Assert.Equal("Approved", vendor.Status);
+                Assert.Equal("Rejected", vendor.VerificationStatus);
+            }
+            using (var replacement = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\ncorrected"))
+                Assert.Equal(HttpStatusCode.OK, replacement.StatusCode);
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                Assert.Equal(VendorReviewResult.Success, await scope.ServiceProvider.GetRequiredService<IVendorOnboardingService>()
+                    .ReviewDocumentAsync(Guid.NewGuid(), vendorId!.Value, bankDocumentId, true, null, CancellationToken.None));
+                var vendor = await scope.ServiceProvider.GetRequiredService<ShopZaDbContext>().Vendors
+                    .AsNoTracking().SingleAsync(item => item.Id == vendorId);
+                Assert.Equal("Approved", vendor.Status);
+                Assert.Equal("Verified", vendor.VerificationStatus);
+            }
 
             using var otherClient = Client(factory);
             await SetCsrfAsync(otherClient);
@@ -201,6 +385,21 @@ public sealed class VendorOnboardingTests
             using var adminClient = Client(factory);
             using var unauthorizedAdmin = await adminClient.GetAsync("/api/v1/admin/vendors");
             Assert.Equal(HttpStatusCode.Unauthorized, unauthorizedAdmin.StatusCode);
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+                await db.UploadRateLimits.Where(limit => limit.UserId == applicant.Id)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(limit => limit.Attempts, 30)
+                        .SetProperty(limit => limit.WindowStart, DateTimeOffset.UtcNow));
+            }
+            using var limitedDocument = await UploadDocumentAsync(client, "BankConfirmation", "%PDF-1.4\nproof");
+            Assert.Equal(HttpStatusCode.TooManyRequests, limitedDocument.StatusCode);
+            using var imageForm = new MultipartFormDataContent();
+            imageForm.Add(new ByteArrayContent([1]), "file", "image.png");
+            using var limitedImage = await client.PostAsync($"/api/v1/vendors/me/products/{Guid.NewGuid()}/images", imageForm);
+            Assert.Equal(HttpStatusCode.TooManyRequests, limitedImage.StatusCode);
         }
         finally
         {
@@ -218,6 +417,49 @@ public sealed class VendorOnboardingTests
             var storedStaff = await users.FindByIdAsync(staff.Id.ToString());
             if (storedStaff is not null) Assert.True((await users.DeleteAsync(storedStaff)).Succeeded);
             if (Directory.Exists(storagePath)) Directory.Delete(storagePath, recursive: true);
+        }
+    }
+
+    [PostgreSqlFact]
+    public async Task UploadRateLimitIsAtomicAcrossScopesAndResetsPerAccount()
+    {
+        using var factory = new ShopZaApiFactory(Environment.GetEnvironmentVariable("SHOPZA_TEST_CONNECTION")!);
+        ShopZaUser first;
+        ShopZaUser second;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ShopZaDbContext>().Database.MigrateAsync();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ShopZaUser>>();
+            first = await CreateApplicantAsync(users);
+            second = await CreateApplicantAsync(users);
+        }
+
+        try
+        {
+            var attempts = await Task.WhenAll(Enumerable.Range(0, 40).Select(async _ =>
+            {
+                await using var scope = factory.Services.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<UploadRateLimiter>()
+                    .AcquireAsync(first.Id, CancellationToken.None);
+            }));
+            Assert.Equal(30, attempts.Count(acquired => acquired));
+            await using var scope = factory.Services.CreateAsyncScope();
+            var limiter = scope.ServiceProvider.GetRequiredService<UploadRateLimiter>();
+            Assert.True(await limiter.AcquireAsync(second.Id, CancellationToken.None));
+            Assert.False(await limiter.AcquireAsync(first.Id, CancellationToken.None));
+            var db = scope.ServiceProvider.GetRequiredService<ShopZaDbContext>();
+            await db.UploadRateLimits.Where(limit => limit.UserId == first.Id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(limit => limit.WindowStart,
+                    DateTimeOffset.UtcNow.AddMinutes(-2)));
+            Assert.True(await limiter.AcquireAsync(first.Id, CancellationToken.None));
+        }
+
+        finally
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ShopZaUser>>();
+            Assert.True((await users.DeleteAsync(first)).Succeeded);
+            Assert.True((await users.DeleteAsync(second)).Succeeded);
         }
     }
 

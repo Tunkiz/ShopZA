@@ -5,6 +5,7 @@ using ShopZa.Application.Identity;
 using ShopZa.Application.Vendors;
 using ShopZa.Contracts.Vendors;
 using ShopZa.Infrastructure.Persistence;
+using ShopZa.Infrastructure.Uploads;
 using ShopZa.Infrastructure.Vendors;
 
 namespace ShopZa.Infrastructure.Vendors;
@@ -13,6 +14,7 @@ public sealed class VendorOnboardingService(
     ShopZaDbContext db,
     IVendorOnboardingIdentity identity,
     VendorDocumentStorage documentStorage,
+    PendingUploadQueue uploadQueue,
     VendorOnboardingPolicy policy) : IVendorOnboardingService
 {
     private const string Draft = "Draft";
@@ -36,6 +38,7 @@ public sealed class VendorOnboardingService(
         if (user is null || (!user.Value.IsVendorApplicant && !user.Value.IsVendor))
             return null;
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var now = DateTimeOffset.UtcNow;
         var vendor = await GetOwnedVendorAsync(userId, cancellationToken);
         if (vendor is null)
@@ -69,9 +72,15 @@ public sealed class VendorOnboardingService(
                 Status = "Active"
             });
         }
-        else if (vendor.Status is not (Draft or Rejected))
+        else
         {
-            return null;
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM vendors.\"Vendors\" WHERE \"Id\" = {vendor.Id} FOR UPDATE", cancellationToken);
+            await db.Entry(vendor).ReloadAsync(cancellationToken);
+            if (db.Entry(vendor).State == EntityState.Detached || vendor.Status is not (Draft or Rejected) ||
+                !await db.VendorUsers.AnyAsync(item => item.VendorId == vendor.Id && item.UserId == userId &&
+                    item.Role == "Owner" && item.Status == "Active", cancellationToken))
+                return null;
         }
 
         vendor.BusinessName = Clean(request.BusinessName);
@@ -94,6 +103,7 @@ public sealed class VendorOnboardingService(
         if (request.FirstStore is not null)
             await SaveFirstStoreDraftAsync(vendor, request.FirstStore, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return await ApplicationResponseAsync(vendor, cancellationToken);
     }
 
@@ -106,6 +116,14 @@ public sealed class VendorOnboardingService(
             return VendorReviewResult.InvalidAgreement;
         var vendor = await GetOwnedVendorAsync(userId, cancellationToken);
         if (vendor is null) return VendorReviewResult.NotFound;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM vendors.\"Vendors\" WHERE \"Id\" = {vendor.Id} FOR UPDATE", cancellationToken);
+        await db.Entry(vendor).ReloadAsync(cancellationToken);
+        if (db.Entry(vendor).State == EntityState.Detached ||
+            !await db.VendorUsers.AnyAsync(item => item.VendorId == vendor.Id && item.UserId == userId &&
+                item.Role == "Owner" && item.Status == "Active", cancellationToken))
+            return VendorReviewResult.NotFound;
         if (vendor.Status is not (Draft or Rejected)) return VendorReviewResult.InvalidState;
         if (string.IsNullOrWhiteSpace(vendor.BusinessName) ||
             string.IsNullOrWhiteSpace(vendor.TradingName) ||
@@ -123,8 +141,12 @@ public sealed class VendorOnboardingService(
             !string.IsNullOrWhiteSpace(item.City) && !string.IsNullOrWhiteSpace(item.PhoneNumber) &&
             !string.IsNullOrWhiteSpace(item.MainCategory), cancellationToken);
         if (!store) return VendorReviewResult.InvalidState;
-        var documents = await db.VendorDocuments.Where(document => document.VendorId == vendor.Id)
+        var documents = await db.VendorDocuments.Where(document =>
+                document.VendorId == vendor.Id && document.ScanStatus == UploadScanStatus.Clean)
             .ToListAsync(cancellationToken);
+        if (await db.PendingUploads.AnyAsync(upload => upload.TargetId == vendor.Id &&
+                upload.Kind == PendingUploadQueue.Document && upload.Status == UploadScanStatus.Pending, cancellationToken))
+            return VendorReviewResult.DocumentsIncomplete;
         if (RequiredDocumentTypes.Any(type => documents.All(document =>
                 document.DocumentType != type || document.VerificationStatus == Rejected)) ||
             (!string.IsNullOrWhiteSpace(vendor.VatNumber) &&
@@ -146,6 +168,7 @@ public sealed class VendorOnboardingService(
         vendor.ReviewReason = null;
         vendor.UpdatedAt = now;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return VendorReviewResult.Success;
     }
 
@@ -156,8 +179,7 @@ public sealed class VendorOnboardingService(
         if (!IsDocumentType(documentType) || sizeBytes is <= 0 or > 5 * 1024 * 1024)
             return null;
         var vendor = await GetOwnedVendorAsync(userId, cancellationToken);
-        if (vendor is null || vendor.Status is not (Draft or Rejected or Submitted))
-            return null;
+        if (vendor is null) return null;
         var safeFileName = Path.GetFileName(fileName);
         if (string.IsNullOrWhiteSpace(safeFileName) || safeFileName.Length > 255 ||
             safeFileName.Any(char.IsControl))
@@ -165,9 +187,53 @@ public sealed class VendorOnboardingService(
 
         var existing = await db.VendorDocuments.SingleOrDefaultAsync(document =>
             document.VendorId == vendor.Id && document.DocumentType == documentType, cancellationToken);
-        if (vendor.Status == Submitted && existing?.VerificationStatus != Rejected) return null;
-        var stored = await documentStorage.SaveAsync(content, contentType, cancellationToken);
-        var oldReference = existing?.StorageReference;
+        if (!DocumentUploadState.CanUpload(vendor.Status, existing?.VerificationStatus, existing?.ScanStatus))
+            return null;
+        await using var buffer = await PendingUploadQueue.BufferAsync(content, cancellationToken);
+        ProcessedUpload prepared;
+        try
+        {
+            prepared = await documentStorage.PrepareAsync(buffer, cancellationToken);
+        }
+        catch (UploadScannerUnavailableException)
+        {
+            buffer.Position = 0;
+            var pending = await uploadQueue.EnqueueAsync(userId, vendor.Id, PendingUploadQueue.Document, safeFileName,
+                contentType, documentType, existing?.StorageReference, buffer, cancellationToken);
+            return new VendorDocumentSummary(pending.Id, documentType, safeFileName, "Pending",
+                pending.CreatedAt, null, UploadScanStatus.Pending);
+        }
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var committing = false;
+        VendorDocumentStorage.StoredVendorDocument? stored = null;
+        string? oldReference = null;
+        try
+        {
+        await UploadStorageLock.AcquireSharedAsync(db, cancellationToken);
+        stored = await documentStorage.StoreAsync(prepared, cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM vendors.\"Vendors\" WHERE \"Id\" = {vendor.Id} FOR UPDATE", cancellationToken);
+        await db.Entry(vendor).ReloadAsync(cancellationToken);
+        var stillOwned = await db.VendorUsers.AnyAsync(member => member.VendorId == vendor.Id &&
+            member.UserId == userId && member.Role == "Owner" && member.Status == "Active", cancellationToken);
+        if (existing is not null) db.Entry(existing).State = EntityState.Detached;
+        existing = await db.VendorDocuments.SingleOrDefaultAsync(document =>
+            document.VendorId == vendor.Id && document.DocumentType == documentType, cancellationToken);
+        if (!stillOwned || db.Entry(vendor).State == EntityState.Detached ||
+            !DocumentUploadState.CanUpload(vendor.Status, existing?.VerificationStatus, existing?.ScanStatus))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            await documentStorage.DeleteAsync(stored.Reference);
+            return null;
+        }
+        if (await db.PendingUploads.AnyAsync(upload => upload.TargetId == vendor.Id &&
+                upload.Kind == PendingUploadQueue.Document && upload.DocumentType == documentType &&
+                upload.Status == UploadScanStatus.Pending, cancellationToken))
+            throw new UploadAlreadyPendingException();
+        oldReference = existing?.StorageReference;
+        await db.PendingUploads.Where(upload => upload.TargetId == vendor.Id &&
+                upload.Kind == PendingUploadQueue.Document && upload.DocumentType == documentType &&
+                upload.Status == UploadScanStatus.Failed).ExecuteDeleteAsync(cancellationToken);
         var now = DateTimeOffset.UtcNow;
         if (existing is null)
         {
@@ -178,7 +244,8 @@ public sealed class VendorOnboardingService(
                 DocumentType = documentType,
                 StorageReference = stored.Reference,
                 FileName = safeFileName,
-                ContentType = contentType,
+                ContentType = stored.ContentType,
+                ScanStatus = UploadScanStatus.Clean,
                 SizeBytes = stored.SizeBytes,
                 VerificationStatus = "Pending",
                 SubmittedAt = now
@@ -189,7 +256,8 @@ public sealed class VendorOnboardingService(
         {
             existing.StorageReference = stored.Reference;
             existing.FileName = safeFileName;
-            existing.ContentType = contentType;
+            existing.ContentType = stored.ContentType;
+            existing.ScanStatus = UploadScanStatus.Clean;
             existing.SizeBytes = stored.SizeBytes;
             existing.VerificationStatus = "Pending";
             existing.SubmittedAt = now;
@@ -198,14 +266,15 @@ public sealed class VendorOnboardingService(
             existing.ReviewNote = null;
         }
 
-        try
-        {
-            vendor.UpdatedAt = now;
-            await db.SaveChangesAsync(cancellationToken);
+        vendor.UpdatedAt = now;
+        if (vendor.Status == Approved) vendor.VerificationStatus = "Pending";
+        await db.SaveChangesAsync(cancellationToken);
+        committing = true;
+        await transaction.CommitAsync(cancellationToken);
         }
         catch
         {
-            await documentStorage.DeleteAsync(stored.Reference);
+            if (!committing && stored is not null) await documentStorage.DeleteAsync(stored.Reference);
             throw;
         }
         if (oldReference is not null)
@@ -217,7 +286,8 @@ public sealed class VendorOnboardingService(
         Guid? ownerUserId, Guid? vendorId, Guid documentId, CancellationToken cancellationToken)
     {
         var document = await db.VendorDocuments.AsNoTracking().SingleOrDefaultAsync(item =>
-            item.Id == documentId && (vendorId == null || item.VendorId == vendorId), cancellationToken);
+            item.Id == documentId && item.ScanStatus == UploadScanStatus.Clean &&
+            (vendorId == null || item.VendorId == vendorId), cancellationToken);
         if (document is null) return null;
         if (ownerUserId is not null)
         {
@@ -320,9 +390,7 @@ public sealed class VendorOnboardingService(
     {
         var vendor = await db.Vendors.AsNoTracking().SingleOrDefaultAsync(item => item.Id == vendorId, cancellationToken);
         if (vendor is null) return null;
-        var documents = (await db.VendorDocuments.AsNoTracking().Where(document => document.VendorId == vendorId)
-                .OrderBy(document => document.DocumentType).ToListAsync(cancellationToken))
-            .Select(ToSummary).ToArray();
+        var documents = await DocumentSummariesAsync(vendorId, cancellationToken);
         var stores = await StoreResponsesAsync(db.Stores.AsNoTracking().Where(store => store.VendorId == vendorId),
             cancellationToken);
         return new AdminVendorDetail(vendor.Id, vendor.BusinessName, vendor.TradingName, vendor.RegistrationNumber,
@@ -338,16 +406,47 @@ public sealed class VendorOnboardingService(
     {
         if (!verified && (string.IsNullOrWhiteSpace(note) || note.Trim().Length < 10))
             return VendorReviewResult.InvalidReason;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM vendors.\"Vendors\" WHERE \"Id\" = {vendorId} FOR UPDATE", cancellationToken);
         var vendor = await db.Vendors.SingleOrDefaultAsync(item => item.Id == vendorId, cancellationToken);
         var document = await db.VendorDocuments.SingleOrDefaultAsync(item =>
             item.Id == documentId && item.VendorId == vendorId, cancellationToken);
         if (vendor is null || document is null) return VendorReviewResult.NotFound;
-        if (vendor.Status is not (Submitted or "UnderReview")) return VendorReviewResult.InvalidState;
+        await db.Entry(vendor).ReloadAsync(cancellationToken);
+        await db.Entry(document).ReloadAsync(cancellationToken);
+        if (db.Entry(vendor).State == EntityState.Detached || db.Entry(document).State == EntityState.Detached)
+            return VendorReviewResult.NotFound;
+        if (document.ScanStatus != UploadScanStatus.Clean) return VendorReviewResult.InvalidState;
+        if (await db.PendingUploads.AnyAsync(upload => upload.TargetId == vendorId &&
+                upload.Kind == PendingUploadQueue.Document && upload.DocumentType == document.DocumentType &&
+                upload.Status == UploadScanStatus.Pending, cancellationToken))
+            return VendorReviewResult.InvalidState;
+        if (vendor.Status is not (Submitted or "UnderReview" or Approved)) return VendorReviewResult.InvalidState;
+        if (vendor.Status == Approved && document.VerificationStatus == "Verified")
+            return VendorReviewResult.InvalidState;
         document.VerificationStatus = verified ? "Verified" : Rejected;
         document.ReviewedBy = actorId;
         document.ReviewedAt = DateTimeOffset.UtcNow;
         document.ReviewNote = CleanNullable(note);
         await db.SaveChangesAsync(cancellationToken);
+        if (vendor.Status == Approved)
+        {
+            var documents = await db.VendorDocuments.AsNoTracking().Where(item => item.VendorId == vendorId)
+                .ToListAsync(cancellationToken);
+            var requiredTypes = string.IsNullOrWhiteSpace(vendor.VatNumber)
+                ? RequiredDocumentTypes : [.. RequiredDocumentTypes, "VatCertificate"];
+            var required = documents.Where(item => requiredTypes.Contains(item.DocumentType)).ToList();
+            var allVerified = requiredTypes.All(type => required.Any(item => item.DocumentType == type &&
+                item.ScanStatus == UploadScanStatus.Clean && item.VerificationStatus == "Verified"));
+            var anyRejected = required.Any(item => item.VerificationStatus == Rejected);
+            var hasPending = await db.PendingUploads.AnyAsync(item => item.TargetId == vendorId &&
+                item.Kind == PendingUploadQueue.Document && item.Status == UploadScanStatus.Pending, cancellationToken);
+            vendor.VerificationStatus = allVerified && !hasPending ? "Verified" : anyRejected ? Rejected : "Pending";
+            vendor.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
         return VendorReviewResult.Success;
     }
 
@@ -359,8 +458,25 @@ public sealed class VendorOnboardingService(
             return VendorReviewResult.InvalidReason;
         var vendor = await db.Vendors.SingleOrDefaultAsync(item => item.Id == vendorId, cancellationToken);
         if (vendor is null) return VendorReviewResult.NotFound;
+        var owner = await db.VendorUsers.SingleOrDefaultAsync(member =>
+            member.VendorId == vendor.Id && member.Role == "Owner", cancellationToken);
+        if (owner is null) return VendorReviewResult.InvalidState;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM identity.\"Users\" WHERE \"Id\" = {owner.UserId} FOR UPDATE", cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM vendors.\"Vendors\" WHERE \"Id\" = {vendorId} FOR UPDATE", cancellationToken);
+        await db.Entry(vendor).ReloadAsync(cancellationToken);
+        await db.Entry(owner).ReloadAsync(cancellationToken);
+        if (db.Entry(vendor).State == EntityState.Detached) return VendorReviewResult.NotFound;
+        if (db.Entry(owner).State == EntityState.Detached || owner.VendorId != vendorId || owner.Role != "Owner")
+            return VendorReviewResult.InvalidState;
         if (vendor.Status is not (Submitted or "UnderReview")) return VendorReviewResult.InvalidState;
-        var documents = await db.VendorDocuments.Where(document => document.VendorId == vendorId)
+        if (approved && await db.PendingUploads.AnyAsync(upload => upload.TargetId == vendorId &&
+                upload.Kind == PendingUploadQueue.Document && upload.Status == UploadScanStatus.Pending, cancellationToken))
+            return VendorReviewResult.DocumentsIncomplete;
+        var documents = await db.VendorDocuments.Where(document =>
+                document.VendorId == vendorId && document.ScanStatus == UploadScanStatus.Clean)
             .ToListAsync(cancellationToken);
         if (approved && (RequiredDocumentTypes.Any(type => documents.All(document =>
                 document.DocumentType != type || document.VerificationStatus != "Verified")) ||
@@ -368,10 +484,6 @@ public sealed class VendorOnboardingService(
                 document.DocumentType != "VatCertificate" || document.VerificationStatus != "Verified"))))
             return VendorReviewResult.DocumentsIncomplete;
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var owner = await db.VendorUsers.SingleOrDefaultAsync(member =>
-            member.VendorId == vendor.Id && member.Role == "Owner", cancellationToken);
-        if (owner is null) return VendorReviewResult.InvalidState;
         if (await identity.GetUserAsync(owner.UserId) is null) return VendorReviewResult.InvalidState;
         var now = DateTimeOffset.UtcNow;
         if (approved)
@@ -446,9 +558,7 @@ public sealed class VendorOnboardingService(
     private async Task<VendorApplicationResponse> ApplicationResponseAsync(
         Vendor vendor, CancellationToken cancellationToken)
     {
-        var documents = (await db.VendorDocuments.AsNoTracking().Where(document => document.VendorId == vendor.Id)
-                .OrderBy(document => document.DocumentType).ToListAsync(cancellationToken))
-            .Select(ToSummary).ToArray();
+        var documents = await DocumentSummariesAsync(vendor.Id, cancellationToken);
         var firstStore = await db.Stores.AsNoTracking().Where(store => store.VendorId == vendor.Id)
             .OrderBy(store => store.CreatedAt).FirstOrDefaultAsync(cancellationToken);
         var responseStore = firstStore is null ? null : await StoreResponseAsync(firstStore, cancellationToken);
@@ -456,6 +566,24 @@ public sealed class VendorOnboardingService(
             vendor.BusinessName, vendor.TradingName, vendor.RegistrationNumber, vendor.VatNumber,
             vendor.BusinessType, vendor.ContactPerson, vendor.Email, vendor.PhoneNumber, vendor.BusinessAddress,
             vendor.City, vendor.Province, vendor.ReviewReason, vendor.SubmittedAt, documents, responseStore);
+    }
+
+    private async Task<IReadOnlyList<VendorDocumentSummary>> DocumentSummariesAsync(
+        Guid vendorId, CancellationToken cancellationToken)
+    {
+        var documents = (await db.VendorDocuments.AsNoTracking().Where(document => document.VendorId == vendorId)
+                .OrderBy(document => document.DocumentType).ToListAsync(cancellationToken))
+            .Select(ToSummary).ToList();
+        var pendingDocuments = await db.PendingUploads.AsNoTracking().Where(upload => upload.TargetId == vendorId &&
+               upload.Kind == PendingUploadQueue.Document)
+            .OrderBy(upload => upload.CreatedAt).ToListAsync(cancellationToken);
+        foreach (var pending in pendingDocuments)
+        {
+            documents.RemoveAll(document => document.DocumentType == pending.DocumentType);
+            documents.Add(new VendorDocumentSummary(pending.Id, pending.DocumentType!, pending.FileName, "Pending",
+               pending.CreatedAt, null, pending.Status));
+        }
+        return documents;
     }
 
     private async Task SaveFirstStoreDraftAsync(
@@ -528,7 +656,7 @@ public sealed class VendorOnboardingService(
 
     private static VendorDocumentSummary ToSummary(VendorDocument document) =>
         new(document.Id, document.DocumentType, document.FileName, document.VerificationStatus,
-            document.SubmittedAt, document.ReviewNote);
+            document.SubmittedAt, document.ReviewNote, document.ScanStatus);
 
     private static bool IsDocumentType(string type) =>
         type is "BusinessRegistration" or "VatCertificate" or "BankConfirmation" or "AuthorizedPersonId";

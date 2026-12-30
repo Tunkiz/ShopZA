@@ -23,6 +23,8 @@ Design inputs and obligations for a South African online marketplace. **This is 
 | P9 | Operator agreements | Written agreements with processors: hosting (Afrihost), payment, email, delivery | Contracts | Owner, lawyer | Open |
 | S1 | Vendor agreement | Acceptance recorded (`Vendors.AgreementAcceptedAt`); covers commission, payouts, returns, stock accuracy, prohibited goods | Vendor onboarding | Lawyer | Open |
 | S2 | Prohibited and restricted goods | Policy and moderation (D28) | Catalogue | Owner | Open |
+| L5 | Reviews | Reviews must be genuine: no paid or fake reviews, no vendor editing, an honest summary. A lawyer confirms what the Consumer Protection Act and advertising rules require of review practices and what the terms must say | Reviews module, terms | Lawyer | Open |
+| P11 | POPIA reviews and photos | A review shows the customer's first name and initial and may include photos. Tell the customer what is shown, remove location data from photos, discourage photos of other people, delete files when a review or account is deleted, set retention | Reviews module, privacy notice | Owner, lawyer | Open (P6) |
 | A1 | Accessibility | Follow WCAG principles | Frontend | Team | Designed |
 
 ## Providers and where personal data goes

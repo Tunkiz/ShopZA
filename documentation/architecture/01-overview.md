@@ -90,5 +90,8 @@ From specification section 11: Largest Contentful Paint 2.5 s or less on a typic
 | [05 Infrastructure and environments](05-infrastructure-and-environments.md) | Hosting, deployment, backups, monitoring |
 | [06 Testing strategy](06-testing-strategy.md) | Test layers, tooling, critical cases |
 | [07 Coding standards](07-coding-standards.md) | Conventions for backend, frontend and database |
+| [08 Reviews module](08-reviews-module.md) | Verified-purchase reviews with photos, moderation, API and tests |
+| [09 Upload safeguards](09-upload-safeguards.md) | Image processing, malware scan, storage and backup of uploads (S10) |
 | [Database design](../database/database-design.md) | Schemas, ERDs, rules |
+| [Schema additions since specification v1.2](../database/schema-additions-since-spec-v1.2.md) | Parcel details, commission rules, reviews tables |
 | [API catalogue](../api/api-catalogue.md) | All endpoints with access rules |

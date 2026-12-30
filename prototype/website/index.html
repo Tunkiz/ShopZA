@@ -71,6 +71,31 @@ section.s{padding:30px 0 6px}
 .pill.closed{background:#fee2e2;color:var(--red)}
 .pill.o{background:var(--orange-l);color:var(--orange-d)}
 .stars{color:#f59e0b;letter-spacing:1px}
+.rsum{display:grid;grid-template-columns:200px 1fr;gap:28px;align-items:center}
+.rsum .big2{font-size:46px;font-weight:800;line-height:1}
+.rbar{display:grid;grid-template-columns:44px 1fr 44px;gap:10px;align-items:center;font-size:13px;margin:5px 0;background:none;border:0;padding:0;width:100%;text-align:left;cursor:pointer;color:inherit;font-family:inherit}
+.rbar .tr{height:8px;background:#eef0f3;border-radius:8px;overflow:hidden}.rbar .tr i{display:block;height:100%;background:#d97706}
+.rbar:hover b,.rbar.on b{color:var(--orange-d)}.rbar.on{font-weight:700}
+.fld textarea{width:100%;border:1px solid #d1d5db;border-radius:10px;padding:11px 12px;background:#fff;outline:0;font:inherit;min-height:120px;resize:vertical}
+.fld textarea:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(180,83,9,.15)}.fld.err textarea{border-color:var(--red)}
+.fld small{display:block;color:var(--mut);font-size:12px;margin-top:4px}
+.rph{border:0;padding:0;background:none;cursor:pointer;border-radius:10px}
+.rph span,.ph1{display:grid;place-items:center;width:84px;height:84px;border-radius:10px;font-size:38px;border:1px solid var(--line)}
+.rph:focus-visible,.rbar:focus-visible,.stp button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.rphs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.rphs.sm span{width:64px;height:64px;font-size:28px}
+.rph.more span{background:var(--navy);color:#fff;font-size:14px;font-weight:700}
+.stp{display:flex;gap:6px;margin:4px 0}.stp button{border:0;background:none;font-size:34px;line-height:1;color:#d1d5db;cursor:pointer;padding:2px 4px;border-radius:8px}.stp button.on{color:#f59e0b}
+.pv{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.pv>div{position:relative;width:96px}.pv .ph1{width:96px;height:96px;background:#f3f4f6;font-size:12px;text-align:center;overflow:hidden;padding:4px;word-break:break-all}
+.pv img{width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}.pv button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:var(--navy);color:#fff;cursor:pointer}
+.lb{position:fixed;inset:0;background:rgba(16,24,40,.92);z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}
+.lb[hidden]{display:none}.lb .big3{width:min(80vw,460px);aspect-ratio:1;border-radius:14px;display:grid;place-items:center;font-size:min(30vw,170px)}
+.lb .cap{color:#fff;text-align:center;font-size:14px;max-width:460px}.lb .bt{display:flex;gap:10px}.lb .bt button{background:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}
+.lb .bt button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.rtools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0 6px}
+.rtools select{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:#fff}
+.rv{border-top:1px solid var(--line);padding:16px 0}
+.rv h4{margin:4px 0 4px;font-size:15px}.rv p{margin:0;line-height:1.5}.rv .by{font-size:12.5px;color:var(--mut);margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media(max-width:700px){.rsum{grid-template-columns:1fr;gap:14px}}
 .mut{color:var(--mut)}
 .free{color:var(--green);font-weight:700}
 
@@ -329,6 +354,7 @@ footer .cp{border-top:1px solid #243049;text-align:center;padding:14px;font-size
 <div id="ov"></div>
 <aside id="drawer"></aside>
 <div id="toast"></div>
+<div id="lb" class="lb" role="dialog" aria-modal="true" aria-label="Customer photo" hidden></div>
 
 <script>
 /* ===== helpers ===== */
@@ -380,7 +406,7 @@ const PRODUCTS = [
   {id:11,n:'Denim jacket',c:'Fashion',e:'🧥',bg:['#dbeafe','#bfdbfe'],r:4.3,rv:88,d:'Classic mid-wash denim jacket with button front and chest pockets. Unisex fit.',o:[['H',549,7],['C',519,3]]},
   {id:12,n:'Polarised sunglasses',c:'Accessories',e:'🕶️',bg:['#fef9c3','#fef08a'],r:4.5,rv:154,d:'UV400 polarised lenses in a lightweight frame. Includes case and cloth.',o:[['C',179,22],['A',199,30]]},
   {id:13,n:'Vitamin C face serum',c:'Beauty',e:'🧴',bg:['#ffedd5','#fed7aa'],r:4.7,rv:310,d:'30 ml brightening serum with hyaluronic acid. Suitable for all skin types.',o:[['D',189,15],['H',209,9]]},
-  {id:14,n:'Building block set',c:'Toys',e:'🧱',bg:['#fee2e2','#fca5a5'],r:4.6,rv:64,d:'500-piece colourful building blocks with storage tub. Ages 4+.',o:[['G',299,12],['C',319,8]]},
+  {id:14,n:'Building block set',c:'Toys',e:'🧱',bg:['#fee2e2','#fca5a5'],r:0,rv:0,d:'500-piece colourful building blocks with storage tub. Ages 4+.',o:[['G',299,12],['C',319,8]]},
   {id:15,n:'Air fryer 4L',c:'Home',e:'🍟',bg:['#fef3c7','#fcd34d'],r:4.6,rv:602,d:'Digital 4 litre air fryer with 8 presets. Healthier fries, wings and roast veg in minutes.',o:[['B',1099,6],['D',1149,10],['A',1069,3]]},
   {id:16,n:'Phone case & screen guard',c:'Gadgets',e:'📱',bg:['#f1f5f9','#e2e8f0'],r:4.1,rv:187,d:'Shock-proof clear case with tempered-glass screen protector. Most popular models in stock.',o:[['A',89,60],['E',99,45]]}
 ];
@@ -398,12 +424,14 @@ const st = {
   signed: kv.get('signed',false),   // prototype switch: signed in or guest (D21)
   qmode: kv.get('qmode','ready'),   // prototype switch: delivery price ready, loading or not available (D23)
   merged: 0,
+  rvw: {pid:0, sort:'new', star:0, shown:3, ph:false},
+  lb: null, rf: {key:'', stars:0, title:'', text:'', photos:[], errs:{}}, myrev: kv.get('myrev',[]),
   co: { name:'', email:'', phone:'', addr:'', city:'Johannesburg', method:'delivery', pay:'card' },
   coErr: {}
 };
 const DEMO_CO = { name:'Thandi Mokoena', email:'thandi@example.com', phone:'082 555 0142', addr:'12 Main Road, Marshalltown' };
 if(st.signed) Object.assign(st.co, DEMO_CO);
-const persist = () => { kv.set('signed',st.signed); kv.set('qmode',st.qmode); kv.set('city',st.city); kv.set('cart',st.cart); kv.set('wish',st.wish); kv.set('orders',st.orders); kv.set('ovr',st.ovr); };
+const persist = () => { kv.set('signed',st.signed); kv.set('myrev',st.myrev); kv.set('qmode',st.qmode); kv.set('city',st.city); kv.set('cart',st.cart); kv.set('wish',st.wish); kv.set('orders',st.orders); kv.set('ovr',st.ovr); };
 
 /* offers with vendor overrides applied */
 function offers(p){ return p.o.map(([sid,pr,sk]) => { const v = st.ovr[p.id+sid] || {}; return {sid, price:v.price ?? pr, stock:v.stock ?? sk}; }); }
@@ -480,7 +508,7 @@ function pcard(p){
       ${n>1?`<span class="tg pill o">${n} stores</span>`:''}</div></a>
     <button class="heart ${st.wish.includes(p.id)?'on':''}" data-act="wish" data-id="${p.id}" aria-label="Save to wishlist">${IC.heart}</button>
     <div class="b"><a href="#/product/${p.id}" class="n">${esc(p.n)}</a>
-      <div class="stars" style="font-size:12px;margin-top:3px">${stars(p.r)} <span class="mut">(${p.rv})</span></div>
+      <div class="stars" style="font-size:12px;margin-top:3px">${p.rv?`${stars(p.r)} <span class="mut">(${p.rv})</span>`:'<span class="mut">No reviews yet</span>'}</div>
       <div class="pr">${n>1?'<small>from </small>':''}${R(lo.price)}</div>
       <div class="ss">${s.name} · ${s.place}</div>
       ${sp>0?`<div class="cmp">Save up to ${R(sp)} by comparing</div>`:''}
@@ -568,6 +596,75 @@ function pSearch(q){
         `<div class="empty"><div class="big">🔍</div><h3>No products match</h3>Try removing a filter or searching for something else.<br><br><a class="btn" href="#/search">Clear all filters</a></div>`}</div></div></div>`;
 }
 
+
+/* ===== customer reviews (design proposal: product page shows reviews; writing and moderating them are designed separately) ===== */
+function rvDist(p){ // share of 1..5 star reviews that gives the average rating p.r (sample data)
+  let lo = 0, hi = 8; const w = l => { const x = [1,2,3,4,5].map(k => Math.exp(l*k)), t = x.reduce((a,b) => a+b,0); return x.map(v => v/t); };
+  for(let i = 0; i < 40; i++){ const m = (lo+hi)/2, mean = w(m).reduce((a,v,k) => a+v*(k+1),0); if(mean < p.r) lo = m; else hi = m; }
+  const sh = w((lo+hi)/2), n = p.rv, c = sh.map(v => Math.floor(v*n)); let rest = n - c.reduce((a,b) => a+b,0);
+  [4,3,2,1,0].forEach(k => { if(rest>0){ c[k]++; rest--; } }); return c.reverse(); // index 0 = 5 stars
+}
+const RV_NAMES = ['Sipho M.','Lerato K.','Pieter v.d.M.','Aisha P.','Thabo N.','Naledi D.','Johan B.','Zanele K.','Pravesh N.','Lindiwe M.','Karabo S.','Megan T.'];
+const RV_TXT = {
+  5:[['Exactly as described','Arrived well packed and works perfectly. Would buy again.'],['Great value','Cheaper than the shop near me and the collection was quick.'],['Very happy','Better quality than I expected for the price.']],
+  4:[['Good, with small niggles','Does the job. The packaging was a little dented but the item was fine.'],['Happy with it','Good quality. Delivery took a day longer than I hoped.']],
+  3:[['Okay for the price','It works, but it feels a bit cheap. Fine if you are not fussy.']],
+  2:[['Not what I hoped','Smaller than the photos made it look. It works, but I expected more.']],
+  1:[['Disappointed','Stopped working after a week. The store helped me, but it was a hassle.']]
+};
+const RV_CACHE = {};
+function rvList(p){ return RV_CACHE[p.id] || (RV_CACHE[p.id] = rvBuild(p)); }
+function rvBuild(p){ // up to 18 sample reviews, newest first
+  const dist = rvDist(p), N = 18, stars_ = []; let tot = dist.reduce((a,b) => a+b,0);
+  const raw = dist.map(c => c/tot*N), cnt = raw.map(Math.floor); let rest = N - cnt.reduce((a,b) => a+b,0);
+  raw.map((v,i) => [v-cnt[i],i]).sort((a,b) => b[0]-a[0]).forEach(([,i]) => { if(rest>0){ cnt[i]++; rest--; } });
+  dist.forEach((d,i) => { if(d>0 && cnt[i]===0){ const big = cnt.indexOf(Math.max(...cnt)); cnt[big]--; cnt[i]++; } }); // every rating that exists shows at least one sample
+  cnt.forEach((c,i) => { for(let k = 0; k < c; k++) stars_.push(5-i); });
+  const offs = offers(p), out = [];
+  for(let i = 0; i < Math.min(N,p.rv); i++){ const seed = (p.id*7 + i*13) % 97, sv = stars_[(i*5 + p.id) % stars_.length], t = RV_TXT[sv][seed % RV_TXT[sv].length];
+    out.push({stars:sv, title:t[0], text:t[1], name:RV_NAMES[(seed+i) % RV_NAMES.length], days:2 + i*4 + (seed % 3), store:S(offs[seed % offs.length].sid).name, ph:[0,2,1,3,0,1][(seed+i) % 6]}); }
+  return out;
+}
+
+const PH_BG = ['#fef3c7','#e0f2fe','#dcfce7','#fde7ee','#ede9fe'];
+const phStyle = (p,k) => `background:linear-gradient(145deg,${PH_BG[k%5]},#fff);transform:rotate(${[0,-3,2,-1,3][k%5]}deg)`;
+function rvPhotos(p){ // every customer photo on this product, newest review first (sample data)
+  const out = []; rvList(p).slice().sort((a,b) => a.days-b.days).forEach(r => { for(let k = 0; k < r.ph; k++) out.push({r, k, n:out.length}); }); return out;
+}
+function rvThumbs(p, r){ const all = rvPhotos(p); const mine = all.filter(x => x.r===r);
+  return mine.length ? `<div class="rphs">${mine.map(x => `<button type="button" class="rph" data-act="lbopen" data-id="${p.id}" data-i="${x.n}" aria-label="View photo ${x.n+1} of ${all.length}, from ${esc(r.name)}"><span style="${phStyle(p,x.n)}">${p.e}</span></button>`).join('')}</div>` : ''; }
+function renderLb(){
+  const el = $('#lb'); if(!st.lb){ el.hidden = true; el.innerHTML = ''; return; }
+  const p = P(st.lb.pid), all = rvPhotos(p), x = all[st.lb.i]; if(!x){ st.lb = null; el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<div class="big3" style="${phStyle(p,x.n)}" role="img" aria-label="Photo from a customer: ${esc(p.n)}">${p.e}</div>
+    <div class="cap"><span class="stars" aria-hidden="true">${stars(x.r.stars)}</span> ${esc(x.r.title)}<br><span style="opacity:.8">${esc(x.r.name)} · Verified purchase · photo ${x.n+1} of ${all.length}</span></div>
+    <div class="bt"><button type="button" data-act="lbprev" ${x.n===0?'disabled':''}>← Previous</button><button type="button" data-act="lbnext" ${x.n===all.length-1?'disabled':''}>Next →</button><button type="button" data-act="lbclose" id="lbx">Close</button></div>`;
+  $('#lbx').focus();
+}
+function dAgo(d){ return d<14 ? d+' days ago' : d<60 ? Math.round(d/7)+' weeks ago' : Math.round(d/30)+' months ago'; }
+function reviewsSection(p){
+  if(st.rvw.pid !== p.id) st.rvw = {pid:p.id, sort:'new', star:0, shown:3, ph:false};
+  const v = st.rvw;
+  if(!p.rv) return `<section class="s" id="reviews"><div class="sh"><h2>Customer reviews</h2></div><div class="box"><b>No reviews yet</b><p class="mut" style="margin:6px 0 0">Reviews appear after customers have received this product. If you have bought it, you can review it from your orders once it is delivered.</p></div></section>`;
+  const dist = rvDist(p); let all = rvList(p); const phAll = rvPhotos(p), withPh = all.filter(r => r.ph).length;
+  let list = all.filter(r => (!v.star || r.stars===v.star) && (!v.ph || r.ph));
+  if(v.sort==='high') list.sort((a,b) => b.stars-a.stars || a.days-b.days); else if(v.sort==='low') list.sort((a,b) => a.stars-b.stars || a.days-b.days); else list.sort((a,b) => a.days-b.days);
+  const shown = list.slice(0,v.shown);
+  return `<section class="s" id="reviews"><div class="sh"><h2>Customer reviews</h2></div><div class="box">
+    <div class="rsum"><div><div class="big2">${p.r.toFixed(1)}</div><div class="stars" style="font-size:18px;margin:6px 0 2px">${stars(p.r)}</div><div class="mut">Based on ${p.rv} review${p.rv>1?'s':''}</div></div>
+      <div role="group" aria-label="Filter reviews by stars">${dist.map((c,i) => `<button type="button" class="rbar ${v.star===5-i?'on':''}" data-act="rvstar" data-v="${5-i}" aria-pressed="${v.star===5-i}"><b>${5-i} ★</b><span class="tr"><i style="width:${Math.round(c/p.rv*100)}%"></i></span><span class="mut">${c}</span></button>`).join('')}</div></div>
+    ${phAll.length?`<div style="margin-top:16px"><b>Photos from customers</b> <span class="mut">(${phAll.length})</span><div class="rphs sm">${phAll.slice(0,6).map((x,j) => `<button type="button" class="rph ${j===5&&phAll.length>6?'more':''}" data-act="lbopen" data-id="${p.id}" data-i="${x.n}" aria-label="View customer photo ${x.n+1} of ${phAll.length}"><span style="${j===5&&phAll.length>6?'':phStyle(p,x.n)}">${j===5&&phAll.length>6?'+'+(phAll.length-5):p.e}</span></button>`).join('')}</div></div>`:''}
+    <p class="mut" style="font-size:12.5px;margin:14px 0 0">✓ Every review is from a customer who bought this product through ShopZA. ShopZA checks each review before it is shown, and stores cannot change or remove reviews.</p>
+    <div class="rtools"><label class="mut" for="rvsort">Sort by</label><select id="rvsort"><option value="new" ${v.sort==='new'?'selected':''}>Newest</option><option value="high" ${v.sort==='high'?'selected':''}>Highest rated</option><option value="low" ${v.sort==='low'?'selected':''}>Lowest rated</option></select>
+      <button type="button" class="btn ${v.ph?'':'ghost'} sm" data-act="rvph" aria-pressed="${!!v.ph}">📷 With photos (${withPh})</button>
+      ${v.star?`<button type="button" class="btn ghost sm" data-act="rvstar" data-v="0">${v.star} star reviews ✕</button>`:''}</div>
+    ${shown.length ? shown.map(r => `<article class="rv"><div class="stars" aria-label="${r.stars} out of 5 stars">${stars(r.stars)}</div><h4>${esc(r.title)}</h4><p>${esc(r.text)}</p>${rvThumbs(p,r)}<div class="by"><span>${esc(r.name)}</span><span class="pill open">Verified purchase</span><span>Bought from ${esc(r.store)}</span><span>· ${dAgo(r.days)}</span></div></article>`).join('')
+      : `<div class="rv"><b>No reviews match</b><p class="mut">Choose another rating, or turn off the photo filter, to see more reviews.</p></div>`}
+    ${list.length>v.shown?`<div style="text-align:center;margin-top:8px"><button class="btn ghost" data-act="rvmore">Show more reviews</button><div class="mut" style="font-size:12px;margin-top:6px">Showing ${shown.length} of ${list.length} sample reviews in this prototype</div></div>`:''}
+    <p class="mut" style="font-size:12.5px;margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px">Bought this product? You can review it from <a href="#/account" style="color:var(--orange-d);font-weight:700">your orders</a> once it has been delivered.</p>
+  </div></section>`;
+}
 function pProduct(id){
   const p = P(id); if(!p) return pNotFound();
   const os = offers(p).slice().sort((a,b) => (b.stock>0)-(a.stock>0) || a.price-b.price);
@@ -577,7 +674,7 @@ function pProduct(id){
   return crumbs([['Home','#/'],[p.c,'#/search?cat='+p.c],[esc(p.n)]]) + `<div class="wrap">
   <div class="pd"><div class="img" style="${grad(p)}"><span class="em">${p.e}</span></div>
     <div><span class="pill o">${p.c}</span><h1 style="margin-top:8px">${esc(p.n)}</h1>
-      <div class="stars" style="margin-top:6px">${stars(p.r)} <span class="mut">${p.r} · ${p.rv} reviews</span></div>
+      <div class="stars" style="margin-top:6px">${p.rv?`${stars(p.r)} <a href="#" class="mut" data-act="goreviews" style="text-decoration:underline">${p.r} · ${p.rv} review${p.rv>1?'s':''}</a>`:'<a href="#" class="mut" data-act="goreviews" style="text-decoration:underline">No reviews yet</a>'}</div>
       ${best?`<div class="big">${R(best.price)} <small class="mut" style="font-size:13px;font-weight:500">${avail.length>1?`lowest of ${avail.length} stores`:'at '+S(best.sid).name}</small></div>
       ${avail.length>1 && worst.price>best.price?`<div class="save">💰 Save ${R(worst.price-best.price)} vs the most expensive store</div>`:''}`:'<div class="big" style="color:var(--red)">Out of stock</div>'}
       <p class="desc">${esc(p.d)}</p>
@@ -595,6 +692,7 @@ function pProduct(id){
       <td class="pp">${R(o.price)}${best&&o.stock>0&&o.price>best.price?`<div class="mut" style="font-size:11px;font-weight:500">+${R(o.price-best.price)}</div>`:''}</td>
       <td><button class="btn sm" ${o.stock<=0?'disabled':''} data-act="add" data-id="${p.id}" data-s="${s.id}">Add to cart</button></td></tr>`; }).join('')}
     </tbody></table></div></section>
+  ${reviewsSection(p)}
   ${sim.length?`<section class="s"><div class="sh"><h2>More in ${p.c}</h2></div><div class="grid">${sim.map(pcard).join('')}</div></section>`:''}</div>`;
 }
 
@@ -683,7 +781,7 @@ const STAGES = ['Confirmed','Packed','On the way','Delivered'], STAGES_C = ['Con
 function parcel(o,pc){
   const s = S(pc.sid), names = o.method==='collect' ? STAGES_C : STAGES;
   return `<div class="grp"><div class="gh"><span>${s.e} ${s.name} · ${s.place}</span><small>${o.method==='collect'?'Click & collect':'ETA '+s.eta}</small></div>
-    ${pc.items.map(l => { const p = P(l.pid); return `<div class="ln" style="grid-template-columns:64px 1fr auto"><div class="t" style="${grad(p)}">${p.e}</div><div><b>${esc(p.n)}</b><span class="mut">Qty ${l.qty} × ${R(l.price)}</span></div><b>${R(l.qty*l.price)}</b></div>`; }).join('')}
+    ${pc.items.map(l => { const p = P(l.pid); return `<div class="ln" style="grid-template-columns:64px 1fr auto"><div class="t" style="${grad(p)}">${p.e}</div><div><b>${esc(p.n)}</b><span class="mut">Qty ${l.qty} × ${R(l.price)}</span>${reviewLink(o,pc,l)}</div><b>${R(l.qty*l.price)}</b></div>`; }).join('')}
     <div class="gf"><div class="steps">${names.map((n,k) => `<div class="${k<=pc.stage?'d':''}">${n}</div>`).join('')}</div>
     <div style="margin-top:6px">Status is updated by the store. <a href="#/vendor/${pc.sid}" style="color:var(--orange);font-weight:700">Demo: open ${s.name}'s dashboard →</a></div></div></div>`;
 }
@@ -696,6 +794,47 @@ function pOrder(id){
     <p class="mut" style="margin-bottom:12px">Your order is split into ${o.parcels.length} parcel${o.parcels.length>1?'s':''}, one per store.</p>
     ${o.parcels.map(pc => parcel(o,pc)).join('')}
     <div style="display:flex;gap:10px"><a class="btn" href="#/search">Continue shopping</a><a class="btn ghost" href="#/orders">All orders</a></div></div>`;
+}
+
+/* ===== writing a review (customers with a delivered order) ===== */
+const REV_LIMITS = {photos:4, mb:5, min:20, max:1000};  // example limits, to confirm
+const RV_LABEL = ['','Poor','Fair','Good','Very good','Excellent'];
+const myRev = (oid,pid) => st.myrev.find(r => r.oid===oid && r.pid===pid);
+function reviewLink(o,pc,l){
+  if(pc.stage<3) return '';
+  const r = myRev(o.id,l.pid);
+  return r ? `<span><a class="btn ghost sm" style="margin-top:6px" href="#/review/${o.id}/${l.pid}">Your review: ${r.status==='published'?'Published':r.status==='rejected'?'Needs changes':'Being checked'}</a></span>` : `<span><a class="btn sm" style="margin-top:6px" href="#/review/${o.id}/${l.pid}">Write a review</a></span>`;
+}
+function pReview(oid, pid){
+  const o = st.orders.find(x => x.id===oid), p = P(pid); if(!o || !p) return pNotFound();
+  const pc = o.parcels.find(x => x.items.some(i => i.pid===pid)); if(!pc) return pNotFound();
+  const key = oid+'/'+pid; if(st.rf.key !== key) st.rf = {key, stars:0, title:'', text:'', photos:[], errs:{}};
+  const back = crumbs([['Home','#/'],['Orders','#/orders'],[o.id,'#/order/'+o.id],['Review']]);
+  const head = `<div class="box" style="display:flex;gap:14px;align-items:center"><div class="t" style="${grad(p)};width:64px;height:64px;border-radius:12px;display:grid;place-items:center;font-size:30px">${p.e}</div><div><b>${esc(p.n)}</b><div class="mut">Order ${o.id} · bought from ${S(pc.sid).name}</div></div></div>`;
+  const wrap = h => back + `<div class="wrap" style="max-width:720px;padding-bottom:30px"><div class="top"><h1>Review this product</h1></div>${head}${h}</div>`;
+  if(pc.stage<3) return wrap(`<div class="box"><b>You can review this once it has arrived</b><p class="mut" style="margin:6px 0 12px">Reviews are open to customers who have received the product. Status of your parcel: ${(o.method==='collect'?STAGES_C:STAGES)[pc.stage]}.</p><a class="btn ghost" href="#/order/${o.id}">Back to the order</a></div>`);
+  const mine = myRev(oid,pid);
+  if(mine && !st.rf.editing){
+    const msg = mine.status==='published' ? ['Your review is published','It is shown on the product page as "'+esc(st.co.name?st.co.name.split(' ')[0]+' '+(st.co.name.split(' ')[1]||'')[0]+'.':'Thandi M.')+'".','open']
+      : mine.status==='rejected' ? ['Your review could not be published','Reason from ShopZA: Your review included a phone number. Please remove it and submit again.','closed'] : ['We are checking your review','Reviews usually appear within 1 working day (example). We will email you when yours is published or if it needs changes.','o'];
+    return wrap(`<div class="box"><span class="pill ${msg[2]}">${mine.status==='published'?'Published':mine.status==='rejected'?'Needs changes':'Being checked'}</span><h3 style="margin-top:10px">${msg[0]}</h3><p class="mut" style="margin:6px 0 12px">${msg[1]}</p>
+      <div class="stars" style="font-size:18px">${stars(mine.stars)}</div><b>${esc(mine.title||'')}</b><p>${esc(mine.text)}</p>${mine.photos.length?`<p class="mut">${mine.photos.length} photo${mine.photos.length>1?'s':''} added</p>`:''}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="rvedit">${mine.status==='rejected'?'Edit and send again':'Edit review'}</button><button class="btn ghost" data-act="rvdel">Delete review</button></div>
+      ${mine.status==='published'?'<p class="mut" style="font-size:12.5px;margin:12px 0 0">If you edit a published review it is checked again, and the old version stays visible until the new one is approved.</p>':''}
+      <p class="mut" style="font-size:12px;margin:14px 0 0;border-top:1px dashed #d1d5db;padding-top:10px">Prototype only, see each state: <button class="btn ghost sm" data-act="rvstatus" data-v="pending">Being checked</button> <button class="btn ghost sm" data-act="rvstatus" data-v="published">Published</button> <button class="btn ghost sm" data-act="rvstatus" data-v="rejected">Needs changes</button></p></div>`);
+  }
+  const f = st.rf, e = f.errs, who = (st.co.name||'Thandi Mokoena').split(' ');
+  return wrap(`<form class="box" id="rvform" novalidate>
+    <div class="fld ${e.stars?'err':''}" role="radiogroup" aria-label="Your rating"><span>Your rating</span><div class="stp">${[1,2,3,4,5].map(n => `<button type="button" class="${n<=f.stars?'on':''}" role="radio" aria-checked="${f.stars===n}" aria-label="${n} star${n>1?'s':''}, ${RV_LABEL[n]}" data-act="rvrate" data-v="${n}">★</button>`).join('')}</div><small>${f.stars?RV_LABEL[f.stars]:'Choose 1 to 5 stars'}</small><em>Please choose a rating.</em></div>
+    <label class="fld"><span>Title (optional)</span><input data-rf="title" maxlength="60" value="${esc(f.title)}" placeholder="Sum it up in a few words"></label>
+    <label class="fld ${e.text?'err':''}"><span>Your review</span><textarea data-rf="text" maxlength="${REV_LIMITS.max}" placeholder="What did you like or not like? How did you use it?">${esc(f.text)}</textarea><small id="rvcount">${f.text.length} / ${REV_LIMITS.max} characters</small><em>${e.text||''}</em></label>
+    <div class="fld ${e.photos?'err':''}"><span>Photos (optional)</span>
+      <input type="file" id="rvfile" accept="image/jpeg,image/png,image/webp" multiple style="position:absolute;left:-9999px" tabindex="-1" aria-hidden="true">
+      <button type="button" class="btn ghost" data-act="rvadd" ${f.photos.length>=REV_LIMITS.photos?'disabled':''}>📷 Add photos</button>
+      <small>Up to ${REV_LIMITS.photos} photos. JPG, PNG or WebP, up to ${REV_LIMITS.mb} MB each (example limits). Show the product itself. We remove location data from photos before they are shown. Please avoid faces of other people and personal details such as addresses.</small><em>${e.photos||''}</em>
+      ${f.photos.length?`<div class="pv">${f.photos.map((x,i) => `<div>${x.url?`<img src="${x.url}" alt="Your photo ${i+1}: ${esc(x.name)}">`:`<div class="ph1">${esc(x.name)}</div>`}<button type="button" data-act="rvrm" data-i="${i}" aria-label="Remove photo ${i+1}">✕</button></div>`).join('')}</div>`:''}</div>
+    <div class="box" style="background:#f9fafb;margin-bottom:12px;font-size:13px">Your review will be shown as <b>${esc(who[0])} ${esc((who[1]||'M')[0])}.</b> with a "Verified purchase" label, together with your photos. You can review a product for 90 days after it was delivered, including a product you returned or were refunded for. ShopZA checks every review before it appears, usually within 1 working day (example). See our <a href="#/privacy" style="color:var(--orange-d);font-weight:700">privacy policy</a>.</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="submit" data-act="rvsubmit">Send review</button><a class="btn ghost" href="#/order/${o.id}">Cancel</a></div></form>`);
 }
 function pOrders(){
   return crumbs([['Home','#/'],['Account','#/account'],['Orders']]) + `<div class="wrap" style="padding-bottom:30px"><div class="top"><h1>My orders</h1></div>
@@ -961,6 +1100,27 @@ document.addEventListener('click', e => {
     case 'unset': e.preventDefault(); setQ(JSON.parse(el.dataset.k)); break;
     case 'advance': { const o = st.orders.find(x => x.id===el.dataset.o); o.parcels.find(p => p.sid===sid).stage++; persist(); rerender(); } break;
     case 'apply': { const n = $('#a1').value.trim(); if(!n){ toast('Please enter a shop name'); break; } $('#applybox').innerHTML = `<div class="done" style="padding:10px"><div class="c">✓</div><h3>Thanks, ${esc(n)}!</h3><p class="mut">Application received. Our onboarding team will call you within 2 business days (prototype message).</p></div>`; } break;
+    case 'goreviews': e.preventDefault(); $('#reviews').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); break;
+    case 'rvstar': { const n = +el.dataset.v; st.rvw.star = st.rvw.star===n ? 0 : n; st.rvw.shown = 3; rerender(); } break;
+    case 'rvmore': st.rvw.shown += 3; rerender(); break;
+    case 'rvph': st.rvw.ph = !st.rvw.ph; st.rvw.shown = 3; rerender(); break;
+    case 'lbopen': st.lb = {pid:id, i:+el.dataset.i, from:el}; renderLb(); break;
+    case 'lbclose': { const f = st.lb && st.lb.from; st.lb = null; renderLb(); if(f && document.contains(f)) f.focus(); } break;
+    case 'lbprev': st.lb.i--; renderLb(); break;
+    case 'lbnext': st.lb.i++; renderLb(); break;
+    case 'rvrate': st.rf.stars = +el.dataset.v; delete st.rf.errs.stars; rerender(); break;
+    case 'rvadd': $('#rvfile').click(); break;
+    case 'rvrm': { const x = st.rf.photos.splice(+el.dataset.i,1)[0]; if(x && x.url) URL.revokeObjectURL(x.url); rerender(); } break;
+    case 'rvsubmit': { e.preventDefault(); const f = st.rf, errs = {};
+      if(!f.stars) errs.stars = 1;
+      if(f.text.trim().length < REV_LIMITS.min) errs.text = 'Please write at least '+REV_LIMITS.min+' characters so other customers can learn from your review.';
+      f.errs = errs; if(Object.keys(errs).length){ rerender(); const b = document.querySelector('.fld.err'); if(b) b.scrollIntoView({block:'center'}); break; }
+      const [oid,pid] = f.key.split('/'); const old = myRev(oid,+pid); if(old) st.myrev.splice(st.myrev.indexOf(old),1);
+      st.myrev.push({oid, pid:+pid, stars:f.stars, title:f.title.trim(), text:f.text.trim(), photos:f.photos.map(x => ({name:x.name})), status:'pending'});
+      f.editing = false; persist(); toast('Thank you. We are checking your review'); rerender(); } break;
+    case 'rvedit': { const [oid,pid] = st.rf.key.split('/'); const m = myRev(oid,+pid); st.rf = {key:st.rf.key, stars:m.stars, title:m.title, text:m.text, photos:m.photos.map(x => ({name:x.name})), errs:{}, editing:true}; rerender(); } break;
+    case 'rvdel': { const [oid,pid] = st.rf.key.split('/'); if(confirm('Delete your review? This cannot be undone.')){ st.myrev = st.myrev.filter(r => !(r.oid===oid && r.pid===+pid)); st.rf.key = ''; persist(); toast('Review deleted'); rerender(); } } break;
+    case 'rvstatus': { const [oid,pid] = st.rf.key.split('/'); myRev(oid,+pid).status = el.dataset.v; persist(); rerender(); } break;
     case 'goapply': e.preventDefault(); $('#apply').scrollIntoView(); break;
     case 'reset': st.cart=[]; st.wish=[]; st.orders=[]; st.ovr={}; st.signed=false; st.qmode='ready'; st.merged=0; st.co.name=st.co.email=st.co.phone=st.co.addr=''; persist(); toast('Demo data cleared'); render(); break;
   }
@@ -968,6 +1128,13 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if(t.id==='city'){ st.city = t.value; st.co.city = t.value; persist(); toast('Delivering to '+st.city); render(); return; }
+  if(t.id==='rvfile'){ const f = st.rf, errs = []; [...t.files].forEach(x => {
+      if(f.photos.length >= REV_LIMITS.photos){ errs.push('You can add up to '+REV_LIMITS.photos+' photos.'); return; }
+      if(!['image/jpeg','image/png','image/webp'].includes(x.type)){ errs.push(x.name+' is not a JPG, PNG or WebP picture.'); return; }
+      if(x.size > REV_LIMITS.mb*1024*1024){ errs.push(x.name+' is larger than '+REV_LIMITS.mb+' MB.'); return; }
+      f.photos.push({name:x.name, url:URL.createObjectURL(x)}); });
+    f.errs.photos = [...new Set(errs)].join(' ') || ''; if(!f.errs.photos) delete f.errs.photos; rerender(); return; }
+  if(t.id==='rvsort'){ st.rvw.sort = t.value; st.rvw.shown = 3; rerender(); return; }
   if(t.id==='vsel'){ location.hash = '#/vendor/'+t.value; return; }
   if(t.dataset.f){
     if(t.dataset.f==='store'){ setQ({store:[...document.querySelectorAll('[data-f=store]:checked')].map(x => x.value).join(',')}); }
@@ -981,6 +1148,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if(t.form?.id==='register-preview' && (t.name==='password' || t.name==='confirmPassword')) t.form.elements.confirmPassword.setCustomValidity('');
   if(t.dataset.co) st.co[t.dataset.co] = t.value;
+  if(t.dataset.rf){ st.rf[t.dataset.rf] = t.value; if(t.dataset.rf==='text'){ const c = $('#rvcount'); if(c) c.textContent = t.value.length+' / '+REV_LIMITS.max+' characters'; delete st.rf.errs.text; const w = t.closest('.fld'); if(w) w.classList.remove('err'); } }
   if(t.id==='sq'){
     const v = t.value.trim().toLowerCase(), box = $('#sug');
     if(!v){ box.style.display='none'; return; }
@@ -1000,7 +1168,9 @@ document.addEventListener('submit', e => {
   if(e.target.id==='resend-verification-preview'){ e.preventDefault(); resendPreviewUntil = Date.now() + 60000; location.hash = '#/resend-verification-sent'; }
   if(e.target.id==='login-preview'){ e.preventDefault(); location.hash = '#/login-preview-submitted'; }
 });
-document.addEventListener('keydown', e => { if(e.key==='Escape') closeDrawer(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape'){ if(st.lb){ document.querySelector('[data-act=lbclose]').click(); } else closeDrawer(); }
+  if(st.lb && e.key==='ArrowLeft' && st.lb.i>0){ st.lb.i--; renderLb(); } if(st.lb && e.key==='ArrowRight'){ st.lb.i++; renderLb(); }
+  if(st.lb && e.key==='Tab'){ const b = [...document.querySelectorAll('#lb button:not([disabled])')], i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey?-1:1) + b.length) % b.length].focus(); } });
 document.addEventListener('click', e => {
   if(e.target.closest('#sug a')) $('#sug').style.display='none';
   if(e.target.closest('#resend-preview-again')) location.hash = '#/resend-verification';
@@ -1014,6 +1184,7 @@ function render(keepScroll){
     case 'home': h = pHome(); break; case 'search': h = pSearch(q); break;
     case 'product': h = pProduct(parts[1]); break; case 'stores': h = pStores(); break; case 'store': h = pStore(parts[1]); break;
     case 'cart': h = pCart(); break; case 'checkout': h = pCheckout(); break;
+    case 'review': h = pReview(parts[1], +parts[2]); break;
     case 'order': h = pOrder(parts[1]); break; case 'orders': h = pOrders(); break;
     case 'wishlist': h = pWish(); break; case 'account': h = pAccount(); break;
     case 'login': h = pLogin(); break; case 'login-error': h = pLogin('error'); break;
