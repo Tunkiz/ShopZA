@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -150,15 +151,17 @@ public sealed class CatalogueTests
                 bitmap.Erase(SKColors.White);
                 using var encodedImage = bitmap.Encode(SKEncodedImageFormat.Png, 100);
                 var pngImage = encodedImage.ToArray();
+                var gpsImage = UploadTestImages.JpegWithGps();
+                Assert.Contains("Exif\0\0", Encoding.Latin1.GetString(gpsImage));
                 await using (var invalidImage = new MemoryStream(new byte[] { 1, 2, 3 }))
                     await Assert.ThrowsAsync<InvalidDataException>(() => service.UploadProductImageAsync(
                         vendorUserId, productId, "not-an-image.png", "image/png", 3,
                         invalidImage, CancellationToken.None));
                 scanner.Failure = new UploadScannerUnavailableException("Test scanner unavailable.");
-                await using (var imageStream = new MemoryStream(pngImage))
+                await using (var imageStream = new MemoryStream(gpsImage))
                 {
                     var pending = await service.UploadProductImageAsync(vendorUserId, productId,
-                        "milk.png", "image/png", pngImage.Length, imageStream, CancellationToken.None);
+                        "milk.jpg", "image/jpeg", gpsImage.Length, imageStream, CancellationToken.None);
                     Assert.NotNull(pending);
                     Assert.Equal(UploadScanStatus.Pending, pending.ScanStatus);
                     Assert.Null(pending.Url);
@@ -294,9 +297,18 @@ public sealed class CatalogueTests
 
                 using var publicImage = await client.GetAsync($"/api/v1/products/{productId}/images/{imageId}");
                 Assert.Equal(HttpStatusCode.OK, publicImage.StatusCode);
+                Assert.Equal("image/jpeg", publicImage.Content.Headers.ContentType?.MediaType);
 
                 var legacyReference = await db.ProductImages.Where(item => item.Id == imageId)
                     .Select(item => item.StorageReference).SingleAsync();
+                var cleanBytes = await File.ReadAllBytesAsync(Path.Combine(storagePath, legacyReference));
+                var thumbnailBytes = await File.ReadAllBytesAsync(Path.Combine(storagePath, legacyReference + ".thumb"));
+                Assert.DoesNotContain("Exif\0\0", Encoding.Latin1.GetString(cleanBytes));
+                Assert.DoesNotContain("Exif\0\0", Encoding.Latin1.GetString(thumbnailBytes));
+                Assert.Equal(cleanBytes, await publicImage.Content.ReadAsByteArrayAsync());
+                var publishedApi = Environment.GetEnvironmentVariable("SHOPZA_PODMAN_PUBLISH_PATH");
+                if (!string.IsNullOrWhiteSpace(publishedApi))
+                    await PodmanUploadPersistence.VerifyAsync(publishedApi, storagePath, productId, imageId, cleanBytes);
                 await db.ProductImages.Where(item => item.Id == imageId)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ScanStatus, UploadScanStatus.Pending));
                 var vendorView = await service.GetVendorProductAsync(vendorUserId, productId, CancellationToken.None);
