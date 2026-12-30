@@ -1,8 +1,15 @@
-import { createServer } from '../../../apps/web/vendor/node_modules/vite/dist/node/index.js'
-import { chromium, expect } from '@playwright/test'
 import { resolve } from 'node:path'
 import { writeFile, unlink } from 'node:fs/promises'
 
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number)
+const hasWindowsTcpFix = nodeMajor >= 27 || (nodeMajor === 26 && nodeMinor >= 1) ||
+  (nodeMajor === 24 && nodeMinor >= 16)
+if (process.platform === 'win32' && !hasWindowsTcpFix) {
+  throw new Error('Use Node.js 24.16+ (24.x) or 26.1+ on Windows to avoid a libuv loopback crash.')
+}
+
+const { createServer } = await import('../../../apps/web/vendor/node_modules/vite/dist/node/index.js')
+const { chromium, expect } = await import('@playwright/test')
 const vendorRoot = resolve(import.meta.dirname, '../../../apps/web/vendor')
 const server = await createServer({
   root: vendorRoot,
