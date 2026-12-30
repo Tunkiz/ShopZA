@@ -32,6 +32,7 @@ Platform roles: Customer, Vendor, VendorStaff, Administrator, SuperAdministrator
 | Card data | Never stored or logged. Provider-hosted payment page, 3-D Secure; keeps ShopZA in the lowest PCI DSS scope |
 | Vendor documents | Stored outside any public path; reachable only through authorised endpoints or short-lived links; malware scan on upload; private by default |
 | Uploads | Validate type, size and content on the server; re-encode images; random storage names |
+| Customer review photos (proposed) | Same upload rules, plus: read the real file type from the bytes, strip location and camera data, cap the pixel size, malware scan before use, persistent backed-up storage outside any public path, serve only photos of approved reviews, delete uploaded photos that are never attached after 24 hours. Closes S10 for this feature ([reviews design](08-reviews-module.md), [upload safeguards](09-upload-safeguards.md)) |
 | Database | Least-privilege database users (the app cannot drop tables; migrations run as a separate user); not exposed to the internet; encrypted backups |
 | Logging | Structured logs with correlation ids. Never log passwords, card data, tokens or unnecessary personal information |
 | Backups | Encrypted, off-site, restore tested ([05](05-infrastructure-and-environments.md)) |
@@ -56,6 +57,7 @@ Platform roles: Customer, Vendor, VendorStaff, Administrator, SuperAdministrator
 | Duplicate or forged payment events | Signature verification, de-duplication, amount checks, reconciliation |
 | CSRF on cookie sessions | Anti-forgery tokens, SameSite, same-origin only |
 | Malicious uploads | Type and content validation, scanning, no execution from upload paths |
+| Fake, paid or abusive reviews (proposed) | Verified purchase only, one review per order line, moderation before display, customer and vendor reports, upload rate limits, audit of every moderation action |
 | Server compromise (self-managed host) | Hardened OS, firewall allowing only 80, 443 and restricted SSH (keys only), automatic security updates, no database exposure, intrusion monitoring, least-privilege deploy user |
 | Data loss | Off-site encrypted backups, tested restores |
 | Insider misuse | Audit logs, least privilege, no shared admin accounts |

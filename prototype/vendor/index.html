@@ -246,6 +246,15 @@ table.tb td.num{white-space:nowrap}
 .stk.low{border-color:var(--red)}
 .fld input[type=number]{max-width:200px}
 @media(max-width:700px){.hrs{grid-template-columns:70px 1fr 1fr}.hrs label{grid-column:1/-1}.stepper div{font-size:10.5px}}
+
+.stars{color:#b45309;letter-spacing:1px;white-space:nowrap}.stars i{font-style:normal;color:#d1d5db}
+.rvtile{width:72px;height:72px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:26px;border:1px solid var(--line);flex:none}
+.rvph{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 2px}
+.rvsum{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center}.rvsum .big{font-size:42px;font-weight:800;line-height:1}
+.rvbar{display:grid;grid-template-columns:34px 1fr 28px;gap:8px;align-items:center;font-size:12.5px;color:var(--mut);margin:3px 0}.rvbar i{display:block;height:8px;border-radius:6px;background:#e5e7eb;overflow:hidden}.rvbar i b{display:block;height:100%;background:#b45309}
+.rvcard{border-top:1px solid var(--line);padding:14px 0}.rvcard:first-child{border-top:0;padding-top:0}
+.rvq{background:#f6f7f9;border-radius:10px;padding:10px 12px;font-size:13.5px;margin:4px 0 10px;white-space:pre-wrap}
+@media(max-width:700px){.rvsum{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -269,6 +278,7 @@ const dstr = d => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
 const tstr = d => `${dstr(d)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const daysAgo = (n,h=10,m=0) => { const d = new Date(TODAY); d.setDate(d.getDate()-n); d.setHours(h,m,0,0); return d; };
 const IC = {
+  star:'<svg class="i" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.2 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>',
   wallet:'<svg class="i" viewBox="0 0 24 24"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M3 7V6a2 2 0 0 1 2-2h12"/><circle cx="16.5" cy="13.5" r="1.2"/></svg>',
   search:'<svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   home:'<svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg>',
@@ -361,9 +371,22 @@ function modal({title,body,confirm='Confirm',danger=false,onConfirm,reason=null,
 }
 function closeModal(){ $('#mw').classList.remove('show'); $('#mw').innerHTML=''; $('#ov').classList.remove('show'); $('.navs')&&$('.navs').classList.remove('show'); }
 function closeMenus(){ document.querySelectorAll('.menu.show').forEach(m=>m.classList.remove('show')); }
+document.addEventListener('change',e=>{ if(e.target.id==='rvprod'){ location.hash='#/reviews'+(e.target.value?'?p='+e.target.value:''); } });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closeModal(); closeMenus(); } if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('tr.click')){ e.preventDefault(); location.hash=e.target.dataset.href; } });
 $('#ov').addEventListener('click',closeModal);
 const parseHash=()=>{ const h=(location.hash||'#/dashboard').slice(1); const [p,q]=h.split('?'); return {path:p||'/dashboard',q:Object.fromEntries(new URLSearchParams(q||''))}; };
+
+/* ---- customer reviews of this vendor's products (read-only, proposal O18) ---- */
+const REVIEWS = [
+  {id:'RV-1031',pid:'P2',who:'Johan P.',stars:4,title:'Does what it says',text:'Battery lasts about three days. The strap feels cheap but the screen is bright and the app works well.',ph:[['⌚','#e0e7ff']],date:daysAgo(6,9,0),reported:true},
+  {id:'RV-1044',pid:'P1',who:'Naledi M.',stars:5,title:'Great sound for the price',text:'Comfortable for long calls and the battery easily lasts the week. Folds flat into the bag.',ph:[['🎧','#e5e7eb'],['🎧','#d1d5db']],date:daysAgo(4,18,20)},
+  {id:'RV-1036',pid:'P1',who:'Aisha M.',stars:3,title:'Okay, but the cable is short',text:'Sound is good. The charging cable that comes in the box is very short.',ph:[],date:daysAgo(8,12,0)},
+  {id:'RV-1029',pid:'P5',who:'Ravi G.',stars:5,title:'Works straight away',text:'Plugged in and Teams picked it up at once. Picture is sharp even in a dim room.',ph:[['📷','#f3f4f6']],date:daysAgo(10,15,30)},
+  {id:'RV-1021',pid:'P5',who:'Karen S.',stars:2,title:'Microphone is quiet',text:'Picture is fine but people say they can barely hear me. I had to raise the volume in settings.',ph:[],date:daysAgo(14,9,10)},
+  {id:'RV-1016',pid:'P2',who:'Lwazi D.',stars:5,title:'Good value',text:'Tracks my runs accurately and the heart-rate reading matches my chest strap.',ph:[['⌚','#c7d2fe'],['🏃','#e0e7ff'],['⌚','#e0e7ff']],date:daysAgo(19,7,45)}
+];
+const stars=n=>`<span class="stars" aria-label="${n} out of 5">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span>`;
+const pName=id=>(PRODUCTS.find(p=>p.id===id)||{}).n||id;
 const head=(t,p,acts='')=>`<div class="ph"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div><div class="acts">${acts}</div></div>`;
 const alertBox=(t,m,c='')=>`<div class="alert ${c}"><div>${IC.alert}</div><div><b>${t}</b>${m}</div></div>`;
 const crumbs=(a)=>`<div class="mut" style="font-size:12.5px;margin-bottom:8px">${a.map(x=>x[1]?`<a href="${x[1]}" style="color:var(--orange-d);font-weight:600">${x[0]}</a>`:x[0]).join(' › ')}</div>`;
@@ -388,7 +411,7 @@ document.addEventListener('input',e=>{ const k=e.target.dataset&&e.target.datase
 document.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.lf; if(k){ lst(k).f[e.target.dataset.name]=e.target.value; lst(k).page=1; listBody(k); } });
 
 /* ===== shell ===== */
-const NAV=[['Overview',[['dashboard','Dashboard','home']]],['Selling',[['orders','Orders','cart','orders'],['products','Products','box'],['inventory','Stock and prices','tag','low'],['stores','Stores','store']]],['Business',[['payouts','Payouts','wallet','paynote'],['account','Business and documents','cog']]]];
+const NAV=[['Overview',[['dashboard','Dashboard','home']]],['Selling',[['orders','Orders','cart','orders'],['products','Products','box'],['inventory','Stock and prices','tag','low'],['stores','Stores','store'],['reviews','Reviews','star']]],['Business',[['payouts','Payouts','wallet','paynote'],['account','Business and documents','cog']]]];
 const cnt=()=>({orders:ORDERS.filter(o=>o.status==='AwaitingVendorAcceptance').length,low:PRODUCTS.filter(p=>p.status==='Approved'&&p.stock.E<=5).length,paynote:payS()==='active'?0:1});
 function shell(inner,path){ const c=cnt(); const nav=gated()?`<h6>Your application</h6><a href="#/${state.app==='new'?'onboarding':'status'}" class="on">${IC.store}<span>${state.app==='new'?'Apply to sell':'Application status'}</span></a>`:NAV.map(([g,it])=>`<h6>${g}</h6>${it.map(([id,l,ic,ck])=>`<a href="#/${id}" class="${path==='/'+id||path.startsWith('/'+id+'/')?'on':''}">${IC[ic]}<span>${l}</span>${ck&&c[ck]?`<span class="badge">${c[ck]}</span>`:''}</a>`).join('')}`).join('');
  return `<header class="main"><div class="wrap"><button class="hbtn menubtn" data-act="nav.toggle" aria-label="Menu">${IC.menu}</button><a class="logo" href="#/dashboard">Shop<b>ZA</b><span class="envtag">VENDOR</span></a><div class="gsearch"></div>
@@ -495,6 +518,19 @@ const howPaid=()=>`<div class="box"><h3>How you are paid</h3><ol style="margin:0
 const payBanner=(onPage)=>{ const s=payS(); if(s==='active') return ''; const m={none:['Set up your payout account to start selling','Customers cannot buy your products until your payout account is verified, because each payment is split to your bank account at checkout.','red'],verifying:['We are verifying your payout account','Customers can buy from you once this is done. It usually takes a few minutes (example).',''],failed:['Your payout account could not be verified','Customers cannot buy your products until this is fixed.','red'],review:['Your new payout account is being checked','Payouts are on hold until the check is done. Customers can still buy from you.','']}[s]; return alertBox(m[0],m[1]+(onPage?'':' <a href="#/payouts" style="color:var(--orange-d);font-weight:700">Go to Payouts</a>'),m[2]); };
 const injectAfterHead=(h,x)=>h.replace('</div></div>','</div></div>'+x);
 const _dash=PAGES['/dashboard']; PAGES['/dashboard']=(q,a)=>injectAfterHead(_dash(q,a),payBanner());
+
+PAGES['/reviews']=(q)=>{
+  const n=REVIEWS.length, avg=REVIEWS.reduce((a,r)=>a+r.stars,0)/n, ph=REVIEWS.filter(r=>r.ph.length).length;
+  const f=q.p||'', rows=REVIEWS.filter(r=>!f||r.pid===f).sort((a,b)=>b.date-a.date);
+  const dist=[5,4,3,2,1].map(k=>[k,REVIEWS.filter(r=>r.stars===k).length]);
+  const prods=[...new Set(REVIEWS.map(r=>r.pid))];
+  return head('Reviews','What customers say about your products. Only customers who bought and received the product can review it.')+
+  alertBox('You cannot change or remove reviews','ShopZA checks every review and photo before it is shown. If a review is false, abusive or about a different product, use Report to ShopZA and explain why. An administrator will look at it.')+
+  `<div class="box"><div class="rvsum"><div><div class="big">${avg.toFixed(1)}</div>${stars(Math.round(avg))}<div class="mut" style="font-size:12.5px;margin-top:4px">${n} reviews · ${ph} with photos</div></div><div>${dist.map(([k,c])=>`<div class="rvbar"><span>${k} ★</span><i><b style="width:${c/n*100}%"></b></i><span>${c}</span></div>`).join('')}</div></div></div>`+
+  `<div class="box"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><b>Reviews of your products</b><span style="margin-left:auto"></span><label class="mut" style="font-size:13px">Product <select id="rvprod" aria-label="Filter by product" style="margin-left:6px"><option value="">All products</option>${prods.map(p=>`<option value="${p}" ${f===p?'selected':''}>${esc(pName(p))}</option>`).join('')}</select></label></div>`+
+  rows.map(r=>`<div class="rvcard"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${stars(r.stars)} <b>${esc(r.title)}</b>${r.reported?' <span class="pill o">Reported to ShopZA</span>':''}</div><div class="mut" style="font-size:12.5px;margin:2px 0 6px">${esc(r.who)} · verified purchase · ${dstr(r.date)} · ${esc(pName(r.pid))} · Store E</div><div>${esc(r.text)}</div>${r.ph.length?`<div class="rvph">${r.ph.map((p,i)=>`<div class="rvtile" style="background:${p[1]}" role="img" aria-label="Customer photo ${i+1}">${p[0]}</div>`).join('')}</div>`:''}<div style="margin-top:8px">${r.reported?'<span class="mut" style="font-size:12.5px">An administrator is looking at this review.</span>':`<button class="btn ghost sm" data-act="rev.report" data-id="${r.id}">Report to ShopZA</button>`}</div></div>`).join('')+`</div>`+
+  `<p class="mut" style="font-size:12.5px">Reviews of a product are shared by every store that sells it, so some may be about another store. Each review says which store the customer bought from; here you see only reviews of purchases from your stores.</p>`;
+};
 const _prod=PAGES['/products']; PAGES['/products']=(q,a)=>injectAfterHead(_prod(q,a),payS()==='active'?'':alertBox('Your products are hidden from customers','Approved products show to customers only after your payout account is verified. <a href="#/payouts" style="color:var(--orange-d);font-weight:700">Go to Payouts</a>'));
 PAGES['/payouts']=()=>{ const s=payS(), d=payd(); const acts=(s==='active'||s==='review')?'':`<a class="btn" href="#/payouts/setup">${s==='failed'?'Fix account details':'Set up payout account'}</a>`;
   let top='';
@@ -588,6 +624,7 @@ const A={
    modal({title:'Confirm with your two-step code',body:'<p style="margin-top:0">Enter the 6-digit code from your authenticator app to change your payout account.</p><label class="fld" id="pc-f"><span>Authentication code</span><input id="pcode" class="code" inputmode="numeric" maxlength="6" placeholder="000000"><em>Enter all 6 digits.</em></label>',confirm:'Change account',onConfirm:()=>{ const okc=/^\d{6}$/.test($('#pcode').value); $('#pc-f').classList.toggle('err',!okc); if(!okc) return false; done(); toast('Change sent for checking'); }}); },
  'pay.sim':(id)=>{ if(id==='ok'){ state.pay='active'; state.prevOk=false; toast('Payout account verified'); } else { state.pay='failed'; } save(); render(); },
  'set.view':(id)=>{ const x=VSET.find(y=>y.id===id); if(!x) return; modal({title:'Payout '+x.id,noFooter:true,body:`<p class="mut" style="margin-top:0">${tstr(x.t)} · ${x.status==='Settled'?'Paid':'On its way'}</p><table class="tb" style="width:100%"><thead><tr><th>Order</th><th class="num">Item sales</th><th class="num">Commission</th><th class="num">You get</th></tr></thead><tbody>${x.lines.map(l=>`<tr><td><b>${l[0]}</b></td><td class="num">${R(l[1])}</td><td class="num">${R(Math.round(l[1]*x.rate)/100)}</td><td class="num">${R(l[1]-Math.round(l[1]*x.rate)/100)}</td></tr>`).join('')}${x.ref?`<tr><td>Refund taken back</td><td></td><td></td><td class="num">− ${R(x.ref)}</td></tr>`:''}<tr><td><b>Paid to you</b></td><td></td><td></td><td class="num"><b>${R(x.net)}</b></td></tr></tbody></table>`}); },
+ 'rev.report':(id)=>{ const r=REVIEWS.find(x=>x.id===id); modal({title:'Report this review to ShopZA',body:`<p style="margin-top:0"><b>${esc(r.title)}</b> by ${esc(r.who)}. ShopZA will check it again. The review stays visible while an administrator looks at it.</p><label class="fld"><span>What is wrong with it?</span><select id="rvwhy"><option>It is about a different product</option><option>It is false or I can prove it is wrong</option><option>It contains personal details</option><option>It is abusive</option><option>I do not think this customer bought from us</option></select></label>`,reason:{label:'Tell the administrator more',ph:'For example: the order number, or why the review is wrong.'},confirm:'Send report',onConfirm:()=>{ r.reported=true; toast('Report sent. An administrator will look at it'); render(); }}); },
  'modal.close':()=>closeModal(),'toast':(id)=>toast(id),
  'nav.toggle':()=>{ $('.navs').classList.toggle('show'); $('#ov').classList.toggle('show'); },
  'menu.user':()=>{ const m=$('#muser'); const o=m.classList.contains('show'); closeMenus(); if(!o) m.classList.add('show'); },

@@ -39,7 +39,8 @@ public sealed record VendorDocumentSummary(
     string FileName,
     string VerificationStatus,
     DateTimeOffset SubmittedAt,
-    string? ReviewNote);
+    string? ReviewNote,
+    string ScanStatus);
 
 public sealed record VendorApplicationResponse(
     Guid Id,

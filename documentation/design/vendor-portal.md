@@ -62,6 +62,15 @@ The product form has a "Parcel for delivery" box: weight packed (kg), packed len
 - An approved product with no parcel details shows a "Parcel details needed" label on the list, and the product page and list explain that customers can collect it but not have it delivered. A "Collection only" product shows a plain "Collection only" label.
 - Prototype data: most products have parcel details; "Power bank" and "HDMI cable" do not, to show the state.
 
+## 4b. Reviews of your products (approved 22 December 2026, D35)
+
+A read-only **Reviews** page in the Selling menu.
+
+- Summary: average rating, number of reviews, how many have photos, and a bar for each star level.
+- A list of reviews of purchases from the vendor's stores, with a product filter, customer first name and initial, "verified purchase", date, text and photos.
+- A notice says vendors cannot change or remove reviews. **Report to ShopZA** opens a form with a reason and a required explanation. The review stays visible and shows "Reported to ShopZA" while an administrator looks at it.
+- No replies to reviews in the first release.
+
 ## 5. Not designed yet
 
 Downloadable payout statements, vendor returns handling, vendor user management (more than one login per business), reports, and a notification centre for vendors.

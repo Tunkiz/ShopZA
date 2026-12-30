@@ -223,6 +223,14 @@ table.tb td.num{white-space:nowrap}
 .qrbox .tx{flex:1;min-width:180px;font-size:13px}.keybox{font-family:ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;border-radius:8px;padding:8px 10px;letter-spacing:1.5px;margin-top:6px;word-break:break-all}
 .rcodes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 12px;padding:14px;background:#f7f7f8;border:1px dashed #cbd5e1;border-radius:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;letter-spacing:1px}
 .fld .chk{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--ink);font-weight:500}.fld .chk input{width:auto;margin-top:3px;accent-color:var(--orange)}
+
+.rvtile{width:72px;height:72px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:26px;border:1px solid var(--line);flex:none}
+.rvph{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.rvph .rvtile{position:relative}.rvph .rvtile small{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:10px;color:var(--mut)}
+.stars{color:#b45309;letter-spacing:1px;white-space:nowrap}.stars i{font-style:normal;color:#d1d5db}
+.rvq{background:var(--bg,#f6f7f9);border-radius:10px;padding:10px 12px;font-size:13.5px;margin:4px 0 10px;white-space:pre-wrap}
+.chk-ok,.chk-no{font-size:13px;display:flex;gap:6px;align-items:flex-start;margin:3px 0}.chk-ok b{color:var(--green)}.chk-no b{color:var(--red)}
+@media(max-width:700px){.modal .mf.rvf{flex-direction:column-reverse}.modal .mf.rvf .btn{width:100%}}
 </style>
 </head>
 <body>
@@ -246,6 +254,7 @@ const dstr = d => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
 const tstr = d => `${dstr(d)}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const daysAgo = (n,h=10,m=0) => { const d = new Date(TODAY); d.setDate(d.getDate()-n); d.setHours(h,m,0,0); return d; };
 const IC = {
+  star:'<svg class="i" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.2 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>',
   search:'<svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   home:'<svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg>',
   users:'<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 20a6 6 0 0 0-2.5-4.9"/></svg>',
@@ -504,6 +513,26 @@ const state = store.get('state',{in:false,stage:'login',role:'Administrator',me:
 const save = () => store.set('state',state);
 const can = a => !SUPER_ONLY.includes(a) || state.role==='SuperAdministrator';
 const SUPER_ONLY = ['commission.edit','admins.manage','settlement.hold','settings.edit'];
+
+/* ---- customer reviews (moderation queue, proposal O18) ---- */
+const REVIEWS = (()=>{
+  const o=i=>ORDERS[i%ORDERS.length].id;
+  return [
+  {id:'RV-1041',pid:'P1',store:'A',cust:'C1',order:o(3),stars:5,title:'Comfortable from day one',text:'Wore them for a full day of walking and no blisters. The sole is firm but not hard. Arrived two days after I ordered.',ph:[['👟','#f3f4f6'],['👟','#e5e7eb']],sub:daysAgo(0,8,40),status:'Pending',reports:[],checks:{words:true,contact:true,dup:true}},
+  {id:'RV-1040',pid:'P2',store:'B',cust:'C5',order:o(5),stars:2,title:'Stopped working',text:'Left ear stopped working after a week. Store B says to call 011 555 0192 to arrange a return, please call me on 082 555 1234 if you want details.',ph:[['🎧','#e5e7eb']],sub:daysAgo(0,7,5),status:'Pending',reports:[],checks:{words:true,contact:false,dup:true}},
+  {id:'RV-1039',pid:'P3',store:'C',cust:'C3',order:o(8),stars:4,title:'Looks like the photos',text:'Good quality stitching. The strap is a bit short for me. Photo shows me wearing it at my cousin\'s wedding.',ph:[['👜','#fde7ee'],['🙂','#fef3c7']],sub:daysAgo(1,16,12),status:'Pending',reports:[],checks:{words:true,contact:true,dup:true},faceNote:'Photo 2 shows a person\'s face.'},
+  {id:'RV-1038',pid:'P4',store:'D',cust:'C7',order:o(11),stars:1,title:'Terrible shop, scammers',text:'Total scam, the owner is a thief and should be in jail. Do not buy from these people!!!',ph:[],sub:daysAgo(2,12,30),status:'Pending',reports:[],checks:{words:false,contact:true,dup:true}},
+  {id:'RV-1031',pid:'P5',store:'E',cust:'C2',order:o(14),stars:4,title:'Does what it says',text:'Battery lasts about three days. The strap feels cheap but the screen is bright and the app works well.',ph:[['⌚','#e0e7ff']],sub:daysAgo(6,9,0),status:'Approved',reports:[{by:'Vendor',store:'E',reason:'The review describes a different model from the one we sold.',date:daysAgo(1,11,5)}],checks:{words:true,contact:true,dup:true}},
+  {id:'RV-1027',pid:'P1',store:'H',cust:'C9',order:o(17),stars:5,title:'Perfect fit',text:'True to size and the colour is exactly as shown. Would buy again.',ph:[],sub:daysAgo(9,14,0),status:'Approved',reports:[],checks:{words:true,contact:true,dup:true}},
+  {id:'RV-1022',pid:'P2',store:'F',cust:'C8',order:o(20),stars:3,title:'Okay for the price',text:'Sound is fine, bass is weak. Delivery took four days.',ph:[],sub:daysAgo(12,10,0),status:'Approved',reports:[],checks:{words:true,contact:true,dup:true}},
+  {id:'RV-1019',pid:'P4',store:'B',cust:'C10',order:o(23),stars:1,title:'Awful',text:'Call me on 071 555 0100 and I will tell you what happened.',ph:[],sub:daysAgo(15,10,0),status:'Rejected',reason:'Personal contact details',msg:'Please remove the phone number from your review and submit it again. We do not publish contact details.',reports:[],checks:{words:true,contact:false,dup:true}},
+  {id:'RV-1015',pid:'P5',store:'A',cust:'C4',order:o(26),stars:5,title:'Great',text:'Great product, great seller.',ph:[],sub:daysAgo(18,10,0),status:'Hidden',reason:'Posted by someone paid by the store (confirmed with the customer)',reports:[{by:'Customer',store:'A',reason:'This looks like a fake review.',date:daysAgo(17,9,0)}],checks:{words:true,contact:true,dup:false}}
+  ];
+})();
+const REV_STATES=['Pending','Approved','Rejected','Hidden'];
+const stars=n=>`<span class="stars" aria-label="${n} out of 5">${'★'.repeat(n)}<i>${'★'.repeat(5-n)}</i></span>`;
+const pName=id=>(PRODUCTS.find(p=>p.id===id)||{}).n||id;
+const firstName=id=>{ const n=custName(id).split(' '); return n[0]+' '+n[n.length-1][0]+'.'; };
 const audit = (act,target,reason) => { AUDIT.unshift({t:new Date(),who:ME().name,act,target,reason:reason||''}); };
 /* ===== UI framework ===== */
 const root = $('#root');
@@ -558,7 +587,7 @@ document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.ta
 /* ===== shell ===== */
 const NAV = [
   ['Overview',[['dashboard','Dashboard','home']]],
-  ['Marketplace',[['vendors','Vendors','users','vendors'],['stores','Stores','store','stores'],['products','Products','box','products'],['categories','Categories','tag'],['product-groups','Product groups','link']]],
+  ['Marketplace',[['vendors','Vendors','users','vendors'],['stores','Stores','store','stores'],['products','Products','box','products'],['categories','Categories','tag'],['product-groups','Product groups','link'],['reviews','Reviews','star','reviews']]],
   ['Sales',[['orders','Orders','cart'],['payments','Payments','card'],['refunds','Refunds','undo','refunds'],['deliveries','Deliveries','truck','deliveries'],['disputes','Disputes','scale','disputes'],['customers','Customers','users']]],
   ['Finance',[['commissions','Commissions','percent'],['settlements','Settlements','wallet'],['reports','Reports','chart']]],
   ['System',[['settings','Settings','cog']]]
@@ -570,7 +599,8 @@ function counts(){
     products:LISTINGS.filter(l=>l.status==='Pending approval').length,
     refunds:REFUNDS.filter(r=>r.status==='Pending').length,
     deliveries:DELIVS().filter(d=>d.status==='Failed').length,
-    disputes:DISPUTES.filter(d=>d.status==='Open').length
+    disputes:DISPUTES.filter(d=>d.status==='Open').length,
+    reviews:REVIEWS.filter(r=>r.status==='Pending'||(r.status==='Approved'&&r.reports.length)).length
   };
 }
 function attention(){
@@ -731,6 +761,24 @@ PAGES['/deliveries'] = (q) => { if(q.f) lst('deliveries').f.status=q.f;
 PAGES['/disputes'] = (q) => { if(q.f) lst('disputes').f.status=q.f;
   return head('Disputes','Customer complaints about an order. Decide an outcome and record why.')+listHTML({key:'disputes',rows:()=>DISPUTES,search:{ph:'Search disputes',fn:d=>d.id+' '+d.order+' '+custName(d.cust)+' '+d.type},filters:[{name:'status',label:'Status',options:['Open','Resolved'],fn:d=>d.status}],
    cols:[{h:'Dispute',r:d=>`<b>${d.id}</b><div class="mut" style="font-size:12px">Opened ${dstr(d.opened)}</div>`},{h:'Order',r:d=>`<a href="#/orders/${d.order}" style="color:var(--orange-d);font-weight:600">${d.order}</a>`},{h:'Customer',r:d=>esc(custName(d.cust))},{h:'Store',r:d=>sName(d.store)},{h:'Issue',r:d=>d.type},{h:'Amount',cls:'num',r:d=>R(d.amount)},{h:'Status',r:d=>plain(d.status,['Resolved'],[])+(d.outcome?`<div class="mut" style="font-size:11.5px">${d.outcome}</div>`:'')},{h:'',cls:'num',r:d=>`<button class="btn sm ${d.status==='Open'?'':'ghost'}" data-act="disp.open" data-id="${d.id}">${d.status==='Open'?'Review':'View'}</button>`}]});
+};
+
+PAGES['/reviews'] = (q) => { if(q.f) lst('reviews').f.status=q.f;
+  const wait=REVIEWS.filter(r=>r.status==='Pending').length, rep=REVIEWS.filter(r=>r.status==='Approved'&&r.reports.length).length;
+  return head('Reviews','Customers can review only what they have bought and received. Check each review and its photos before it is shown on the product page.')+
+  (wait?alertBox(`${wait} review${wait>1?'s are':' is'} waiting`,'Reviews are shown to customers only after you approve them. Check the text and every photo.'):'')+
+  (rep?alertBox(`${rep} published review${rep>1?'s have':' has'} been reported`,'A vendor or customer asked for a second look. Open it to keep it or hide it.','red'):'')+
+  listHTML({key:'reviews',rows:()=>REVIEWS,search:{ph:'Search product, customer or order',fn:r=>r.id+' '+pName(r.pid)+' '+custName(r.cust)+' '+r.order+' '+r.title},
+   filters:[{name:'status',label:'Status',options:['Pending','Approved','Rejected','Hidden'],fn:r=>r.status},{name:'rep',label:'Reports',options:['Reported'],fn:r=>r.reports.length?'Reported':''}],
+   href:null,
+   cols:[{h:'Review',r:r=>`<button class="lnk" data-act="rev.open" data-id="${r.id}" style="all:unset;cursor:pointer;color:var(--ink)"><b>${stars(r.stars)}</b> <span style="font-weight:600">${esc(r.title)}</span><div class="mut" style="font-size:12px;max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.text)}</div></button>`},
+   {h:'Photos',cls:'num',r:r=>r.ph.length?`📷 ${r.ph.length}`:'<span class="mut">None</span>'},
+   {h:'Product',r:r=>`${esc(pName(r.pid))}<div class="mut" style="font-size:12px">${sName(r.store)}</div>`},
+   {h:'Customer',r:r=>`${esc(firstName(r.cust))}<div class="mut" style="font-size:12px"><a href="#/orders/${r.order}" style="color:var(--orange-d);font-weight:600">${r.order}</a> · verified purchase</div>`},
+   {h:'Sent',r:r=>tstr(r.sub)},
+   {h:'Status',r:r=>plain(r.status,['Approved'],['Rejected','Hidden'])+(r.reports.length?` <span class="pill closed">${r.reports.length} report${r.reports.length>1?'s':''}</span>`:'')},
+   {h:'',r:r=>`<button class="btn ghost sm" data-act="rev.open" data-id="${r.id}">${r.status==='Pending'?'Check':'Open'}</button>`}],
+   empty:{e:'⭐',t:'No reviews here',p:'Reviews appear once customers send them from a delivered order.'},size:8});
 };
 PAGES['/customers'] = (q) => { if(q.q) lst('customers').q=q.q;
   return head('Customers','Read-only view of registered customers.')+listHTML({key:'customers',rows:()=>CUSTOMERS,search:{ph:'Search name or email',fn:c=>c.name+' '+c.email},filters:[{name:'s',label:'Status',options:['Active','Suspended'],fn:c=>c.status}],
@@ -902,6 +950,26 @@ const A = {
    modal({title:'Issue a refund',body:`<label class="fld"><span>Vendor order</span><select id="rsel">${eligible.map(({v})=>`<option value="${v.id}">${v.id} · ${sName(v.store)} · ${R(voTotal(v))}</option>`).join('')}</select><small>One vendor order is refunded on its own. The other stores in the order are not affected.</small></label>`,reason:{label:'Reason for the refund'},confirm:'Start refund',danger:true,onConfirm:(r)=>{ const v=eligible.find(e=>e.v.id===$('#rsel').value).v; const o=eligible.find(e=>e.v===v).o; v.status='RefundPending'; v.history.push({t:new Date(TODAY),s:'RefundPending',by:ME().name,r}); REFUNDS.unshift({id:'RF-'+v.id.replace('SZ-',''),order:o.id,vo:v.id,store:v.store,amount:voTotal(v),status:'Pending',reason:r,created:new Date(TODAY)}); audit('Started refund',v.id+' '+R(voTotal(v)),r); toast('Refund started. Waiting for the payment provider'); render(); }}); },
  'refund.confirm':(id)=>{ const r=REFUNDS.find(x=>x.id===id); r.status='Completed'; const v=ORDERS.flatMap(o=>o.vos).find(x=>x.id===r.vo); v.status='Refunded'; v.history.push({t:new Date(TODAY),s:'Refunded',by:'System',r:'Provider confirmed the refund'}); toast('Refund completed'); render(); },
  'deliv.retry':(id)=>{ const v=ORDERS.flatMap(o=>o.vos).find(x=>x.id===id); modal({title:'Re-attempt delivery?',body:`<p style="margin-top:0">A new courier booking is made for ${v.id}. The customer is told.</p>`,confirm:'Re-attempt',onConfirm:()=>{ v.status='OutForDelivery'; v.history.push({t:new Date(TODAY),s:'OutForDelivery',by:ME().name,r:'Delivery re-attempted'}); audit('Re-attempted delivery',v.id,''); toast('Delivery re-booked'); render(); }}); },
+ 'rev.open':(id)=>{ const r=REVIEWS.find(x=>x.id===id), pend=r.status==='Pending', live=r.status==='Approved';
+   const chk=(ok,t)=>`<div class="${ok?'chk-ok':'chk-no'}"><b>${ok?'✓':'✕'}</b><span>${t}</span></div>`;
+   const photos=r.ph.length?`<div class="rvph">${r.ph.map((p,i)=>`<div class="rvtile" style="background:${p[1]}">${p[0]}<small>Photo ${i+1}</small></div>`).join('')}</div>`:'<p class="mut" style="margin:4px 0 10px">No photos.</p>';
+   const reps=r.reports.length?`<h4 style="margin:12px 0 4px">Reports</h4>${r.reports.map(x=>`<div class="rvq"><b>${x.by==='Vendor'?sName(x.store)+' (vendor)':'A customer'}</b> · ${dstr(x.date)}\n${esc(x.reason)}</div>`).join('')}`:'';
+   const body=`<dl class="dl" style="grid-template-columns:110px 1fr"><dt>Product</dt><dd>${esc(pName(r.pid))}</dd><dt>Bought from</dt><dd>${sName(r.store)}</dd><dt>Customer</dt><dd>${esc(custName(r.cust))} <span class="mut">(shown as ${esc(firstName(r.cust))})</span></dd><dt>Order</dt><dd><a href="#/orders/${r.order}" style="color:var(--orange-d);font-weight:600">${r.order}</a> · delivered</dd><dt>Status</dt><dd>${plain(r.status,['Approved'],['Rejected','Hidden'])}${r.reason&&!pend?` <span class="mut">${esc(r.reason)}</span>`:''}</dd></dl>
+   <div>${stars(r.stars)} <b>${esc(r.title)}</b></div><div class="rvq">${esc(r.text)}</div>${photos}${r.faceNote?alertBox('Check the photos',r.faceNote+' You can approve the text and leave the photos out.'):''}
+   <h4 style="margin:12px 0 4px">Checks</h4>${chk(r.checks.contact,r.checks.contact?'No phone number, email or link found':'Contains a phone number or email address')}${chk(r.checks.words,r.checks.words?'No blocked words found':'Contains insulting or accusing language')}${chk(r.checks.dup,r.checks.dup?'Not a copy of another review':'Looks like a copy of another review')}${chk(true,'Photos are re-saved without location data before they are shown')}${reps}
+   ${pend?`<label class="fld"><span>If you reject: what should the customer change?</span><select id="rvcat"><option>Personal contact details</option><option>Insulting or accusing language</option><option>About the delivery or shop, not the product</option><option>Photo is not of the product</option><option>Photo shows other people</option><option>Other</option></select></label>`:''}`;
+   if(pend){
+     modal({title:r.id+' · check this review',body,noFooter:true});
+     $('#mw .mb').insertAdjacentHTML('beforeend',`<div class="mf rvf" style="padding:14px 0 0;margin-top:8px;flex-wrap:wrap"><button class="btn ghost" data-act="modal.close">Close</button><button class="btn ghost" data-act="rev.reject" data-id="${r.id}">Reject</button>${r.ph.length?`<button class="btn ghost" data-act="rev.text" data-id="${r.id}">Approve text only</button>`:''}<button class="btn" data-act="rev.approve" data-id="${r.id}">Approve${r.ph.length?' with photos':''}</button></div>`);
+   } else if(live){
+     modal({title:r.id+' · published review',body,noFooter:true});
+     $('#mw .mb').insertAdjacentHTML('beforeend',`<div class="mf rvf" style="padding:14px 0 0;margin-top:8px"><button class="btn ghost" data-act="modal.close">Close</button><button class="btn dark" data-act="rev.hide" data-id="${r.id}">Hide from customers</button></div>`);
+   } else modal({title:r.id+' · '+r.status.toLowerCase()+' review',body,cancel:'Close',confirm:r.status==='Hidden'?'Show again':'Close',onConfirm:()=>{ if(r.status==='Hidden'){ r.status='Approved'; audit('Showed review again',r.id+' · '+pName(r.pid),'Reinstated'); toast('Review is visible again'); render(); } }});
+ },
+ 'rev.approve':(id)=>{ const r=REVIEWS.find(x=>x.id===id); closeModal(); r.status='Approved'; audit('Approved review',r.id+' · '+pName(r.pid)+(r.ph.length?' · '+r.ph.length+' photos':''),''); toast('Approved. It is now on the product page'); render(); },
+ 'rev.text':(id)=>{ const r=REVIEWS.find(x=>x.id===id); closeModal(); modal({title:'Approve the text only?',body:`<p style="margin-top:0">The review will be shown without its ${r.ph.length} photo${r.ph.length>1?'s':''}. The customer is told the photos were not published and why.</p>`,reason:{label:'Why were the photos left out?'},confirm:'Approve text only',onConfirm:(re)=>{ const n=r.ph.length; r.ph=[]; r.status='Approved'; audit('Approved review text only',r.id+' · '+n+' photos removed',re); toast('Approved without photos'); render(); }}); },
+ 'rev.reject':(id)=>{ const r=REVIEWS.find(x=>x.id===id), cat=($('#rvcat')||{}).value||'Other'; closeModal(); modal({title:'Reject this review',body:`<p style="margin-top:0">Reason: <b>${esc(cat)}</b>. The customer sees your message and can change the review and send it again.</p>`,reason:{label:'Message to the customer',ph:'For example: Please remove the phone number and send it again.'},confirm:'Reject review',danger:true,onConfirm:(re)=>{ r.status='Rejected'; r.reason=cat; r.msg=re; audit('Rejected review',r.id+' · '+cat,re); toast('Rejected. The customer has been told why'); render(); }}); },
+ 'rev.hide':(id)=>{ const r=REVIEWS.find(x=>x.id===id); closeModal(); modal({title:'Hide this review?',body:`<p style="margin-top:0">It disappears from the product page and from the rating average. The customer is not told, and you can show it again later.</p>`,reason:{label:'Reason for hiding'},confirm:'Hide review',danger:true,onConfirm:(re)=>{ r.status='Hidden'; r.reason=re; audit('Hid review',r.id+' · '+pName(r.pid),re); toast('Hidden from customers'); render(); }}); },
  'disp.open':(id)=>{ const d=DISPUTES.find(x=>x.id===id); const open=d.status==='Open';
    modal({title:d.id+' · '+d.type,body:`<dl class="dl" style="grid-template-columns:100px 1fr"><dt>Order</dt><dd><a href="#/orders/${d.order}" style="color:var(--orange-d);font-weight:600">${d.order}</a></dd><dt>Customer</dt><dd>${esc(custName(d.cust))}</dd><dt>Store</dt><dd>${sName(d.store)}</dd><dt>Amount</dt><dd>${R(d.amount)}</dd><dt>What happened</dt><dd>${esc(d.note)}</dd>${open?'':`<dt>Outcome</dt><dd>${d.outcome}</dd>`}</dl>${open?`<label class="fld"><span>Outcome</span><select id="dout"><option>Refund customer</option><option>Replace item</option><option>Reject complaint</option></select></label>`:''}`,reason:open?{label:'Reason for the decision'}:null,confirm:'Resolve dispute',noFooter:!open,onConfirm:(r)=>{ d.status='Resolved'; d.outcome=$('#dout').value; d.resolved=new Date(TODAY); audit('Resolved dispute',d.id+': '+d.outcome,r); toast('Dispute resolved'); render(); }}); },
  'rule.edit':(id)=>{ if(needSuper('commission.edit')) return; const r=RULES[id]; modal({title:'Change rate for '+r.scope,body:`<label class="fld" id="rt"><span>New rate (%)</span><input id="rate" type="number" min="0" max="50" step="0.5" value="${r.rate}"><em>Enter a rate from 0 to 50.</em></label><p class="mut" style="font-size:12.5px;margin:0">Applies to new orders only.</p>`,reason:{label:'Reason for the change'},confirm:'Save new rate',onConfirm:(re)=>{ const v=Number($('#rate').value); if(isNaN(v)||v<0||v>50){ $('#rt').classList.add('err'); return false; } audit('Changed commission rule',r.scope+': '+r.rate+'% to '+v+'%',re); r.rate=v; toast('Rate saved'); render(); }}); },

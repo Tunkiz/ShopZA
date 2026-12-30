@@ -31,12 +31,20 @@ using ShopZa.Infrastructure.Inventory;
 using ShopZa.Infrastructure.Orders;
 using ShopZa.Infrastructure.Persistence;
 using ShopZa.Infrastructure.Shopping;
+using ShopZa.Infrastructure.Uploads;
 using ShopZa.Infrastructure.Vendors;
 
 var bootstrapCommand = args.Length > 0 && args[0] == "bootstrap-admin";
+var migrateUploadsCommand = args.Length > 0 && args[0] == "migrate-uploads";
 if (bootstrapCommand && (args.Length != 1 || Console.IsInputRedirected || Console.IsOutputRedirected))
 {
     Console.Error.WriteLine("Administrator setup requires an interactive terminal and no additional arguments.");
+    Environment.ExitCode = 1;
+    return;
+}
+if (migrateUploadsCommand && args.Length != 1)
+{
+    Console.Error.WriteLine("The migrate-uploads command takes no additional arguments.");
     Environment.ExitCode = 1;
     return;
 }
@@ -337,6 +345,18 @@ builder.Services.AddScoped<IStockReservationService, StockReservationService>();
 builder.Services.AddScoped<IVendorRegistrationService, VendorRegistrationService>();
 builder.Services.AddScoped<IVendorOnboardingIdentity, VendorOnboardingIdentity>();
 builder.Services.AddScoped<IVendorOnboardingService, VendorOnboardingService>();
+builder.Services.AddSingleton<IUploadScanner, ClamAvUploadScanner>();
+builder.Services.AddSingleton<IImageProcessor, SkiaSharpImageProcessor>();
+builder.Services.AddSingleton<IFileStore, LocalFileStore>();
+builder.Services.AddSingleton<UploadContentProcessor>();
+builder.Services.AddScoped<LegacyUploadMigration>();
+builder.Services.AddScoped<UploadRateLimiter>();
+builder.Services.AddScoped<PendingUploadQueue>();
+builder.Services.AddScoped<PendingUploadProcessor>();
+builder.Services.AddScoped<PendingUploadCleanup>();
+builder.Services.AddSingleton<QuarantineStorage>();
+builder.Services.AddHostedService<ShopZa.Api.Uploads.PendingUploadWorker>();
+builder.Services.AddScoped<ShopZa.Api.Filters.UploadRateLimitFilter>();
 builder.Services.AddSingleton<VendorDocumentStorage>();
 builder.Services.AddScoped<ICatalogueService, CatalogueService>();
 builder.Services.AddScoped<IVendorOrderService, VendorOrderService>();
@@ -430,6 +450,19 @@ if (bootstrapCommand)
     catch (InvalidOperationException exception)
     {
         Console.Error.WriteLine(exception.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
+if (migrateUploadsCommand)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var unresolved = await scope.ServiceProvider.GetRequiredService<LegacyUploadMigration>()
+        .RunAsync(CancellationToken.None);
+    if (unresolved > 0)
+    {
+        Console.Error.WriteLine($"Upload migration finished with {unresolved} unresolved files.");
         Environment.ExitCode = 1;
     }
     return;

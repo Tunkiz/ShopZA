@@ -1,3 +1,5 @@
+using ShopZa.Infrastructure.Uploads;
+
 namespace ShopZa.Infrastructure.Persistence;
 
 public sealed class VendorDocument
@@ -8,6 +10,7 @@ public sealed class VendorDocument
     public required string StorageReference { get; set; }
     public required string FileName { get; set; }
     public required string ContentType { get; set; }
+    public string ScanStatus { get; set; } = UploadScanStatus.Pending;
     public long SizeBytes { get; set; }
     public required string VerificationStatus { get; set; }
     public DateTimeOffset SubmittedAt { get; set; }

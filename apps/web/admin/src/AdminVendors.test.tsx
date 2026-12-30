@@ -22,7 +22,12 @@ it('loads vendor review details and keeps approval blocked until required docume
     contactPerson: summary.contactPerson, email: summary.email, phoneNumber: '+27115550100',
     businessAddress: null, city: 'Johannesburg', province: 'Gauteng', status: 'Submitted',
     verificationStatus: 'Pending', agreementVersion: 'agreement-v1', agreementAcceptedAt: null,
-    submittedAt: summary.submittedAt, reviewedAt: null, reviewReason: null, documents: [], stores: [],
+    submittedAt: summary.submittedAt, reviewedAt: null, reviewReason: null,
+    documents: ['BusinessRegistration', 'BankConfirmation', 'AuthorizedPersonId'].map((documentType, index) => ({
+      id: `550e8400-e29b-41d4-a716-44665544000${index + 1}`,
+      documentType, fileName: `${documentType}.pdf`, verificationStatus: 'Verified',
+      submittedAt: '2026-12-20T10:00:00Z', reviewNote: null, scanStatus: index === 0 ? 'Pending' : 'Clean',
+    })), stores: [],
   }
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url.endsWith('/api/v1/admin/auth/session')) return new Response(null, { status: 204 })
@@ -35,5 +40,7 @@ it('loads vendor review details and keeps approval blocked until required docume
 
   expect(await screen.findByRole('heading', { name: 'Test Foods' })).toBeTruthy()
   expect(screen.getByText('2026/123456/07')).toBeTruthy()
+  expect(screen.getByText('BusinessRegistration.pdf · Safety check pending')).toBeTruthy()
+  expect(screen.getAllByRole('link', { name: 'Open privately' })).toHaveLength(2)
   expect(screen.getByRole('button', { name: 'Approve vendor' }).hasAttribute('disabled')).toBe(true)
 })

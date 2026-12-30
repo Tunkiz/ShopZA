@@ -23,7 +23,7 @@ Use this before starting implementation (section A), before loading real data (B
 | A15 | UI rule recorded: the UI always uses the approved prototype | Done | ADR-0013 |
 | A16 | Prototype gaps listed and scheduled before their phases. Every gap now has a design ([design system section 11](../design/design-system.md#11-gaps-to-design-before-they-are-built)); only payout statements, vendor returns, vendor team members and vendor reports are not designed | Done, 18 Dec 2026 (listing and designs approved, D14) | [ADR-0013](../decisions/0013-prototype-is-the-ui-reference.md), [design system](../design/design-system.md#67-states-every-screen-must-show) |
 | A17 | Design system documented and design tokens extracted from the prototype | Done | [design system](../design/design-system.md), [tokens](../../packages/design-tokens/tokens.css) |
-| A18 | Owner decision on brand-colour contrast (O14) | Decided D31 (darker orange). Prototypes changed, awaiting owner approval; then update design tokens and apps | [design system section 12](../design/design-system.md) |
+| A18 | Owner decision on brand-colour contrast (O14) | Decided D31 and prototypes approved D36 (26 Dec 2026). Design tokens and apps still to change to the darker orange | [design system section 12](../design/design-system.md) |
 | A19 | Owner approves the admin portal prototype | Done, 18 Dec 2026 | [Admin portal design](../design/admin-portal.md) |
 | A20 | Owner confirms what an Administrator and a SuperAdministrator may do | Done, 18 Dec 2026 (D13) | [Admin portal design, section 4](../design/admin-portal.md#4-roles-and-permissions-approved) |
 | A21 | Owner reviews and approves the vendor portal and customer screens prototypes (and the new components in design system 6.9) | Done, 18 Dec 2026 (D14) | [Vendor portal design](../design/vendor-portal.md), [Customer screens design](../design/customer-screens.md) |
@@ -57,7 +57,7 @@ Details, causes and fixes are in the [security review](security-review-2026-12-2
 | S7 | Customer password rules aligned with the admin design, with a leaked-password check | Before public launch |
 | S8 | `AllowedHosts` set to the real host names | Before first deployment |
 | S9 | Template `WeatherForecastController` removed | Next change |
-| S10 | Upload scanning, image re-encoding, persistent storage and backup | Before public launch |
+| S10 | Upload scanning, image re-encoding, persistent storage and backup. [09 Upload safeguards](../architecture/09-upload-safeguards.md) remains open: deploy and run the legacy-file migration, verify backup and restore, and finish acceptance tests | Before public launch, and before the Reviews module |
 | S11 | Docker base images pinned | Phase 11 |
 | S12 | Object-level access review of vendor and catalogue services, and NuGet vulnerability check | Before public launch |
 

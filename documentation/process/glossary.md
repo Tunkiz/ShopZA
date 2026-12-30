@@ -18,6 +18,7 @@
 | Parent order | The customer's whole purchase from one checkout |
 | PAIA | Promotion of Access to Information Act |
 | POPIA | Protection of Personal Information Act |
+| Verified purchase | A review label meaning the customer bought and received the product through ShopZA |
 | Product group | One canonical product, so listings from different stores can be compared |
 | Product (listing) | One store's offer of a product, with its own price and stock |
 | Quote (delivery) | A time-limited delivery price from a provider |

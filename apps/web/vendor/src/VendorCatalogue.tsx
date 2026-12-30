@@ -45,10 +45,17 @@ export function VendorCatalogue({ onSignOut, onMfaSetup, pending, signOutError }
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [reload, setReload] = useState(0)
+  const hasPendingImages = products.some(product => product.images.some(image => image.scanStatus === 'Pending'))
 
   useEffect(() => {
     document.title = 'Products and inventory - ShopZA Vendor'
   }, [])
+
+  useEffect(() => {
+    if (!hasPendingImages) return
+    const timer = window.setInterval(() => setReload(value => value + 1), 10000)
+    return () => window.clearInterval(timer)
+  }, [hasPendingImages])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -144,13 +151,18 @@ export function VendorCatalogue({ onSignOut, onMfaSetup, pending, signOutError }
     setError('')
     setNotice('')
     try {
-      await uploadVendorProductImage(productId, file)
-      setNotice('Product image uploaded securely.')
+      const image = await uploadVendorProductImage(productId, file)
+      setNotice(image.scanStatus === 'Pending'
+        ? 'Product image is awaiting a safety check.' : 'Product image uploaded securely.')
       setReload(value => value + 1)
     } catch (failure) {
-      setError(failure instanceof ApiError && failure.status === 409
-        ? 'Images cannot be changed while the product is awaiting review.'
-        : 'The image could not be uploaded. It must be a valid JPEG, PNG or WebP under 5 MB.')
+      setError(failure instanceof ApiError && failure.status === 429
+        ? 'Too many uploads. Wait a minute before trying again.'
+        : failure instanceof ApiError && failure.status === 503
+          ? 'The safety check is unavailable. Please try uploading again later.'
+          : failure instanceof ApiError && failure.status === 409
+            ? 'The product changed or an image is awaiting a safety check. Refresh and try again.'
+            : 'The image could not be uploaded. It must be a valid JPEG, PNG or WebP under 5 MB.')
     } finally { setSaving(false) }
   }
 
@@ -329,7 +341,7 @@ export function VendorCatalogue({ onSignOut, onMfaSetup, pending, signOutError }
         <div className="vendor-product-list">
           {products.map(product => <article className="vendor-product-card" key={product.id}>
             <div className="vendor-product-top">
-              {product.images[0] ? <img src={product.images[0].url} alt="" /> :
+              {product.images.find(image => image.url)?.url ? <img src={product.images.find(image => image.url)?.url ?? undefined} alt="" /> :
                 <div className="vendor-product-placeholder" aria-hidden="true">No image</div>}
               <div className="vendor-product-main">
                 <span className={`status-pill ${product.status === 'Rejected' ? 'status-rejected' : ''}`}>{product.status}</span>
@@ -345,10 +357,13 @@ export function VendorCatalogue({ onSignOut, onMfaSetup, pending, signOutError }
               </div>
             </div>
             <div className="vendor-product-images">
-              {product.images.map(image => <img key={image.id} src={image.url} alt={`${product.name} product`} />)}
-              {product.images.length < 6 && product.status !== 'Pending approval' &&
+              {product.images.map(image => image.url
+                ? <img key={image.id} src={image.url} alt={`${product.name} product`} />
+                : <p key={image.id}>{image.scanStatus === 'Pending' ? 'Image safety check pending' : 'Image safety check failed'}</p>)}
+              {(product.images.length < 6 || product.images.some(image => image.scanStatus === 'Failed')) &&
+                product.status !== 'Pending approval' &&
                 product.status !== 'Archived' && <label className="secondary-button file-button">
-                  Add image<input type="file" accept="image/jpeg,image/png,image/webp"
+                  {product.images.some(image => image.scanStatus === 'Failed') ? 'Replace failed image' : 'Add image'}<input type="file" accept="image/jpeg,image/png,image/webp"
                     aria-label={`Add image for ${product.name}`}
                     onChange={event => { void uploadImage(product.id, event) }} />
                 </label>}
@@ -357,7 +372,9 @@ export function VendorCatalogue({ onSignOut, onMfaSetup, pending, signOutError }
               {product.status !== 'Pending approval' && product.status !== 'Archived' &&
                 <button className="secondary-button" type="button" disabled={saving} onClick={() => edit(product)}>Edit</button>}
               {(product.status === 'Draft' || product.status === 'Rejected') &&
-                <button className="primary-button" type="button" disabled={saving || product.images.length === 0}
+                <button className="primary-button" type="button" disabled={saving ||
+                  !product.images.some(image => image.scanStatus === 'Clean') ||
+                  product.images.some(image => image.scanStatus === 'Pending')}
                   onClick={() => { void submitProduct(product) }}>Submit for review</button>}
               {product.status !== 'Archived' &&
                 <button className="secondary-button" type="button" disabled={saving}

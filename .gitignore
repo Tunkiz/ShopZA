@@ -23,6 +23,7 @@ node_modules/
 dist/
 build/
 coverage/
+test-results/
 .vite/
 *.tsbuildinfo
 npm-debug.log*
@@ -39,4 +40,6 @@ Thumbs.db
 *.db
 backups/
 uploads/
+!apps/backend/ShopZa.Infrastructure/Uploads/
+!apps/backend/ShopZa.Api/Uploads/
 .docker-data/

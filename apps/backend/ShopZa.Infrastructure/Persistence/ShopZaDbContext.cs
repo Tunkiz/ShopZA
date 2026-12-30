@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using ShopZa.Infrastructure.Identity;
+using ShopZa.Infrastructure.Uploads;
 
 namespace ShopZa.Infrastructure.Persistence;
 
@@ -37,6 +38,9 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
     public DbSet<Vendor> Vendors => Set<Vendor>();
     public DbSet<VendorUser> VendorUsers => Set<VendorUser>();
     public DbSet<VendorDocument> VendorDocuments => Set<VendorDocument>();
+    public DbSet<UploadRateLimit> UploadRateLimits => Set<UploadRateLimit>();
+    public DbSet<PendingUpload> PendingUploads => Set<PendingUpload>();
+    public DbSet<UploadFileDeletion> UploadFileDeletions => Set<UploadFileDeletion>();
     public DbSet<Store> Stores => Set<Store>();
     public DbSet<StoreServiceArea> StoreServiceAreas => Set<StoreServiceArea>();
     public DbSet<Category> Categories => Set<Category>();
@@ -57,6 +61,38 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
         modelBuilder.HasDefaultSchema("platform");
         modelBuilder.HasSequence<long>("OrderNumberSequence", "orders").StartsAt(10001);
         modelBuilder.HasPostgresExtension("pg_trgm");
+        modelBuilder.Entity<UploadFileDeletion>(entity =>
+        {
+            entity.ToTable("UploadFileDeletions", "platform");
+            entity.HasKey(item => new { item.Area, item.StorageReference });
+            entity.Property(item => item.Area).HasMaxLength(32);
+            entity.Property(item => item.StorageReference).HasMaxLength(64);
+            entity.HasIndex(item => item.CreatedAt);
+        });
+        modelBuilder.Entity<UploadRateLimit>(entity =>
+        {
+            entity.ToTable("UploadRateLimits", "platform");
+            entity.HasKey(limit => limit.UserId);
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(limit => limit.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<PendingUpload>(entity =>
+        {
+            entity.ToTable("PendingUploads", "platform");
+            entity.HasKey(upload => upload.Id);
+            entity.Property(upload => upload.Kind).HasMaxLength(32).IsRequired();
+            entity.Property(upload => upload.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(upload => upload.ContentType).HasMaxLength(100).IsRequired();
+            entity.Property(upload => upload.StorageReference).HasMaxLength(64).IsRequired();
+            entity.Property(upload => upload.DocumentType).HasMaxLength(50);
+            entity.Property(upload => upload.ExpectedReference).HasMaxLength(64);
+            entity.Property(upload => upload.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(upload => upload.StorageReference).IsUnique();
+            entity.HasIndex(upload => new { upload.UserId, upload.Status });
+            entity.HasIndex(upload => new { upload.Status, upload.CreatedAt });
+            entity.HasOne<ShopZaUser>().WithMany().HasForeignKey(upload => upload.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<ShopZaUser>(entity =>
         {
             entity.ToTable("Users", "identity");
@@ -289,6 +325,8 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.Property(document => document.StorageReference).HasMaxLength(64).IsRequired();
             entity.Property(document => document.FileName).HasMaxLength(255).IsRequired();
             entity.Property(document => document.ContentType).HasMaxLength(100).IsRequired();
+            entity.Property(document => document.ScanStatus).HasMaxLength(16)
+                .HasDefaultValue(UploadScanStatus.Pending).IsRequired();
             entity.Property(document => document.VerificationStatus).HasMaxLength(40).IsRequired();
             entity.Property(document => document.ReviewNote).HasMaxLength(1000);
             entity.HasIndex(document => document.StorageReference).IsUnique();
@@ -404,6 +442,8 @@ public sealed class ShopZaDbContext(DbContextOptions<ShopZaDbContext> options)
             entity.HasKey(image => image.Id);
             entity.Property(image => image.StorageReference).HasMaxLength(64).IsRequired();
             entity.Property(image => image.ContentType).HasMaxLength(100).IsRequired();
+            entity.Property(image => image.ScanStatus).HasMaxLength(16)
+                .HasDefaultValue(UploadScanStatus.Pending).IsRequired();
             entity.HasIndex(image => image.StorageReference).IsUnique();
             entity.HasIndex(image => new { image.ProductId, image.DisplayOrder }).IsUnique();
             entity.HasOne<Product>().WithMany().HasForeignKey(image => image.ProductId).OnDelete(DeleteBehavior.Cascade);

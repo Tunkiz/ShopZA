@@ -38,6 +38,38 @@ Designed in the website prototype (`#/checkout`) to match D20, D21 and D23:
 - **Delivery price per store (D23).** Under Home delivery each store shows its own price (exact quote, no margin and no free delivery at launch: D32). States: getting price (pay disabled), price ready (held for 15 minutes, example), and no price available for a store (pay disabled, message with "Try again" and "Choose click & collect"). The cart page shows "At checkout" instead of a delivery amount. A prototype switch lets reviewers see each state.
 - **Payment (D20).** "Pay on collection" is removed. The section says the customer pays once, now, on the payment partner's page, that each store has 24 hours to accept, and that a customer is refunded for items a store cannot supply. The order confirmation repeats this. Payment methods are examples until the provider confirms (C2).
 
+## 2b. Customer reviews with photos (approved 22 December 2026, D35)
+
+The owner approved the whole reviews design, including customer photos ("customers must see to believe"), on 22 December 2026 (D35). Everything below is in the website prototype. The remaining points were settled on 26 December 2026 (D37): 90 days to review after delivery (refunded lines included), no vendor replies, and the approved version stays visible while an edit is checked.
+
+**Reading.** Open `#/product/2` for reviews and `#/product/14` for the empty state.
+
+- **Summary.** Average rating, star display, number of reviews, and a bar for each star level with its count. Choosing a bar filters the list to that rating; choosing it again clears the filter.
+- **Header link.** The rating line under the product name jumps to the reviews. Product cards show "No reviews yet" for a product without reviews.
+- **List.** Newest first by default, with sort by newest, highest rated or lowest rated. Each review shows stars, a short title, the text, the first name and initial, a "Verified purchase" label, the store the customer bought from, and how long ago. Three reviews show at first, with "Show more reviews".
+- **Trust line.** Every review is from a customer who bought the product through ShopZA, ShopZA checks each review before it is shown, and stores cannot change or remove reviews (specification section 3.15).
+- **Empty states.** No reviews yet, and no reviews at the chosen star level.
+- **Reviews belong to the product, not one store.** Reviews from every store's buyers appear together, each marked with the store it was bought from.
+
+**Photos.**
+
+- A "Photos from customers" strip above the list shows up to six thumbnails and a "+N" tile. A "With photos" filter shows only reviews that have photos. Each review shows its own thumbnails.
+- Choosing a photo opens a viewer with Previous, Next and Close buttons, arrow keys, Escape to close, focus kept inside the viewer and returned afterwards. Each photo has a text description for screen readers.
+- Limits (decided, D37): up to 4 photos per review, JPG, PNG or WebP, 5 MB each. The form tells the customer that other people's faces and personal details should not be in the photos, and that location data is removed.
+
+**Writing a review.** Route `#/review/<order>/<product>`.
+
+- A "Write a review" link appears on each product line of an order once its parcel is delivered. Before delivery the page says the customer can review once the item has arrived.
+- The form has a star choice (required), an optional title, the text (20 to 1,000 characters, with a counter) and optional photos with previews that can be removed. Wrong file types, files over the size limit and too many photos give a clear message next to the field.
+- A note says the review is shown as "Thandi M." (first name and initial) and that ShopZA checks it before it appears.
+- After sending, the customer sees a status page: **Being checked**, **Published**, or **Needs changes** with the administrator's reason. The customer can edit a review (it is checked again) or delete it. One review for each product in each order.
+
+Names, text, counts, dates and pictures are sample data. The prototype generates 18 sample reviews for each product, some with 1 to 3 photos.
+
+**Admin and vendor sides.** See [admin portal, section 4c](admin-portal.md) and [vendor portal, section 4b](vendor-portal.md).
+
+Not designed: vendor replies, reviews of stores or deliveries, helpful votes, and the emails that tell the customer a review was approved or rejected (wording to be added to the email designs).
+
 ## 3. Placeholders and open decisions
 
 | Item | Decision |

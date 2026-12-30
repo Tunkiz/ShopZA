@@ -49,7 +49,7 @@ export type StoreArea = { areaType: 'Province' | 'City' | 'Suburb' | 'PostalCode
 export type StoreOpeningHours = { closed: boolean; opensAt: string | null; closesAt: string | null }
 export type VendorDocument = {
   id: string; documentType: string; fileName: string; verificationStatus: string;
-  submittedAt: string; reviewNote: string | null
+  submittedAt: string; reviewNote: string | null; scanStatus: 'Pending' | 'Clean' | 'Failed'
 }
 export type VendorStore = {
   id: string; name: string; address: string; city: string; province: string; postalCode: string | null;
@@ -104,7 +104,7 @@ export async function uploadVendorDocument(documentType: string, file: File) {
   const form = new FormData()
   form.append('documentType', documentType)
   form.append('file', file)
-  return write('/api/v1/vendors/me/documents', form, 200)
+  return write('/api/v1/vendors/me/documents', form, [200, 202])
 }
 
 export async function getVendorStores(signal?: AbortSignal): Promise<VendorStore[]> {
@@ -129,7 +129,9 @@ export type CatalogueCategory = {
   id: string; parentCategoryId: string | null; name: string; description: string | null;
   slug: string; isActive: boolean; displayOrder: number
 }
-export type CatalogueProductImage = { id: string; url: string; displayOrder: number; isPrimary: boolean }
+export type CatalogueProductImage = {
+  id: string; url: string | null; displayOrder: number; isPrimary: boolean; scanStatus: 'Pending' | 'Clean' | 'Failed'
+}
 export type VendorProduct = {
   id: string; storeId: string; storeName: string; categoryId: string; categoryName: string;
   productGroupId: string | null; suggestedProductGroupId: string | null; suggestedProductGroupName: string | null;
@@ -188,7 +190,7 @@ export const archiveVendorProduct = (id: string) =>
 export async function uploadVendorProductImage(id: string, file: File) {
   const form = new FormData()
   form.append('file', file)
-  const response = await write(`/api/v1/vendors/me/products/${encodeURIComponent(id)}/images`, form, 200)
+  const response = await write(`/api/v1/vendors/me/products/${encodeURIComponent(id)}/images`, form, [200, 202])
   return await response.json() as CatalogueProductImage
 }
 

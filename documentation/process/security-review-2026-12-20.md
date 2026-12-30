@@ -111,6 +111,8 @@ Severity is my judgement of risk if the code were deployed as it is.
 
 ### S10. Upload content is stored as received (Low)
 
+- **Status (30 December 2026):** implementation is incomplete; see [09 Upload safeguards](../architecture/09-upload-safeguards.md). Legacy uploads remain quarantined until the explicit processing command succeeds; deployment and migration are still required. New uploads use shared scanning and storage, queue for retry during scanner outages, and have quotas and file cleanup. Deployment backup and restore, and full acceptance tests remain open. S10 is a prerequisite for review photos (O18, D35, D37).
+
 - **Where:** `VendorDocumentStorage` and `ProductImageStorage`.
 - **Issue:** the files are checked for type and size but are not scanned for malware, and images are not re-encoded. PDFs can carry active content. Files go to `App_Data` inside the container, so they are lost when the container is replaced unless the folder is a volume, and they are not part of any backup yet.
 - **Fix:** scan uploads (for example ClamAV) before an administrator can open them. Re-encode product images. Mount the storage folders on a persistent volume and include them in the backup plan (readiness item R11).

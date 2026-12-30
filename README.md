@@ -14,7 +14,7 @@ Phase 1 foundation is complete: the frontend and API run locally, communicate, a
 
 - .NET SDK 10.0
 - Node.js 24 and npm
-- Docker Desktop or Docker Engine with Compose (when running PostgreSQL and the API in containers)
+- Podman for Windows with a running Podman machine (Compose provider recommended)
 
 ### Backend
 
@@ -66,7 +66,7 @@ npm --prefix apps/web/admin run dev
 
 Run each dev server in a separate terminal; set `SHOPZA_DEV_CERT_PATH` in each terminal. The customer, vendor, and admin shells on ports 5173, 5174, and 5175 proxy `/api` and `/health` to the HTTPS API at `https://localhost:7213` and verify its certificate using the exported public certificate. Set `SHOPZA_API_TARGET` to override the API origin when running an isolated local instance. Re-export the certificate if the .NET development certificate changes. Features not yet implemented are disabled rather than linked to placeholder pages.
 
-### Docker Compose
+### Podman Compose
 
 ```powershell
 # Load the existing development key without printing it.
@@ -75,11 +75,12 @@ $entry = dotnet user-secrets list --project apps/backend/ShopZa.Api/ShopZa.Api.c
 if (-not $entry) { throw "Create the development verification key first." }
 $env:EmailVerification__HashKey = $entry.Substring("EmailVerification:HashKey = ".Length)
 Remove-Variable entry
-docker compose -f infrastructure/docker/docker-compose.yml up --build
+podman machine start
+podman compose -f infrastructure/docker/docker-compose.yml up --build -d
 ```
 
 Compose waits for PostgreSQL, then the API applies pending migrations at startup. Automatic migration is enabled only in the local Compose configuration; other environments should run migrations as a separate deployment step.
-For Podman, install a Compose provider and use `podman compose` instead of `docker compose`. Stop the standalone `shopza-postgres` container first if it is using port 5432. Compose creates a separate project-scoped volume; it does not reuse the standalone `shopza_postgres` volume.
+Podman needs a Compose provider. If the Docker-compatible socket is unavailable on Windows, install `podman-compose` in a Python environment and set `PODMAN_COMPOSE_PROVIDER` to its executable. On Windows this provider may require an explicit `--env-file` containing `EmailVerification__HashKey`; keep that file private and out of version control. Stop the standalone `shopza-postgres` container first if it is using port 5432. Compose creates a separate project-scoped volume; it does not reuse the standalone `shopza_postgres` volume.
 The Compose API currently exposes HTTP only: it cannot serve customer registration or the customer Vite proxy. For that flow, use the HTTPS API launch profile and local PostgreSQL and Mailpit as described below.
 
 ### Podman on Windows
@@ -217,7 +218,7 @@ Vendor registration is disabled by default. After approving the shared Identity 
 
 The vendor registration form displays the configured legal text and links and records their exact versions and the accepted text. Email confirmation uses a single-use link with its secret in the fragment; the app removes the fragment and asks for an explicit confirmation click. Verification atomically confirms the email and grants the limited VendorApplicant portal role; it does not permit selling. Applicants complete a business application, upload required verification documents, add a store and service areas, accept the configured seller agreement, then submit for administrator review. Approval grants the Vendor role; rejection records a reason. Duplicate emails receive the same generic response without changing an existing account. An active, verified existing customer can instead request a vendor account through `POST /api/v1/auth/vendor-role-request` using their customer session and a fresh antiforgery token. Registration and resend limits include process-local account and IP limits; use shared limits before scaling.
 
-Onboarding submission remains unavailable until an approved seller agreement version is configured consistently on all API instances as `VendorOnboarding__AgreementVersion`. Configure `VendorDocuments__StoragePath` to persistent private storage outside `wwwroot`; the default is `App_Data/vendor-documents`. Uploaded PDF, JPEG and PNG files are capped at 5 MB and are served only through authenticated owner or administrator endpoints. Do not store real applicant documents until the legal agreement and [readiness checklist](documentation/process/readiness-checklist.md) are approved.
+Onboarding submission remains unavailable until an approved seller agreement version is configured consistently on all API instances as `VendorOnboarding__AgreementVersion`. Configure distinct persistent private directories outside `wwwroot` for `VendorDocuments__StoragePath`, `ProductImages__StoragePath` and `Uploads__QuarantinePath`. Uploaded PDF, JPEG and PNG documents are capped at 5 MB and are served only through authenticated owner or administrator endpoints once clean. Scanner outages queue uploads for retry. Before deploying upload changes, follow the [upload migration and backup requirements](documentation/architecture/09-upload-safeguards.md). Do not store real applicant documents until the legal agreement and [readiness checklist](documentation/process/readiness-checklist.md) are approved.
 
 ### Customer profile
 

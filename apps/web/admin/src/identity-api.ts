@@ -124,7 +124,7 @@ export async function getAdminSession(signal?: AbortSignal): Promise<boolean> {
 
 const vendorDocumentSchema = z.object({
   id: z.string().uuid(), documentType: z.string(), fileName: z.string(), verificationStatus: z.string(),
-  submittedAt: z.string(), reviewNote: z.string().nullable(),
+  submittedAt: z.string(), reviewNote: z.string().nullable(), scanStatus: z.enum(['Pending', 'Clean', 'Failed']),
 })
 const storeAreaSchema = z.object({ areaType: z.string(), areaValue: z.string() })
 const storeHoursSchema = z.object({ closed: z.boolean(), opensAt: z.string().nullable(), closesAt: z.string().nullable() })
@@ -209,7 +209,7 @@ export type AdminCatalogueProduct = {
   name: string; sku: string; gtin: string | null; price: number; status: string; reviewReason: string | null;
   weightKg: number | null; packedLengthCm: number | null; packedWidthCm: number | null; packedHeightCm: number | null;
   collectionOnly: boolean; hasParcelDetails: boolean;
-  images: { id: string; url: string; displayOrder: number; isPrimary: boolean }[]; updatedAt: string
+  images: { id: string; url: string | null; displayOrder: number; isPrimary: boolean; scanStatus: 'Pending' | 'Clean' | 'Failed' }[]; updatedAt: string
 }
 
 async function getAdminCatalogueData<T>(path: string, signal?: AbortSignal): Promise<T> {

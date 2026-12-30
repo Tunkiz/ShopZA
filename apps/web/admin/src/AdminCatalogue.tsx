@@ -219,7 +219,7 @@ function ProductReviewCard({
 }) {
   return <article className="panel admin-product-card">
     <div className="admin-product-heading">
-      {product.images[0] && <img src={product.images[0].url} alt="" />}
+      {product.images.find(image => image.url)?.url && <img src={product.images.find(image => image.url)?.url ?? undefined} alt="" />}
       <div><span className={`status-pill ${product.status === 'Rejected' ? 'status-rejected' : ''}`}>{product.status}</span>
         <h2>{product.name}</h2><p>{product.vendorName} · {product.storeName} · {product.categoryName}</p>
         <p>SKU {product.sku}{product.gtin ? ` · GTIN ${product.gtin}` : ''} · R {product.price.toFixed(2)}</p>
@@ -229,9 +229,11 @@ function ProductReviewCard({
       </div>
     </div>
     <div className="admin-product-images">
-      {product.images.map(image => <a key={image.id} href={image.url} target="_blank" rel="noreferrer">
-        <img src={image.url} alt={`${product.name} product`} />
-      </a>)}
+      {product.images.map(image => image.url
+        ? <a key={image.id} href={image.url} target="_blank" rel="noreferrer">
+          <img src={image.url} alt={`${product.name} product`} />
+        </a>
+        : <p key={image.id}>{image.scanStatus === 'Pending' ? 'Image safety check pending' : 'Image safety check failed'}</p>)}
       {product.images.length === 0 && <p className="admin-muted">No images uploaded.</p>}
     </div>
     {product.suggestedProductGroupName &&

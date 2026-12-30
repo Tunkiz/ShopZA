@@ -2,9 +2,11 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ShopZa.Api.Identity;
+using ShopZa.Api.Filters;
 using ShopZa.Application.Catalogue;
 using ShopZa.Contracts.Catalogue;
 using ShopZa.Infrastructure.Identity;
+using ShopZa.Infrastructure.Uploads;
 
 namespace ShopZa.Api.Controllers;
 
@@ -70,8 +72,10 @@ public sealed class VendorCatalogueController(ICatalogueService catalogue) : Con
     }
 
     [HttpPost("products/{productId:guid}/images")]
+    [ServiceFilter(typeof(UploadRateLimitFilter))]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(5_500_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 5_500_000)]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UploadImage(
         Guid productId, [FromForm] IFormFile file, CancellationToken cancellationToken)
@@ -86,11 +90,28 @@ public sealed class VendorCatalogueController(ICatalogueService catalogue) : Con
                 file.ContentType, file.Length, stream, cancellationToken);
             return image is null
                 ? Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid image or product state")
-                : Ok(image);
+                : image.ScanStatus == UploadScanStatus.Pending ? Accepted(image) : Ok(image);
         }
         catch (InvalidDataException)
         {
             return Problem(statusCode: StatusCodes.Status400BadRequest, title: "The image is invalid");
+        }
+        catch (UploadScannerUnavailableException)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: "The image could not be scanned right now");
+        }
+        catch (UploadQueueFullException)
+        {
+            return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Too many pending uploads");
+        }
+        catch (UploadAlreadyPendingException)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "An image is already awaiting a safety check");
+        }
+        catch (UploadStateChangedException)
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "The product changed; reload and try again");
         }
     }
 

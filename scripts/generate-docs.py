@@ -70,7 +70,7 @@ out=['---','title: Data dictionary','status: generated','---','',
 mods={}
 for t in tables: mods.setdefault(t['module'],[]).append(t['name'])
 for m,ts in mods.items(): out.append(f"| {m} | `{SCHEMA[m]}` | {', '.join(ts)} |")
-out+=['','Planned but not yet specified in detail (section 6.8): Notifications, DeviceTokens, ProductReviews, StoreReviews, Promotions, Discounts, AuditLogs, VendorPayouts, LedgerEntries, CommissionRules. They are added to the specification when their phase starts.','',
+out+=['','Planned but not yet specified in detail (section 6.8): Notifications, DeviceTokens, ProductReviews, StoreReviews, Promotions, Discounts, AuditLogs, VendorPayouts, LedgerEntries, CommissionRules. They are added to the specification when their phase starts. Changes decided after specification v1.2 are listed in [schema additions](schema-additions-since-spec-v1.2.md).','',
 'Note: the specification has no separate `Customers` table. Every `CustomerId` column refers to `Identity.Users.Id` for a user holding the Customer role.','']
 cur=None
 for t in tables:
@@ -156,7 +156,7 @@ IDEM=('/checkout/confirm','/payments/initiate','/refunds')
 o=['---','title: API catalogue','status: generated','---','','# ShopZA API catalogue','',
 '> Generated from [ShopZA-Specification-v1.2.md](../requirements/ShopZA-Specification-v1.2.md) section 7 by `scripts/generate-docs.py`. **Do not edit by hand.** Once the API exists, the OpenAPI document produced by the API project becomes the source of truth for request and response shapes; this catalogue stays as the planning view of who may call what.','',
 'Base path `/api/v1`. Errors use RFC 9457 `application/problem+json`. Endpoints marked **Idempotency-Key** require that header. The "Access" column is the planned authorization rule: it is enforced on the backend, never only in the frontend (specification section 10.1). Vendor endpoints are resource-scoped: a vendor user can only reach their own vendor, stores, products and orders.','',
-f'Total endpoints: **{len(eps)}**.','']
+f'Total endpoints: **{len(eps)}**.','','Endpoints decided after specification v1.2 (customer reviews, proposed) are listed in the [Reviews module design](../architecture/08-reviews-module.md), section 5.','']
 cur=None
 for (sn,st),meth,path,cm in eps:
     if cur!=sn:
